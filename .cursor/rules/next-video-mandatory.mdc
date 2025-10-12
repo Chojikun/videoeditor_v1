@@ -1,0 +1,409 @@
+---
+alwaysApply: true
+description: "Mandatory next-video usage for all video handling in the project"
+---
+
+# Video Handling - next-video Component ONLY
+
+## CRITICAL VIDEO RULES - NO EXCEPTIONS
+
+### Core Video Requirements
+- **MANDATORY**: ALL video elements MUST use `next-video` component - NO EXCEPTIONS
+- **ABSOLUTELY FORBIDDEN**: Using native HTML `<video>` elements directly
+- **ZERO TOLERANCE**: No other video libraries (react-player, video.js, etc.)
+- **STRICT ENFORCEMENT**: Every video must be handled through next-video imports and components
+
+### Required Setup and Dependencies
+
+#### Installation Check
+Ensure next-video is properly installed and configured:
+```bash
+npx -y next-video init
+```
+
+#### Required Package
+```json
+{
+  "dependencies": {
+    "next-video": "latest"
+  }
+}
+```
+
+#### Next.js Configuration
+The [next.config.ts](mdc:next.config.ts) must include next-video wrapper:
+```ts
+import { withNextVideo } from 'next-video/process';
+
+const nextConfig = {
+  // your existing config
+};
+
+export default withNextVideo(nextConfig);
+```
+
+#### Video Directory Structure
+- All video files MUST be stored in `/videos` directory
+- JSON metadata files in `/videos` MUST be committed to git
+- Video files themselves should be gitignored (handled by next-video sync)
+
+### MANDATORY Usage Patterns
+
+#### Local Video Files - CORRECT Pattern
+```tsx
+// ✅ ALWAYS: Import video from /videos directory
+import Video from 'next-video';
+import myVideo from '/videos/my-video.mp4';
+
+export function VideoComponent() {
+  return <Video src={myVideo} />;
+}
+```
+
+#### Remote Video URLs - CORRECT Pattern
+```tsx
+// ✅ ALWAYS: Use next-video for remote videos
+import Video from 'next-video';
+
+export function RemoteVideoComponent() {
+  return <Video src="https://example.com/remote-video.mp4" />;
+}
+```
+
+#### Background Video - CORRECT Pattern
+```tsx
+// ✅ ALWAYS: Use BackgroundVideo for background videos
+import BackgroundVideo from 'next-video/background-video';
+import bgVideo from '/videos/background-video.mp4';
+
+export function BackgroundSection() {
+  return (
+    <BackgroundVideo src={bgVideo}>
+      <h1>Content over video</h1>
+    </BackgroundVideo>
+  );
+}
+```
+
+#### Player Only Mode - CORRECT Pattern
+```tsx
+// ✅ ALWAYS: Use Player component for custom implementations
+import Player from 'next-video/player';
+
+export function CustomVideoPlayer() {
+  return (
+    <Player
+      src="https://example.com/video.mp4"
+      poster="https://example.com/poster.jpg"
+      blurDataURL="data:image/webp;base64,..."
+    />
+  );
+}
+```
+
+#### Integration with Server Components
+```tsx
+// ✅ CORRECT: next-video in Server Components
+import Video from 'next-video';
+import { auth } from "@clerk/nextjs/server";
+import { getUserVideos } from "@/db/queries/videos";
+
+export default async function VideoListPage() {
+  const { userId } = await auth();
+  if (!userId) redirect("/");
+  
+  const userVideos = await getUserVideos(userId);
+  
+  return (
+    <div>
+      {userVideos.map((video) => (
+        <Video 
+          key={video.id}
+          src={video.videoUrl} 
+          poster={video.thumbnailUrl}
+        />
+      ))}
+    </div>
+  );
+}
+```
+
+#### Integration with Client Components and shadcn/ui
+```tsx
+// ✅ CORRECT: next-video with shadcn/ui components
+"use client";
+import Video from 'next-video';
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+
+export function VideoCard({ videoSrc, title }: { videoSrc: string; title: string }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <Video src={videoSrc} />
+        <div className="mt-4 flex gap-2">
+          <Button variant="outline">Edit</Button>
+          <Button variant="destructive">Delete</Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+```
+
+### Video Storage and Sync Workflow
+
+#### Development Workflow
+1. Add video files to `/videos` directory
+2. Run `npx next-video sync` to upload and process
+3. Commit the generated JSON metadata files
+4. Use the imported video assets in components
+
+#### Automated Sync (Recommended)
+Add to `package.json`:
+```json
+{
+  "scripts": {
+    "dev": "next dev & npx next-video sync -w"
+  }
+}
+```
+
+### Advanced Features and Customization
+
+#### Custom Player Themes
+```tsx
+// ✅ CORRECT: Using custom themes with next-video
+import Video from 'next-video';
+import Instaplay from 'player.style/instaplay/react';
+import myVideo from '/videos/styled-video.mp4';
+
+export function ThemedVideoPlayer() {
+  return <Video src={myVideo} theme={Instaplay} />;
+}
+```
+
+#### Slotted Poster Images with Next.js Image
+```tsx
+// ✅ CORRECT: Optimized poster images with next-video
+import Image from 'next/image';
+import Video from 'next-video';
+import myVideo from '/videos/my-video.mp4';
+import posterImage from '/public/images/video-poster.jpg';
+
+export function VideoWithPoster() {
+  return (
+    <Video src={myVideo}>
+      <Image
+        slot="poster"
+        src={posterImage}
+        placeholder="blur"
+        alt="Video thumbnail"
+      />
+    </Video>
+  );
+}
+```
+
+#### Custom Player Components
+```tsx
+// ✅ CORRECT: Custom player with next-video PlayerProps
+'use client';
+import type { PlayerProps } from 'next-video';
+import { Button } from "@/components/ui/button";
+
+export function CustomPlayer(props: PlayerProps) {
+  const { asset, src, poster, blurDataURL, ...rest } = props;
+  
+  return (
+    <div className="relative">
+      <video src={src} poster={poster} {...rest} />
+      <div className="absolute bottom-4 left-4">
+        <Button variant="secondary">Custom Control</Button>
+      </div>
+    </div>
+  );
+}
+
+// Usage with next-video
+import Video from 'next-video';
+import CustomPlayer from './custom-player';
+import myVideo from '/videos/my-video.mp4';
+
+export function CustomVideoComponent() {
+  return <Video as={CustomPlayer} src={myVideo} />;
+}
+```
+
+### Database Integration Patterns
+
+#### Storing Video Metadata with Drizzle ORM
+```tsx
+// ✅ CORRECT: Video database operations following project patterns
+// src/lib/actions/videos.ts
+"use server"
+
+import { auth } from "@clerk/nextjs/server";
+import { db } from "@/db";
+import { videosTable } from "@/db/schema";
+import { eq, and } from "drizzle-orm";
+import { revalidatePath } from "next/navigation";
+import type { CreateVideoInput } from "@/lib/validations";
+
+export async function createVideo(input: CreateVideoInput) {
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+
+  // Validate with Zod (following project patterns)
+  const validatedInput = createVideoSchema.parse(input);
+
+  const [newVideo] = await db
+    .insert(videosTable)
+    .values({
+      userId,
+      title: validatedInput.title,
+      videoUrl: validatedInput.videoUrl, // next-video processed URL
+      thumbnailUrl: validatedInput.thumbnailUrl, // next-video generated thumbnail
+      videoListId: validatedInput.videoListId,
+    })
+    .returning();
+
+  revalidatePath("/dashboard");
+  return { success: true, data: newVideo };
+}
+```
+
+### Provider Configuration
+
+#### Mux Provider (Default - Recommended)
+```bash
+# .env.local
+MUX_TOKEN_ID=[YOUR_TOKEN_ID]
+MUX_TOKEN_SECRET=[YOUR_TOKEN_SECRET]
+```
+
+#### Alternative Providers
+See [next.config.ts](mdc:next.config.ts) for provider configuration if using Vercel Blob, S3, etc.
+
+### FORBIDDEN PATTERNS - ABSOLUTELY PROHIBITED
+
+#### ❌ Native HTML Video Elements
+```tsx
+// ❌ NEVER: Direct HTML video elements
+export function BadVideo() {
+  return <video src="/path/to/video.mp4" controls />; // FORBIDDEN
+}
+
+// ❌ NEVER: HTML5 video with custom controls
+export function BadCustomVideo() {
+  return (
+    <video>
+      <source src="/video.mp4" type="video/mp4" />
+    </video>
+  ); // FORBIDDEN
+}
+```
+
+#### ❌ Other Video Libraries
+```tsx
+// ❌ NEVER: react-player
+import ReactPlayer from 'react-player';
+export function BadReactPlayer() {
+  return <ReactPlayer url="/video.mp4" />; // FORBIDDEN
+}
+
+// ❌ NEVER: video.js
+import 'video.js/dist/video-js.css';
+export function BadVideoJS() {
+  return <video className="video-js" />; // FORBIDDEN
+}
+
+// ❌ NEVER: Other third-party video components
+import SomeVideoPlayer from 'some-video-library';
+export function BadThirdParty() {
+  return <SomeVideoPlayer src="/video.mp4" />; // FORBIDDEN
+}
+```
+
+#### ❌ Improper File Handling
+```tsx
+// ❌ NEVER: Direct file paths without next-video processing
+export function BadFilePath() {
+  return <Video src="/public/videos/raw-video.mp4" />; // FORBIDDEN
+}
+
+// ❌ NEVER: Bypassing next-video sync process
+export function BadDirectURL() {
+  const videoUrl = "https://raw-unprocessed-video.com/video.mp4";
+  return <video src={videoUrl} />; // FORBIDDEN - use Video component
+}
+```
+
+#### ❌ Missing Provider Setup
+```tsx
+// ❌ NEVER: Using next-video without proper provider configuration
+// Must have MUX_TOKEN_ID and MUX_TOKEN_SECRET in .env.local
+// OR configure alternative provider in next.config.ts
+```
+
+### Error Prevention Checklist
+
+#### Before Adding Any Video:
+1. ✅ Is next-video properly installed and configured?
+2. ✅ Are provider credentials set up (Mux tokens or alternative)?
+3. ✅ Is the video file in `/videos` directory?
+4. ✅ Have I run `npx next-video sync`?
+5. ✅ Am I importing from next-video, not using native video?
+6. ✅ Am I using proper TypeScript types for PlayerProps?
+
+#### For Database Integration:
+1. ✅ Am I storing next-video processed URLs, not raw file paths?
+2. ✅ Am I following Clerk authentication patterns?
+3. ✅ Am I using Zod validation for video metadata?
+4. ✅ Am I using server actions for video CRUD operations?
+
+### Performance and Best Practices
+
+#### Automatic Optimizations (next-video provides)
+- ✅ CDN delivery
+- ✅ Multiple format generation
+- ✅ Adaptive bitrate streaming
+- ✅ Automatic poster generation
+- ✅ Timeline hover thumbnails
+- ✅ Smart compression
+
+#### Integration with Project Patterns
+- ✅ Use with Server Components for data fetching
+- ✅ Use with Server Actions for CRUD operations
+- ✅ Integrate with shadcn/ui components
+- ✅ Follow Clerk authentication patterns
+- ✅ Use Drizzle ORM for video metadata storage
+
+### Required Environment Setup
+
+#### Environment Variables
+```bash
+# .env.local (required for Mux provider)
+MUX_TOKEN_ID=your_mux_token_id
+MUX_TOKEN_SECRET=your_mux_token_secret
+
+# Database (existing project requirement)
+DATABASE_URL=your_database_url
+
+# Clerk (existing project requirement)
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=your_clerk_key
+CLERK_SECRET_KEY=your_clerk_secret
+```
+
+#### TypeScript Configuration
+Add to `tsconfig.json` include array:
+```json
+{
+  "include": ["video.d.ts", "next-env.d.ts", "**/*.ts", "**/*.tsx"]
+}
+```
+
+This rule ensures 100% compliance with next-video for all video handling in the project, integrating seamlessly with the existing shadcn/ui, Clerk authentication, Drizzle ORM, and Server Components/Actions patterns.

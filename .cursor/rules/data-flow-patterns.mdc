@@ -1,0 +1,497 @@
+---
+alwaysApply: true
+---
+
+# Data Flow & Validation - Server Components, Server Actions & Zod
+
+## CRITICAL DATA FLOW RULES - NO EXCEPTIONS
+
+### Core Data Flow Requirements
+- **MANDATORY**: ALL data retrieval MUST use Server Components (SELECT operations)
+- **MANDATORY**: ALL data mutations MUST use Server Actions (INSERT/UPDATE/DELETE operations)
+- **MANDATORY**: ALL data validation MUST use Zod schemas
+- **ABSOLUTELY FORBIDDEN**: Using FormData as a TypeScript type
+- **MANDATORY**: All server action inputs MUST have proper TypeScript types from Zod schemas
+- **ABSOLUTELY FORBIDDEN**: Client-side data fetching for application data
+- **ABSOLUTELY FORBIDDEN**: API routes for simple CRUD operations
+
+### Required Imports for Data Operations
+```tsx
+// For Zod validation
+import { z } from "zod"
+
+// For server actions
+import { revalidatePath, redirect } from "next/navigation"
+
+// For authentication in server actions
+import { auth } from "@clerk/nextjs/server"
+
+// For database operations
+import { db } from "@/db"
+import { videoListsTable, videosTable } from "@/db/schema"
+import { eq, and } from "drizzle-orm"
+```
+
+## DATA RETRIEVAL - Server Components ONLY
+
+### ✅ CORRECT: Server Component Data Fetching
+```tsx
+import { auth } from "@clerk/nextjs/server"
+import { db } from "@/db"
+import { videoListsTable, videosTable } from "@/db/schema"
+import { eq, desc, sql } from "drizzle-orm"
+
+// CORRECT: Data retrieval in Server Component
+export default async function VideoListsPage() {
+  const { userId } = await auth();
+  
+  if (!userId) {
+    redirect("/");
+  }
+
+  // Server Component fetches data directly
+  const userVideoLists = await db
+    .select({
+      id: videoListsTable.id,
+      title: videoListsTable.title,
+      description: videoListsTable.description,
+      createdAt: videoListsTable.createdAt,
+      videoCount: sql<number>`count(${videosTable.id})`.as('videoCount'),
+    })
+    .from(videoListsTable)
+    .leftJoin(videosTable, eq(videoListsTable.id, videosTable.videoListId))
+    .where(eq(videoListsTable.userId, userId))
+    .groupBy(videoListsTable.id)
+    .orderBy(desc(videoListsTable.createdAt));
+
+  return (
+    <div>
+      <h1>Your Video Lists</h1>
+      {userVideoLists.map((list) => (
+        <VideoListCard key={list.id} list={list} />
+      ))}
+    </div>
+  );
+}
+```
+
+### ❌ FORBIDDEN: Client-Side Data Fetching
+```tsx
+// ❌ NEVER: Client-side data fetching
+"use client"
+export function VideoListsClient() {
+  const [lists, setLists] = useState([]);
+  
+  useEffect(() => {
+    // ❌ FORBIDDEN - use Server Components instead
+    fetch('/api/video-lists').then(/* ... */);
+  }, []);
+}
+
+// ❌ NEVER: API route for simple data retrieval
+export async function GET() {
+  // ❌ FORBIDDEN - use Server Components instead
+  const lists = await db.select().from(videoListsTable);
+  return Response.json(lists);
+}
+```
+
+## DATA MUTATIONS - Server Actions with Zod Validation
+
+### MANDATORY: Zod Schema Definitions
+All server actions MUST have corresponding Zod schemas:
+
+```tsx
+// [src/lib/validations.ts](mdc:src/lib/validations.ts)
+import { z } from "zod"
+
+export const createVideoListSchema = z.object({
+  title: z.string().min(1, "Title is required").max(255, "Title too long"),
+  description: z.string().max(1000, "Description too long").optional(),
+});
+
+export const updateVideoListSchema = z.object({
+  id: z.number().positive("Invalid video list ID"),
+  title: z.string().min(1, "Title is required").max(255, "Title too long"),
+  description: z.string().max(1000, "Description too long").optional(),
+});
+
+export const deleteVideoListSchema = z.object({
+  id: z.number().positive("Invalid video list ID"),
+});
+
+// MANDATORY: Export TypeScript types from Zod schemas
+export type CreateVideoListInput = z.infer<typeof createVideoListSchema>;
+export type UpdateVideoListInput = z.infer<typeof updateVideoListSchema>;
+export type DeleteVideoListInput = z.infer<typeof deleteVideoListSchema>;
+```
+
+### ✅ CORRECT: Server Actions with Zod Validation
+```tsx
+// [src/lib/actions/video-lists.ts](mdc:src/lib/actions/video-lists.ts)
+"use server"
+
+import { auth } from "@clerk/nextjs/server"
+import { revalidatePath, redirect } from "next/navigation"
+import { db } from "@/db"
+import { videoListsTable, videosTable } from "@/db/schema"
+import { eq, and } from "drizzle-orm"
+import { 
+  createVideoListSchema, 
+  updateVideoListSchema,
+  type CreateVideoListInput,
+  type UpdateVideoListInput 
+} from "@/lib/validations"
+
+// CORRECT: Server Action with proper TypeScript types and Zod validation
+export async function createVideoList(input: CreateVideoListInput) {
+  // 1. Authenticate user
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  // 2. MANDATORY: Validate input with Zod
+  const validatedInput = createVideoListSchema.parse(input);
+
+  // 3. Perform database operation
+  const [newVideoList] = await db
+    .insert(videoListsTable)
+    .values({
+      userId,
+      title: validatedInput.title,
+      description: validatedInput.description,
+    })
+    .returning();
+
+  // 4. MANDATORY: Revalidate affected paths
+  revalidatePath("/dashboard");
+  
+  return { success: true, data: newVideoList };
+}
+
+export async function updateVideoList(input: UpdateVideoListInput) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  // MANDATORY: Zod validation
+  const validatedInput = updateVideoListSchema.parse(input);
+
+  // Verify ownership before update
+  const existingList = await db
+    .select({ id: videoListsTable.id })
+    .from(videoListsTable)
+    .where(
+      and(
+        eq(videoListsTable.id, validatedInput.id),
+        eq(videoListsTable.userId, userId)
+      )
+    );
+
+  if (existingList.length === 0) {
+    throw new Error("Video list not found or access denied");
+  }
+
+  const [updatedList] = await db
+    .update(videoListsTable)
+    .set({
+      title: validatedInput.title,
+      description: validatedInput.description,
+      updatedAt: new Date(),
+    })
+    .where(eq(videoListsTable.id, validatedInput.id))
+    .returning();
+
+  revalidatePath("/dashboard");
+  revalidatePath(`/lists/${validatedInput.id}`);
+  
+  return { success: true, data: updatedList };
+}
+```
+
+### ❌ FORBIDDEN: Server Actions Without Zod Validation
+```tsx
+// ❌ NEVER: FormData as TypeScript type
+export async function badCreateVideoList(formData: FormData) {
+  // ❌ FORBIDDEN - no TypeScript typing, no Zod validation
+}
+
+// ❌ NEVER: Unvalidated server actions
+export async function badUpdateVideoList(input: any) {
+  // ❌ FORBIDDEN - no Zod validation, any type
+  await db.update(videoListsTable).set(input);
+}
+
+// ❌ NEVER: Missing proper types
+export async function badDeleteVideoList(id: string) {
+  // ❌ FORBIDDEN - should use proper TypeScript type from Zod
+  await db.delete(videoListsTable).where(eq(videoListsTable.id, parseInt(id)));
+}
+```
+
+## CLIENT COMPONENTS - Calling Server Actions
+
+### ✅ CORRECT: Client Component with Proper TypeScript Types
+```tsx
+"use client"
+import { useState, useTransition } from "react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { createVideoList } from "@/lib/actions/video-lists"
+import type { CreateVideoListInput } from "@/lib/validations"
+
+export function CreateVideoListForm() {
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  function handleSubmit(formData: FormData) {
+    setError(null);
+    
+    // CORRECT: Extract data with proper TypeScript types (NO FormData typing)
+    const input: CreateVideoListInput = {
+      title: formData.get("title") as string,
+      description: formData.get("description") as string || undefined,
+    };
+
+    startTransition(async () => {
+      try {
+        const result = await createVideoList(input);
+        if (!result.success) {
+          setError(result.error);
+        }
+      } catch (error) {
+        setError("Failed to create video list");
+      }
+    });
+  }
+
+  return (
+    <form action={handleSubmit} className="space-y-4">
+      <Input
+        name="title"
+        placeholder="Video list title"
+        required
+        disabled={isPending}
+      />
+      <Button type="submit" disabled={isPending}>
+        {isPending ? "Creating..." : "Create Video List"}
+      </Button>
+    </form>
+  );
+}
+```
+
+### ❌ FORBIDDEN: FormData as TypeScript Type
+```tsx
+// ❌ NEVER: FormData as function parameter type
+function badHandleSubmit(formData: FormData) {
+  // ❌ FORBIDDEN - FormData should not be used as TypeScript type
+}
+
+// ❌ NEVER: Untyped form data extraction
+function badFormHandler(formData: FormData) {
+  const data = {
+    title: formData.get("title"), // ❌ FORBIDDEN - no type assertion
+    description: formData.get("description"), // ❌ FORBIDDEN - no type checking
+  };
+  // ❌ This data is untyped and unvalidated
+}
+```
+
+## ERROR HANDLING FOR DATA OPERATIONS
+
+### MANDATORY: Proper Error Handling Pattern
+```tsx
+// [src/lib/actions/utils.ts](mdc:src/lib/actions/utils.ts)
+import { ZodError } from "zod"
+
+export type ActionResult<T> = {
+  success: true;
+  data: T;
+} | {
+  success: false;
+  error: string;
+  fieldErrors?: Record<string, string[]>;
+}
+
+export function handleActionError(error: unknown): ActionResult<never> {
+  if (error instanceof ZodError) {
+    return {
+      success: false,
+      error: "Validation failed",
+      fieldErrors: error.flatten().fieldErrors,
+    };
+  }
+  
+  if (error instanceof Error) {
+    return {
+      success: false,
+      error: error.message,
+    };
+  }
+  
+  return {
+    success: false,
+    error: "An unexpected error occurred",
+  };
+}
+```
+
+## VALIDATION BEST PRACTICES
+
+### Comprehensive Zod Schema Examples
+```tsx
+// [src/lib/validations.ts](mdc:src/lib/validations.ts)
+export const videoSchema = z.object({
+  title: z.string()
+    .min(1, "Title is required")
+    .max(255, "Title must be less than 255 characters"),
+  videoUrl: z.string()
+    .url("Must be a valid URL")
+    .optional(),
+  thumbnailUrl: z.string()
+    .url("Must be a valid URL")
+    .optional(),
+  description: z.string()
+    .max(1000, "Description must be less than 1000 characters")
+    .optional(),
+  duration: z.number()
+    .positive("Duration must be positive")
+    .optional(),
+  position: z.number()
+    .min(0, "Position must be non-negative"),
+});
+
+// Reusable validation utilities
+export const idSchema = z.number().positive("Invalid ID");
+export const userIdSchema = z.string().min(1, "User ID is required");
+
+// Conditional schemas for updates
+export const updateVideoSchema = videoSchema.partial().extend({
+  id: idSchema,
+});
+
+// Complex validation with refinements
+export const reorderVideosSchema = z.object({
+  listId: z.number().positive("Invalid video list ID"),
+  updates: z.array(z.object({
+    id: z.number().positive("Invalid video ID"),
+    position: z.number().min(0, "Position must be non-negative"),
+  })).min(1, "At least one video update required"),
+}).refine(
+  (data) => {
+    const positions = data.updates.map(u => u.position);
+    return new Set(positions).size === positions.length;
+  },
+  { message: "Positions must be unique" }
+);
+```
+
+## FILE ORGANIZATION REQUIREMENTS
+
+### MANDATORY: Data Flow File Structure
+```
+src/
+├── lib/
+│   ├── validations.ts         # ALL Zod schemas and TypeScript types
+│   ├── actions/
+│   │   ├── video-lists.ts     # Video list server actions
+│   │   ├── videos.ts          # Video server actions
+│   │   └── utils.ts           # Action utilities and error handling
+│   └── utils.ts               # General utilities
+├── components/
+│   ├── forms/                 # Form components that call server actions
+│   └── ui/                    # shadcn/ui components
+└── app/
+    ├── dashboard/             # Server components for data display
+    ├── lists/[id]/           # Dynamic server components
+    └── api/                   # ONLY for external integrations, NOT CRUD
+```
+
+## SECURITY REQUIREMENTS IN DATA FLOW
+
+### MANDATORY: User Authentication and Data Filtering
+```tsx
+// Every server action MUST start with authentication
+export async function anyServerAction(input: ValidatedInput) {
+  // 1. MANDATORY: Authenticate user
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  // 2. MANDATORY: Validate input with Zod
+  const validatedInput = schema.parse(input);
+
+  // 3. MANDATORY: Verify ownership for updates/deletes
+  const existing = await db
+    .select({ id: table.id })
+    .from(table)
+    .where(
+      and(
+        eq(table.id, validatedInput.id),
+        eq(table.userId, userId) // NEVER omit user filtering
+      )
+    );
+
+  // 4. Perform operation with proper error handling
+  // 5. MANDATORY: Revalidate affected paths
+  revalidatePath("/relevant-path");
+}
+```
+
+## FORBIDDEN PATTERNS - ABSOLUTELY PROHIBITED
+
+### ❌ Data Flow Anti-Patterns
+```tsx
+// ❌ NEVER: FormData as TypeScript type
+function badAction(formData: FormData) {}
+
+// ❌ NEVER: Unvalidated server actions
+export async function badAction(input: any) {
+  await db.insert(table).values(input);
+}
+
+// ❌ NEVER: Client-side data fetching for app data
+"use client"
+export function BadComponent() {
+  useEffect(() => {
+    fetch('/api/data').then(/* ... */); // FORBIDDEN
+  }, []);
+}
+
+// ❌ NEVER: API routes for simple CRUD
+export async function GET() {
+  return Response.json(await db.select().from(table)); // FORBIDDEN
+}
+
+// ❌ NEVER: Missing Zod validation
+export async function badAction(input: CreateInput) {
+  // Missing: const validated = schema.parse(input);
+  await db.insert(table).values(input); // FORBIDDEN
+}
+
+// ❌ NEVER: Missing revalidation after mutations
+export async function badAction(input: ValidatedInput) {
+  await db.update(table).set(input);
+  // Missing: revalidatePath("/path"); // FORBIDDEN
+}
+```
+
+## CHECKLIST FOR EVERY DATA OPERATION
+
+### Before Writing Any Data Code:
+1. ✅ Is this data retrieval? → Use Server Component
+2. ✅ Is this data mutation? → Use Server Action  
+3. ✅ Do I have a Zod schema for validation?
+4. ✅ Do I have proper TypeScript types from Zod?
+5. ✅ Am I authenticating the user?
+6. ✅ Am I validating input with Zod?
+7. ✅ Am I filtering data by userId?
+8. ✅ Am I revalidating paths after mutations?
+9. ✅ Am I handling errors properly?
+10. ✅ Am I NOT using FormData as a type?
+
+This rule ensures all data operations follow the established patterns in [src/lib/actions/video-lists.ts](mdc:src/lib/actions/video-lists.ts) and [src/lib/validations.ts](mdc:src/lib/validations.ts), maintaining security, type safety, and consistency throughout the application.

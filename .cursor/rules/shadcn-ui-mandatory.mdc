@@ -1,0 +1,334 @@
+---
+alwaysApply: true
+description: All UI components must use shadcn/ui - no custom UI components allowed
+---
+
+# UI Framework - shadcn/ui Only
+
+## CRITICAL UI RULES - NO EXCEPTIONS
+- **MANDATORY**: ALL UI components MUST use shadcn/ui - NO EXCEPTIONS
+- **ABSOLUTELY FORBIDDEN**: Creating ANY custom UI components
+- **ZERO TOLERANCE**: No custom buttons, inputs, dialogs, cards, forms, modals, menus, etc.
+- **STRICT ENFORCEMENT**: Every UI element must be a shadcn/ui component or built using shadcn/ui primitives
+
+## shadcn/ui Setup Commands
+
+### Initial Setup (if not already initialized)
+If shadcn/ui is not initialized in the project:
+```bash
+npx shadcn@latest init
+```
+
+### Adding New Components
+When you need a specific shadcn/ui component that isn't installed:
+```bash
+npx shadcn@latest add [component-name]
+```
+
+### Common Component Installation Examples
+```bash
+# Basic UI components
+npx shadcn@latest add button
+npx shadcn@latest add input
+npx shadcn@latest add textarea
+npx shadcn@latest add card
+npx shadcn@latest add dialog
+npx shadcn@latest add badge
+npx shadcn@latest add separator
+
+# Form components
+npx shadcn@latest add form
+npx shadcn@latest add label
+npx shadcn@latest add checkbox
+npx shadcn@latest add radio-group
+npx shadcn@latest add select
+npx shadcn@latest add switch
+
+# Layout & Navigation
+npx shadcn@latest add dropdown-menu
+npx shadcn@latest add navigation-menu
+npx shadcn@latest add tabs
+npx shadcn@latest add sheet
+npx shadcn@latest add scroll-area
+
+# Feedback & Display
+npx shadcn@latest add toast
+npx shadcn@latest add alert
+npx shadcn@latest add progress
+npx shadcn@latest add skeleton
+npx shadcn@latest add tooltip
+npx shadcn@latest add popover
+
+# Video Editor Specific
+npx shadcn@latest add slider
+npx shadcn@latest add toggle
+npx shadcn@latest add avatar
+npx shadcn@latest add command
+npx shadcn@latest add context-menu
+```
+
+## Currently Installed Components
+Based on [src/components/ui](mdc:src/components/ui), these components are available:
+- `badge` - Status indicators and labels
+- `button` - All interactive buttons
+- `card` - Content containers
+- `dialog` - Modals and dialogs
+- `input` - Text inputs
+- `separator` - Visual dividers
+- `textarea` - Multi-line text inputs
+
+## Component Usage Rules - MANDATORY COMPLIANCE
+
+### Required Import Pattern
+```tsx
+// ✅ ALWAYS: Import from shadcn/ui
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+```
+
+### Correct Usage Examples
+```tsx
+// ✅ CORRECT: Using shadcn/ui Button
+import { Button } from "@/components/ui/button";
+export function VideoControls() {
+  return (
+    <div className="flex gap-2">
+      <Button variant="outline" size="sm">Play</Button>
+      <Button variant="ghost" size="sm">Pause</Button>
+      <Button variant="destructive" size="sm">Stop</Button>
+    </div>
+  );
+}
+
+// ✅ CORRECT: Using shadcn/ui Dialog
+import { Dialog, DialogContent, DialogTrigger, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+export function SettingsModal() {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button>Settings</Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogTitle>Video Settings</DialogTitle>
+        {/* Settings content */}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ✅ CORRECT: Using shadcn/ui Card
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+export function VideoCard({ title, description }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p>{description}</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ✅ CORRECT: Using shadcn/ui Input
+import { Input } from "@/components/ui/input";
+export function VideoTitleInput() {
+  return <Input placeholder="Enter video title" />;
+}
+```
+
+## FORBIDDEN Patterns - ABSOLUTELY PROHIBITED
+
+### ❌ Custom UI Components
+```tsx
+// ❌ NEVER: Custom button components
+export function CustomButton() {
+  return <button className="...">Click me</button>;
+}
+
+// ❌ NEVER: Custom modal/dialog components
+export function CustomModal() {
+  return <div className="modal">...</div>;
+}
+
+// ❌ NEVER: Custom form components
+export function CustomInput() {
+  return <input className="..." />;
+}
+
+// ❌ NEVER: Custom card components
+export function CustomCard() {
+  return <div className="card">...</div>;
+}
+
+// ❌ NEVER: Any custom UI component
+export function AnyCustomUIComponent() {
+  return <div>...</div>; // FORBIDDEN
+}
+
+// ❌ NEVER: Direct HTML elements for UI
+export function VideoPlayer() {
+  return (
+    <div>
+      <button>Play</button> {/* FORBIDDEN - use Button */}
+      <input type="text" /> {/* FORBIDDEN - use Input */}
+      <div className="modal"> {/* FORBIDDEN - use Dialog */}
+        <div className="card"> {/* FORBIDDEN - use Card */}
+          Content
+        </div>
+      </div>
+    </div>
+  );
+}
+```
+
+### ❌ Custom Styling Without shadcn/ui
+```tsx
+// ❌ NEVER: Custom CSS classes for interactive elements
+<div className="custom-button" onClick={...}>
+  Custom Button
+</div>
+
+// ❌ NEVER: Styled components for basic UI
+const StyledButton = styled.button`...`; // FORBIDDEN
+
+// ❌ NEVER: CSS modules for UI components
+import styles from './button.module.css'; // FORBIDDEN for UI components
+```
+
+## Required Workflow for New UI Needs
+
+### 1. Check if Component Exists in shadcn/ui
+Before implementing any UI element:
+1. Visit [ui.shadcn.com/docs/components](https://ui.shadcn.com/docs/components)
+2. Search for the component you need
+3. If it exists, install it using `npx shadcn@latest add [component-name]`
+
+### 2. Check Currently Installed Components
+Look in [src/components/ui](mdc:src/components/ui) to see what's already available
+
+### 3. Install Required Component
+If not installed, run:
+```bash
+npx shadcn@latest add [component-name]
+```
+
+### 4. Import and Use
+```tsx
+import { ComponentName } from "@/components/ui/component-name"
+```
+
+## Video Editor Specific UI Components
+
+### Essential Components for Video Editor
+```bash
+# Install these for video editor functionality
+npx shadcn@latest add slider     # For volume, speed, timeline controls
+npx shadcn@latest add progress   # For video loading and export progress
+npx shadcn@latest add toast      # For notifications and alerts
+npx shadcn@latest add tabs       # For editor panels
+npx shadcn@latest add sheet      # For side panels
+npx shadcn@latest add tooltip    # For helpful hints
+npx shadcn@latest add toggle     # For on/off states
+npx shadcn@latest add command    # For command palette
+```
+
+### Video Editor UI Examples
+```tsx
+// Timeline controls with shadcn/ui
+import { Slider } from "@/components/ui/slider";
+import { Button } from "@/components/ui/button";
+export function TimelineControls() {
+  return (
+    <div className="flex items-center gap-4">
+      <Button variant="outline" size="sm">Play</Button>
+      <Slider defaultValue={[0]} max={100} step={1} className="flex-1" />
+      <Button variant="outline" size="sm">00:45</Button>
+    </div>
+  );
+}
+
+// Video export progress
+import { Progress } from "@/components/ui/progress";
+export function ExportProgress({ value }) {
+  return <Progress value={value} className="w-full" />;
+}
+
+// Editor panels
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+export function EditorPanels() {
+  return (
+    <Tabs defaultValue="timeline">
+      <TabsList>
+        <TabsTrigger value="timeline">Timeline</TabsTrigger>
+        <TabsTrigger value="effects">Effects</TabsTrigger>
+        <TabsTrigger value="audio">Audio</TabsTrigger>
+      </TabsList>
+      <TabsContent value="timeline">Timeline content</TabsContent>
+      <TabsContent value="effects">Effects content</TabsContent>
+      <TabsContent value="audio">Audio content</TabsContent>
+    </Tabs>
+  );
+}
+```
+
+## Customization Rules
+
+### ✅ Allowed Customizations
+- Modifying existing shadcn/ui component files in [src/components/ui](mdc:src/components/ui)
+- Using `cn()` utility for conditional classes
+- Adding Tailwind classes to shadcn/ui components
+- Using component variants and sizes
+
+```tsx
+// ✅ CORRECT: Customizing with Tailwind and variants
+<Button variant="outline" size="lg" className="w-full bg-primary">
+  Custom Styled Button
+</Button>
+
+// ✅ CORRECT: Conditional styling with cn()
+import { cn } from "@/lib/utils";
+<Button className={cn("w-full", isActive && "bg-primary")}>
+  Dynamic Button
+</Button>
+```
+
+### ❌ Forbidden Customizations
+- Creating new UI component files outside shadcn/ui
+- Using CSS-in-JS for basic UI components
+- Implementing custom component libraries
+- Using other UI frameworks alongside shadcn/ui
+
+## Error Prevention
+
+### Before Writing Any UI Code:
+1. ✅ Is this component available in shadcn/ui?
+2. ✅ Is it already installed in [src/components/ui](mdc:src/components/ui)?
+3. ✅ If not installed, run `npx shadcn@latest add [component-name]`
+4. ✅ Import from `@/components/ui/[component-name]`
+5. ✅ Use proper TypeScript props and variants
+
+### Common Components Mapping
+- Need a button? → `Button` from shadcn/ui
+- Need an input? → `Input` from shadcn/ui  
+- Need a modal? → `Dialog` from shadcn/ui
+- Need a dropdown? → `DropdownMenu` from shadcn/ui
+- Need a form? → `Form` from shadcn/ui
+- Need a card? → `Card` from shadcn/ui
+- Need a slider? → `Slider` from shadcn/ui
+- Need tabs? → `Tabs` from shadcn/ui
+
+## Configuration Reference
+shadcn/ui is configured in [components.json](mdc:components.json) with:
+- Style: "new-york"
+- TypeScript: enabled
+- CSS Variables: enabled
+- Base Color: "neutral"
+- Icon Library: "lucide"
+
+This rule ensures 100% consistency with shadcn/ui design system and prevents any custom UI component creation that would break the design system.

@@ -1,0 +1,372 @@
+---
+alwaysApply: true
+description: Authentication and data security must use Clerk with proper user data isolation
+---
+
+# Authentication & Security - Clerk
+
+### Core Authentication Rules
+- **ALWAYS** use Clerk for all authentication and user management
+- **NEVER** implement custom authentication or use other auth libraries
+- **ALWAYS** verify user identity before any data access
+- **NEVER** allow users to access data that doesn't belong to them
+- **ALWAYS** filter data by userId from Clerk authentication
+
+### Required Clerk Imports
+```tsx
+// For App Router (Server Components)
+import { auth, currentUser } from "@clerk/nextjs/server"
+
+// For Client Components
+import { useAuth, useUser } from "@clerk/nextjs"
+
+// For API Routes
+import { auth } from "@clerk/nextjs/server"
+```
+
+### Data Access Security Patterns
+
+#### Server Components - Data Fetching
+```tsx
+import { auth } from "@clerk/nextjs/server"
+import { db } from "@/db"
+import { videoListsTable } from "@/db/schema"
+import { eq } from "drizzle-orm"
+
+export async function VideoListsPage() {
+  const { userId } = await auth();
+  
+  if (!userId) {
+    redirect("/");
+  }
+
+  // ALWAYS filter by userId - NEVER fetch data without user verification
+  const userVideoLists = await db
+    .select()
+    .from(videoListsTable)
+    .where(eq(videoListsTable.userId, userId));
+
+  return <div>{/* Render user's video lists */}</div>;
+}
+```
+
+#### Client Components - Auth State
+```tsx
+"use client"
+import { useAuth, useUser } from "@clerk/nextjs"
+
+export function VideoEditor() {
+  const { userId, isLoaded } = useAuth();
+  const { user } = useUser();
+
+  // ALWAYS check if auth is loaded and user is authenticated
+  if (!isLoaded) {
+    return <div>Loading...</div>;
+  }
+
+  if (!userId) {
+    return <div>Please return to the homepage to sign in.</div>;
+  }
+
+  // Now safe to use userId for data operations
+  return <div>{/* Video editor interface */}</div>;
+}
+```
+
+#### API Routes - Request Verification
+```tsx
+import { auth } from "@clerk/nextjs/server"
+import { db } from "@/db"
+import { videoListsTable, videosTable } from "@/db/schema"
+import { eq, and } from "drizzle-orm"
+
+export async function POST(request: Request) {
+  const { userId } = await auth();
+  
+  if (!userId) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { title, description } = await request.json();
+
+  // ALWAYS include userId when creating data
+  const newVideoList = await db
+    .insert(videoListsTable)
+    .values({
+      userId, // CRITICAL: Always set the authenticated user's ID
+      title,
+      description,
+    })
+    .returning();
+
+  return Response.json(newVideoList);
+}
+
+export async function GET(
+  request: Request,
+  { params }: { params: { listId: string } }
+) {
+  const { userId } = await auth();
+  
+  if (!userId) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const listId = parseInt(params.listId);
+
+  // CRITICAL: Verify ownership before returning data
+  const videoList = await db
+    .select()
+    .from(videoListsTable)
+    .where(
+      and(
+        eq(videoListsTable.id, listId),
+        eq(videoListsTable.userId, userId) // NEVER omit this check
+      )
+    );
+
+  if (videoList.length === 0) {
+    return Response.json({ error: "Video list not found" }, { status: 404 });
+  }
+
+  return Response.json(videoList[0]);
+}
+```
+
+#### Data Ownership Verification
+```tsx
+// Utility function for verifying data ownership
+export async function verifyVideoListOwnership(listId: number, userId: string): Promise<boolean> {
+  const videoList = await db
+    .select({ id: videoListsTable.id })
+    .from(videoListsTable)
+    .where(
+      and(
+        eq(videoListsTable.id, listId),
+        eq(videoListsTable.userId, userId)
+      )
+    );
+
+  return videoList.length > 0;
+}
+
+// Usage in API routes
+export async function DELETE(
+  request: Request,
+  { params }: { params: { listId: string } }
+) {
+  const { userId } = await auth();
+  
+  if (!userId) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const listId = parseInt(params.listId);
+
+  // ALWAYS verify ownership before any destructive operations
+  const isOwner = await verifyVideoListOwnership(listId, userId);
+  
+  if (!isOwner) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  // Safe to delete - user owns this data
+  await db
+    .delete(videoListsTable)
+    .where(eq(videoListsTable.id, listId));
+
+  return Response.json({ success: true });
+}
+```
+
+### Middleware Protection
+```tsx
+// src/middleware.ts
+import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+
+const isProtectedRoute = createRouteMatcher([
+  "/dashboard(.*)",
+  "/editor(.*)",
+  "/api/video-lists(.*)",
+  "/api/videos(.*)",
+]);
+
+export default clerkMiddleware((auth, req) => {
+  if (isProtectedRoute(req)) {
+    auth().protect();
+  }
+});
+
+export const config = {
+  matcher: ["/((?!.*\\..*|_next).*)", "/", "/(api|trpc)(.*)"],
+};
+```
+
+### User Data Filtering Best Practices
+
+#### Complex Queries with User Verification
+```tsx
+// Get user's videos with proper filtering
+export async function getUserVideosWithLists(userId: string) {
+  return await db
+    .select({
+      videoId: videosTable.id,
+      videoTitle: videosTable.title,
+      videoUrl: videosTable.videoUrl,
+      listTitle: videoListsTable.title,
+      position: videosTable.position,
+    })
+    .from(videosTable)
+    .innerJoin(
+      videoListsTable, 
+      and(
+        eq(videosTable.videoListId, videoListsTable.id),
+        eq(videoListsTable.userId, userId) // CRITICAL: Filter at join level
+      )
+    )
+    .orderBy(videosTable.position);
+}
+
+// Reorder videos with ownership verification
+export async function reorderUserVideos(
+  userId: string, 
+  updates: { id: number; position: number }[]
+) {
+  return await db.transaction(async (tx) => {
+    for (const update of updates) {
+      // Verify each video belongs to user before updating
+      const video = await tx
+        .select({ videoListId: videosTable.videoListId })
+        .from(videosTable)
+        .innerJoin(
+          videoListsTable,
+          and(
+            eq(videosTable.videoListId, videoListsTable.id),
+            eq(videoListsTable.userId, userId)
+          )
+        )
+        .where(eq(videosTable.id, update.id));
+
+      if (video.length === 0) {
+        throw new Error(`Video ${update.id} not found or access denied`);
+      }
+
+      await tx
+        .update(videosTable)
+        .set({ position: update.position, updatedAt: new Date() })
+        .where(eq(videosTable.id, update.id));
+    }
+  });
+}
+```
+
+### Error Handling for Authentication
+```tsx
+// Custom error types for auth-related errors
+export class UnauthorizedError extends Error {
+  constructor(message = "Unauthorized access") {
+    super(message);
+    this.name = "UnauthorizedError";
+  }
+}
+
+export class ForbiddenError extends Error {
+  constructor(message = "Access denied - insufficient permissions") {
+    super(message);
+    this.name = "ForbiddenError";
+  }
+}
+
+// Error handling in API routes
+export async function handleAuthError(error: unknown) {
+  if (error instanceof UnauthorizedError) {
+    return Response.json({ error: error.message }, { status: 401 });
+  }
+  
+  if (error instanceof ForbiddenError) {
+    return Response.json({ error: error.message }, { status: 403 });
+  }
+  
+  // Log unexpected errors but don't expose details
+  console.error("Unexpected error:", error);
+  return Response.json({ error: "Internal server error" }, { status: 500 });
+}
+```
+
+### Security Checklist for Every Database Operation
+
+#### Before ANY database query, verify:
+- ✅ User is authenticated (`userId` exists)
+- ✅ Query includes `userId` filter when accessing user data
+- ✅ No data leakage between users possible
+- ✅ Proper error handling for unauthorized access
+- ✅ Input validation and sanitization
+
+#### For data mutations (INSERT/UPDATE/DELETE):
+- ✅ Verify user owns the data being modified
+- ✅ Use transactions for multi-table operations
+- ✅ Include audit trail with `updatedAt` timestamps
+- ✅ Return appropriate error codes (401, 403, 404)
+
+### Forbidden Security Patterns
+- ❌ Fetching data without userId filtering
+- ❌ Trusting client-side user IDs
+- ❌ Skipping authentication checks in API routes
+- ❌ Using dynamic user IDs from request parameters without verification
+- ❌ Exposing sensitive data in error messages
+- ❌ Allowing data access based on URL parameters alone
+- ❌ Missing ownership verification before data modifications
+
+### Required Clerk Dependencies
+Ensure these are installed and properly configured:
+- `@clerk/nextjs` - Core Clerk integration for Next.js
+- Proper environment variables (`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`)
+- Clerk middleware configuration in [src/middleware.ts](mdc:src/middleware.ts)
+
+### Example: Complete Secure Data Flow
+```tsx
+// Server Action with full security pattern
+export async function updateVideoList(input: UpdateVideoListInput) {
+  // 1. Authentication
+  const { userId } = await auth();
+  if (!userId) {
+    throw new UnauthorizedError();
+  }
+
+  // 2. Input validation
+  const validatedInput = updateVideoListSchema.parse(input);
+
+  // 3. Ownership verification
+  const existingList = await db
+    .select({ id: videoListsTable.id })
+    .from(videoListsTable)
+    .where(
+      and(
+        eq(videoListsTable.id, validatedInput.id),
+        eq(videoListsTable.userId, userId) // CRITICAL: Always verify ownership
+      )
+    );
+
+  if (existingList.length === 0) {
+    throw new ForbiddenError("Video list not found or access denied");
+  }
+
+  // 4. Safe to perform operation - user owns this data
+  const [updatedList] = await db
+    .update(videoListsTable)
+    .set({
+      title: validatedInput.title,
+      description: validatedInput.description,
+      updatedAt: new Date(),
+    })
+    .where(eq(videoListsTable.id, validatedInput.id))
+    .returning();
+
+  // 5. Revalidate paths
+  revalidatePath("/dashboard");
+  
+  return { success: true, data: updatedList };
+}
+```
+
+This rule ensures all authentication uses Clerk patterns from [src/middleware.ts](mdc:src/middleware.ts), [src/app/layout.tsx](mdc:src/app/layout.tsx), and [src/app/dashboard/page.tsx](mdc:src/app/dashboard/page.tsx), maintaining strict data isolation and security.

@@ -1,0 +1,572 @@
+---
+description: Guide for integrating fal.ai Veo3 Fast API for text-to-video generation in the video editor project
+---
+
+# fal.ai Veo3 Fast Image-to-Video Integration Guide
+
+## Overview
+This guide covers integrating Google's Veo 3 Fast model via fal.ai for animating images into videos in the video editor project.
+
+## Installation & Setup
+
+### 1. Install fal.ai Client
+```bash
+npm install --save @fal-ai/client
+```
+
+### 2. Environment Variables
+Add to `.env.local`:
+```env
+FAL_KEY=your_fal_api_key_here
+```
+
+**CRITICAL**: Never expose `FAL_KEY` on the client-side. Always use server-side integration.
+
+## TypeScript Types
+
+### Required Types Definition
+```tsx
+// src/types/video-generation.ts
+export interface VideoGenerationInput {
+  prompt: string;
+  imageUrl: string;
+  aspectRatio?: 'auto' | '16:9' | '9:16';
+  duration?: '8s';
+  generateAudio?: boolean;
+  resolution?: '720p' | '1080p';
+}
+
+export interface VideoGenerationResult {
+  video: {
+    url: string;
+  };
+}
+
+export interface VideoGenerationProgress {
+  status: 'IN_QUEUE' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
+  logs?: Array<{ message: string }>;
+  progress?: number;
+}
+```
+
+## Server Action Integration Pattern
+
+### Zod Validation Schema
+```tsx
+// src/lib/validations.ts
+export const generateVideoSchema = z.object({
+  prompt: z.string()
+    .min(10, "Prompt must be at least 10 characters")
+    .max(1000, "Prompt must be less than 1000 characters"),
+  imageUrl: z.string().url("Must be a valid image URL"),
+  aspectRatio: z.enum(['auto', '16:9', '9:16']).default('auto'),
+  duration: z.enum(['8s']).default('8s'),
+  generateAudio: z.boolean().default(true),
+  resolution: z.enum(['720p', '1080p']).default('720p'),
+  videoListId: z.number().positive("Invalid video list ID"),
+});
+
+export type GenerateVideoInput = z.infer<typeof generateVideoSchema>;
+```
+
+### Server Action Implementation
+```tsx
+// src/lib/actions/video-generation.ts
+"use server"
+
+import { auth } from "@clerk/nextjs/server"
+import { fal } from "@fal-ai/client"
+import { db } from "@/db"
+import { videosTable, videoListsTable } from "@/db/schema"
+import { eq, and } from "drizzle-orm"
+import { revalidatePath } from "next/navigation"
+import { generateVideoSchema, type GenerateVideoInput } from "@/lib/validations"
+
+// Configure fal.ai client
+fal.config({
+  credentials: process.env.FAL_KEY!
+});
+
+export async function generateVideoFromImage(input: GenerateVideoInput) {
+  // 1. Authentication
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  // 2. Validate input
+  const validatedInput = generateVideoSchema.parse(input);
+
+  // 3. Verify video list ownership
+  const videoList = await db
+    .select({ id: videoListsTable.id })
+    .from(videoListsTable)
+    .where(
+      and(
+        eq(videoListsTable.id, validatedInput.videoListId),
+        eq(videoListsTable.userId, userId)
+      )
+    );
+
+  if (videoList.length === 0) {
+    throw new Error("Video list not found or access denied");
+  }
+
+  try {
+    // 4. Submit to fal.ai
+    const result = await fal.subscribe("fal-ai/veo3/fast/image-to-video", {
+      input: {
+        prompt: validatedInput.prompt,
+        image_url: validatedInput.imageUrl,
+        aspect_ratio: validatedInput.aspectRatio,
+        duration: validatedInput.duration,
+        generate_audio: validatedInput.generateAudio,
+        resolution: validatedInput.resolution,
+      },
+      logs: true,
+      onQueueUpdate: (update) => {
+        if (update.status === "IN_PROGRESS") {
+          update.logs?.map((log) => log.message).forEach(console.log);
+        }
+      },
+    });
+
+    // 5. Get next position for video in list
+    const lastVideo = await db
+      .select({ position: videosTable.position })
+      .from(videosTable)
+      .where(eq(videosTable.videoListId, validatedInput.videoListId))
+      .orderBy(desc(videosTable.position))
+      .limit(1);
+
+    const nextPosition = lastVideo[0]?.position + 1 || 0;
+
+    // 6. Save generated video to database
+    const [newVideo] = await db
+      .insert(videosTable)
+      .values({
+        videoListId: validatedInput.videoListId,
+        title: `Generated: ${validatedInput.prompt.slice(0, 50)}...`,
+        videoUrl: result.data.video.url,
+        thumbnailUrl: validatedInput.imageUrl, // Use source image as thumbnail
+        position: nextPosition,
+        duration: 8, // 8 seconds for Veo3 Fast
+      })
+      .returning();
+
+    // 7. Revalidate paths
+    revalidatePath("/dashboard");
+    revalidatePath(`/lists/${validatedInput.videoListId}`);
+
+    return { 
+      success: true, 
+      data: {
+        video: newVideo,
+        generatedVideoUrl: result.data.video.url,
+        requestId: result.requestId
+      }
+    };
+
+  } catch (error) {
+    console.error("Video generation failed:", error);
+    throw new Error("Failed to generate video. Please try again.");
+  }
+}
+
+// For queue-based generation (non-blocking)
+export async function submitVideoGeneration(input: GenerateVideoInput) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  const validatedInput = generateVideoSchema.parse(input);
+
+  // Verify ownership
+  const videoList = await db
+    .select({ id: videoListsTable.id })
+    .from(videoListsTable)
+    .where(
+      and(
+        eq(videoListsTable.id, validatedInput.videoListId),
+        eq(videoListsTable.userId, userId)
+      )
+    );
+
+  if (videoList.length === 0) {
+    throw new Error("Video list not found or access denied");
+  }
+
+  try {
+    // Submit to queue
+    const { request_id } = await fal.queue.submit("fal-ai/veo3/fast/image-to-video", {
+      input: {
+        prompt: validatedInput.prompt,
+        image_url: validatedInput.imageUrl,
+        aspect_ratio: validatedInput.aspectRatio,
+        duration: validatedInput.duration,
+        generate_audio: validatedInput.generateAudio,
+        resolution: validatedInput.resolution,
+      },
+      webhookUrl: `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/video-generation`,
+    });
+
+    return { 
+      success: true, 
+      data: { requestId: request_id } 
+    };
+
+  } catch (error) {
+    console.error("Video generation submission failed:", error);
+    throw new Error("Failed to submit video generation request");
+  }
+}
+```
+
+## File Upload Integration
+
+### Image Upload for Video Generation
+```tsx
+// src/lib/actions/file-upload.ts
+"use server"
+
+import { auth } from "@clerk/nextjs/server"
+import { fal } from "@fal-ai/client"
+
+export async function uploadImageForGeneration(file: File) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  // Validate file type and size
+  if (!file.type.startsWith('image/')) {
+    throw new Error("File must be an image");
+  }
+
+  if (file.size > 8 * 1024 * 1024) { // 8MB limit
+    throw new Error("Image must be under 8MB");
+  }
+
+  try {
+    // Upload to fal.ai storage
+    const url = await fal.storage.upload(file);
+    
+    return { success: true, data: { imageUrl: url } };
+  } catch (error) {
+    console.error("Image upload failed:", error);
+    throw new Error("Failed to upload image");
+  }
+}
+```
+
+## Client Component Integration
+
+### Video Generation Form
+```tsx
+// src/components/forms/generate-video-form.tsx
+"use client"
+
+import { useState, useTransition } from "react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Progress } from "@/components/ui/progress"
+import { generateVideoFromImage, uploadImageForGeneration } from "@/lib/actions/video-generation"
+import type { GenerateVideoInput } from "@/lib/validations"
+
+interface GenerateVideoFormProps {
+  videoListId: number;
+  onSuccess?: () => void;
+}
+
+export function GenerateVideoForm({ videoListId, onSuccess }: GenerateVideoFormProps) {
+  const [isPending, startTransition] = useTransition();
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [imageUrl, setImageUrl] = useState<string>("");
+  const [error, setError] = useState<string | null>(null);
+
+  function handleImageUpload(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setError(null);
+    setUploadProgress(10);
+
+    startTransition(async () => {
+      try {
+        const result = await uploadImageForGeneration(file);
+        if (result.success) {
+          setImageUrl(result.data.imageUrl);
+          setUploadProgress(100);
+        }
+      } catch (error) {
+        setError("Failed to upload image");
+        setUploadProgress(0);
+      }
+    });
+  }
+
+  function handleSubmit(formData: FormData) {
+    if (!imageUrl) {
+      setError("Please upload an image first");
+      return;
+    }
+
+    setError(null);
+
+    const input: GenerateVideoInput = {
+      prompt: formData.get("prompt") as string,
+      imageUrl,
+      aspectRatio: formData.get("aspectRatio") as any || 'auto',
+      resolution: formData.get("resolution") as any || '720p',
+      generateAudio: formData.get("generateAudio") === "true",
+      videoListId,
+    };
+
+    startTransition(async () => {
+      try {
+        const result = await generateVideoFromImage(input);
+        if (result.success) {
+          onSuccess?.();
+          // Reset form
+          setImageUrl("");
+          setUploadProgress(0);
+        }
+      } catch (error) {
+        setError("Failed to generate video. Please try again.");
+      }
+    });
+  }
+
+  return (
+    <form action={handleSubmit} className="space-y-6">
+      {/* Image Upload */}
+      <div>
+        <Label htmlFor="image">Source Image</Label>
+        <Input
+          id="image"
+          type="file"
+          accept="image/*"
+          onChange={handleImageUpload}
+          disabled={isPending}
+          required
+        />
+        {uploadProgress > 0 && uploadProgress < 100 && (
+          <Progress value={uploadProgress} className="mt-2" />
+        )}
+        {imageUrl && (
+          <div className="mt-2">
+            <img src={imageUrl} alt="Uploaded" className="w-32 h-32 object-cover rounded" />
+          </div>
+        )}
+      </div>
+
+      {/* Animation Prompt */}
+      <div>
+        <Label htmlFor="prompt">Animation Prompt</Label>
+        <Textarea
+          id="prompt"
+          name="prompt"
+          placeholder="Describe how the image should be animated. Include action, style, camera motion, and ambiance."
+          required
+          disabled={isPending}
+          className="min-h-[100px]"
+        />
+      </div>
+
+      {/* Settings */}
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <Label htmlFor="aspectRatio">Aspect Ratio</Label>
+          <Select name="aspectRatio" defaultValue="auto" disabled={isPending}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto">Auto</SelectItem>
+              <SelectItem value="16:9">16:9</SelectItem>
+              <SelectItem value="9:16">9:16</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div>
+          <Label htmlFor="resolution">Resolution</Label>
+          <Select name="resolution" defaultValue="720p" disabled={isPending}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="720p">720p</SelectItem>
+              <SelectItem value="1080p">1080p</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <div>
+        <Label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            name="generateAudio"
+            value="true"
+            defaultChecked
+            disabled={isPending}
+          />
+          Generate Audio (uses more credits)
+        </Label>
+      </div>
+
+      {error && (
+        <div className="text-red-600 text-sm">{error}</div>
+      )}
+
+      <Button type="submit" disabled={isPending || !imageUrl} className="w-full">
+        {isPending ? "Generating Video..." : "Generate Video"}
+      </Button>
+    </form>
+  );
+}
+```
+
+## API Route for Webhooks (Optional)
+
+### Webhook Handler for Async Processing
+```tsx
+// src/app/api/webhooks/video-generation/route.ts
+import { NextRequest } from "next/server"
+import { db } from "@/db"
+import { videosTable } from "@/db/schema"
+import { eq } from "drizzle-orm"
+import { revalidatePath } from "next/navigation"
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const { request_id, status, data } = body;
+
+    if (status === "COMPLETED" && data?.video?.url) {
+      // Update video record with generated URL
+      // You would need to store request_id when submitting the job
+      
+      // For now, just log the completion
+      console.log("Video generation completed:", { request_id, videoUrl: data.video.url });
+    }
+
+    return Response.json({ success: true });
+  } catch (error) {
+    console.error("Webhook error:", error);
+    return Response.json({ error: "Webhook processing failed" }, { status: 500 });
+  }
+}
+```
+
+## Best Practices & Security
+
+### 1. Environment Variables
+- **NEVER** expose `FAL_KEY` to client-side code
+- Always use server actions or API routes for fal.ai calls
+- Set up proper environment variable validation
+
+### 2. Error Handling
+```tsx
+// src/lib/errors/video-generation.ts
+export class VideoGenerationError extends Error {
+  constructor(
+    message: string,
+    public code: 'QUOTA_EXCEEDED' | 'INVALID_IMAGE' | 'GENERATION_FAILED' | 'UNKNOWN'
+  ) {
+    super(message);
+    this.name = 'VideoGenerationError';
+  }
+}
+
+export function handleVideoGenerationError(error: unknown): VideoGenerationError {
+  if (error instanceof VideoGenerationError) {
+    return error;
+  }
+  
+  // Parse fal.ai specific errors
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    const message = (error as any).message || 'Unknown error';
+    
+    if (message.includes('quota') || message.includes('credits')) {
+      return new VideoGenerationError('Insufficient credits for video generation', 'QUOTA_EXCEEDED');
+    }
+    
+    if (message.includes('image') || message.includes('format')) {
+      return new VideoGenerationError('Invalid image format or size', 'INVALID_IMAGE');
+    }
+  }
+  
+  return new VideoGenerationError('Video generation failed', 'GENERATION_FAILED');
+}
+```
+
+### 3. Rate Limiting & Usage
+- Implement user-based rate limiting for video generation
+- Track credit usage per user
+- Provide feedback on generation queue status
+
+### 4. File Management
+- Validate uploaded images (format, size, content)
+- Clean up temporary files
+- Implement proper image preprocessing if needed
+
+## Integration Points
+
+### 1. Add to Video Editor Dashboard
+- Include "Generate from Image" option in video creation flow
+- Show generation progress and status
+- Allow users to see generation history
+
+### 2. Database Schema Updates
+Consider adding fields to track:
+- Generation status
+- Source image URL
+- Generation parameters used
+- Credits consumed
+
+### 3. UI/UX Considerations
+- Show clear progress indicators during generation
+- Provide helpful prompting guidelines
+- Display estimated generation time
+- Handle failures gracefully with retry options
+
+## Example Usage in Video Editor
+
+```tsx
+// In video list page, add generation option
+import { GenerateVideoForm } from "@/components/forms/generate-video-form"
+import { Dialog, DialogContent, DialogTrigger, DialogTitle } from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+
+export function VideoListWithGeneration({ listId }: { listId: number }) {
+  return (
+    <div>
+      {/* Existing video list content */}
+      
+      <Dialog>
+        <DialogTrigger asChild>
+          <Button variant="outline">Generate Video from Image</Button>
+        </DialogTrigger>
+        <DialogContent className="max-w-md">
+          <DialogTitle>Generate Video</DialogTitle>
+          <GenerateVideoForm 
+            videoListId={listId}
+            onSuccess={() => {
+              // Close dialog and refresh
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+```
+
+This integration follows the project's patterns for Server Actions, Zod validation, authentication, and shadcn/ui components while providing a complete solution for video generation using fal.ai's Veo3 Fast model.
+This rule provides comprehensive guidance for integrating fal.ai Veo3 Fast API while maintaining security, following the project's patterns for server actions, Zod validation, and shadcn/ui components.

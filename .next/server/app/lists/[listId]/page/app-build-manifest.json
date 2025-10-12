@@ -1,0 +1,27 @@
+{
+  "pages": {
+    "/lists/[listId]/page": [
+      "static/chunks/node_modules_next_dist_8db7fb1f._.js",
+      "static/chunks/src_app_favicon_ico_mjs_243aa161._.js",
+      "static/chunks/[root-of-the-server]__4d6323ca._.css",
+      "static/chunks/node_modules_@clerk_nextjs_dist_esm_app-router_8eea98cd._.js",
+      "static/chunks/node_modules_ff6cbb52._.js",
+      "static/chunks/src_c68e796f._.js",
+      "static/chunks/src_app_layout_tsx_0a548d63._.js",
+      "static/chunks/node_modules_next_dist_client_components_builtin_global-error_ad89dca7.js",
+      "static/chunks/node_modules_b02c3e0c._.js",
+      "static/chunks/node_modules_1c315d0a._.js",
+      "static/chunks/src_components_ui_separator_tsx_9cd4b1b9._.js",
+      "static/chunks/src_app_lists_[listId]_page_tsx_ad89dca7._.js",
+      "static/chunks/[turbopack]_browser_dev_hmr-client_hmr-client_ts_57d40746._.js",
+      "static/chunks/node_modules_next_dist_compiled_react-dom_1e674e59._.js",
+      "static/chunks/node_modules_next_dist_compiled_next-devtools_index_a9cb0712.js",
+      "static/chunks/node_modules_next_dist_compiled_5150ccfd._.js",
+      "static/chunks/node_modules_next_dist_client_cf1d9188._.js",
+      "static/chunks/node_modules_next_dist_b0daae9a._.js",
+      "static/chunks/node_modules_@swc_helpers_cjs_b3dc30d6._.js",
+      "static/chunks/_a0ff3932._.js",
+      "static/chunks/turbopack-_cdba956c._.js"
+    ]
+  }
+}

@@ -1,0 +1,242 @@
+---
+alwaysApply: true
+description: Database interactions must always use Drizzle ORM schema and queries
+---
+
+# Database Interactions - Drizzle ORM Only
+
+## MANDATORY Database Rules - NO EXCEPTIONS
+
+### Core Requirements
+- **ALWAYS** use Drizzle ORM for ALL database interactions
+- **NEVER** write raw SQL queries directly  
+- **NEVER** use other database libraries (Prisma, Sequelize, etc.)
+- **ALWAYS** import database connection from [src/db/index.ts](mdc:src/db/index.ts)
+- **ALWAYS** import table schemas from [src/db/schema.ts](mdc:src/db/schema.ts)
+
+### Required Imports Pattern
+```tsx
+// MANDATORY: Database connection
+import { db } from "@/db"
+
+// MANDATORY: Table schemas  
+import { videoListsTable, videosTable } from "@/db/schema"
+
+// MANDATORY: Drizzle operators
+import { eq, and, or, like, gte, lte, desc, asc, sql } from "drizzle-orm"
+```
+
+### Database Tables Available
+- `videoListsTable` - User video lists with userId, title, description
+- `videosTable` - Individual videos with videoListId, title, thumbnailUrl, videoUrl, position
+
+### Required Query Patterns
+
+#### SELECT Operations (ALWAYS in Server Components)
+```tsx
+// ✅ CORRECT: Basic select with user filtering
+const userVideoLists = await db
+  .select()
+  .from(videoListsTable)
+  .where(eq(videoListsTable.userId, userId));
+
+// ✅ CORRECT: Select with joins and conditions
+const videosWithLists = await db
+  .select({
+    videoId: videosTable.id,
+    videoTitle: videosTable.title,
+    listTitle: videoListsTable.title,
+  })
+  .from(videosTable)
+  .innerJoin(videoListsTable, eq(videosTable.videoListId, videoListsTable.id))
+  .where(eq(videoListsTable.userId, userId))
+  .orderBy(videosTable.position);
+
+// ✅ CORRECT: Aggregations with SQL helper
+const listsWithCount = await db
+  .select({
+    id: videoListsTable.id,
+    title: videoListsTable.title,
+    videoCount: sql<number>`count(${videosTable.id})`.as('videoCount'),
+  })
+  .from(videoListsTable)
+  .leftJoin(videosTable, eq(videoListsTable.id, videosTable.videoListId))
+  .where(eq(videoListsTable.userId, userId))
+  .groupBy(videoListsTable.id);
+```
+
+#### INSERT Operations (ALWAYS in Server Actions)
+```tsx
+// ✅ CORRECT: Single insert with returning
+const [newVideoList] = await db
+  .insert(videoListsTable)
+  .values({
+    userId,
+    title: validatedInput.title,
+    description: validatedInput.description,
+  })
+  .returning();
+
+// ✅ CORRECT: Multiple inserts
+const newVideos = await db
+  .insert(videosTable)
+  .values([
+    { videoListId: 1, title: "Video 1", position: 0 },
+    { videoListId: 1, title: "Video 2", position: 1 },
+  ])
+  .returning();
+```
+
+#### UPDATE Operations (ALWAYS in Server Actions)
+```tsx
+// ✅ CORRECT: Update with ownership verification
+const [updatedList] = await db
+  .update(videoListsTable)
+  .set({
+    title: validatedInput.title,
+    updatedAt: new Date(),
+  })
+  .where(eq(videoListsTable.id, listId))
+  .returning();
+```
+
+#### DELETE Operations (ALWAYS in Server Actions)
+```tsx
+// ✅ CORRECT: Delete with conditions
+await db
+  .delete(videosTable)
+  .where(eq(videosTable.videoListId, listId));
+```
+
+#### TRANSACTIONS (For Multi-Table Operations)
+```tsx
+// ✅ CORRECT: Transaction pattern
+await db.transaction(async (tx) => {
+  await tx
+    .delete(videosTable)
+    .where(eq(videosTable.videoListId, listId));
+  
+  await tx
+    .delete(videoListsTable)
+    .where(eq(videoListsTable.id, listId));
+});
+```
+
+### Security Requirements
+- **ALWAYS** filter by authenticated userId
+- **ALWAYS** verify data ownership before mutations
+- **NEVER** expose unfiltered data between users
+
+```tsx
+// ✅ CORRECT: User data filtering
+const userData = await db
+  .select()
+  .from(videoListsTable)
+  .where(eq(videoListsTable.userId, userId)); // MANDATORY
+
+// ✅ CORRECT: Ownership verification before update
+const existingList = await db
+  .select({ id: videoListsTable.id })
+  .from(videoListsTable)
+  .where(
+    and(
+      eq(videoListsTable.id, listId),
+      eq(videoListsTable.userId, userId) // NEVER omit this
+    )
+  );
+```
+
+### FORBIDDEN Patterns - ABSOLUTELY PROHIBITED
+
+#### ❌ Raw SQL Queries
+```tsx
+// ❌ NEVER: Raw SQL
+await db.execute("SELECT * FROM video_lists WHERE user_id = $1", [userId]);
+await db.query("INSERT INTO videos...");
+```
+
+#### ❌ Other Database Libraries
+```tsx
+// ❌ NEVER: Prisma
+import { PrismaClient } from '@prisma/client';
+
+// ❌ NEVER: Direct SQL connections
+import { Pool } from 'pg';
+```
+
+#### ❌ Untyped Database Results
+```tsx
+// ❌ NEVER: Any types for database results
+const results: any = await db.select()...;
+
+// ✅ CORRECT: Proper TypeScript inference
+const results = await db.select().from(videoListsTable); // Inferred types
+```
+
+#### ❌ Missing User Filtering
+```tsx
+// ❌ NEVER: Unfiltered queries
+const allLists = await db.select().from(videoListsTable); // FORBIDDEN
+
+// ✅ CORRECT: Always filter by user
+const userLists = await db
+  .select()
+  .from(videoListsTable)
+  .where(eq(videoListsTable.userId, userId));
+```
+
+### Performance Best Practices
+- Use selective columns instead of `.select()` when possible
+- Implement proper indexing for frequently queried columns  
+- Use transactions for multi-table operations
+- Consider using `db.query` API for complex relational queries
+
+### Error Handling
+- Wrap database operations in try-catch blocks
+- Use proper TypeScript error types
+- Never expose database errors directly to users
+- Log errors for debugging without exposing sensitive data
+
+### Example: Complete Server Action Pattern
+```tsx
+export async function exampleServerAction(input: ValidatedInput) {
+  // 1. Authentication
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+
+  // 2. Input validation (with Zod)
+  const validatedInput = schema.parse(input);
+
+  // 3. Ownership verification (if updating/deleting)
+  const existing = await db
+    .select({ id: videoListsTable.id })
+    .from(videoListsTable)
+    .where(
+      and(
+        eq(videoListsTable.id, validatedInput.id),
+        eq(videoListsTable.userId, userId)
+      )
+    );
+
+  if (existing.length === 0) {
+    throw new Error("Access denied");
+  }
+
+  // 4. Database operation
+  const result = await db
+    .update(videoListsTable)
+    .set({ 
+      title: validatedInput.title,
+      updatedAt: new Date(),
+    })
+    .where(eq(videoListsTable.id, validatedInput.id))
+    .returning();
+
+  // 5. Revalidation
+  revalidatePath("/dashboard");
+  
+  return { success: true, data: result[0] };
+}
+```
+
+This rule ensures all database interactions follow the established Drizzle ORM patterns used in [src/lib/actions/video-lists.ts](mdc:src/lib/actions/video-lists.ts) and maintain consistency with the schema defined in [src/db/schema.ts](mdc:src/db/schema.ts).
