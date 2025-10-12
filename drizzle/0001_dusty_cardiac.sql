@@ -1,0 +1,32 @@
+CREATE TABLE "veo_generations" (
+	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "veo_generations_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
+	"user_id" varchar(255) NOT NULL,
+	"video_list_id" integer,
+	"generation_type" varchar(50) DEFAULT 'text-to-video' NOT NULL,
+	"prompt" text NOT NULL,
+	"duration" integer DEFAULT 5 NOT NULL,
+	"aspect_ratio" varchar(10) DEFAULT '16:9' NOT NULL,
+	"quality" varchar(20) DEFAULT 'standard' NOT NULL,
+	"input_image_url" varchar(500),
+	"input_video_url" varchar(500),
+	"seed" integer,
+	"motion_strength" real,
+	"negative_prompt" text,
+	"status" varchar(20) DEFAULT 'pending' NOT NULL,
+	"progress" integer DEFAULT 0 NOT NULL,
+	"error_message" text,
+	"vertex_job_id" varchar(255),
+	"vertex_job_name" varchar(255),
+	"result_video_url" varchar(500),
+	"result_thumbnail_url" varchar(500),
+	"result_duration" real,
+	"result_file_size" integer,
+	"estimated_time_remaining" integer,
+	"generation_metadata" jsonb,
+	"created_at" timestamp DEFAULT now() NOT NULL,
+	"started_at" timestamp,
+	"completed_at" timestamp,
+	"updated_at" timestamp DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "veo_generations" ADD CONSTRAINT "veo_generations_video_list_id_video_lists_id_fk" FOREIGN KEY ("video_list_id") REFERENCES "public"."video_lists"("id") ON DELETE cascade ON UPDATE no action;

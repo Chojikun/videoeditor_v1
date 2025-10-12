@@ -1,0 +1,32 @@
+import { withNextVideo } from "next-video/process";
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  // Configure server actions to handle larger image uploads
+  experimental: {
+    serverActions: {
+      // Increase body size limit to 15MB to handle base64 encoded images
+      // 8MB image file becomes ~11MB as base64, so 15MB provides safe buffer
+      bodySizeLimit: '15mb'
+    }
+  },
+  // Configure allowed image domains for Next.js Image optimization
+  images: {
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'storage.cloud.google.com',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'storage.googleapis.com',
+        port: '',
+        pathname: '/**',
+      },
+    ],
+  },
+};
+
+export default withNextVideo(nextConfig);

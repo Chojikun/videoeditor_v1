@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1757470323376,
+      "tag": "0000_ordinary_christian_walker",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1757660294739,
+      "tag": "0001_dusty_cardiac",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1757660400000,
+      "tag": "0002_refactor_videos_table",
+      "breakpoints": true
+    }
+  ]
+}
