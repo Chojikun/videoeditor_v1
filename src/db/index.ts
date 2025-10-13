@@ -1,13 +1,65 @@
-import 'dotenv/config';
-import { drizzle } from 'drizzle-orm/neon-http';
+import mongoose from 'mongoose';
 
-// Validate DATABASE_URL exists
-if (!process.env.DATABASE_URL) {
-  throw new Error('DATABASE_URL environment variable is required');
+// Validate MONGODB_KEY exists
+if (!process.env.MONGODB_KEY) {
+  throw new Error('MONGODB_KEY environment variable is required');
 }
 
-// Initialize the database connection
-export const db = drizzle(process.env.DATABASE_URL);
+const MONGODB_URI = process.env.MONGODB_KEY;
 
-// Export the database instance for use throughout the application
-export default db;
+// Global connection cache for Next.js hot reload
+declare global {
+  var mongoose: {
+    conn: typeof mongoose | null;
+    promise: Promise<typeof mongoose> | null;
+  };
+}
+
+// Initialize global cache
+let cached = global.mongoose;
+
+if (!cached) {
+  cached = global.mongoose = { conn: null, promise: null };
+}
+
+/**
+ * Connect to MongoDB database
+ * Uses connection pooling and caching for optimal performance in Next.js
+ */
+async function connectDB(): Promise<typeof mongoose> {
+  // Return existing connection if available
+  if (cached.conn) {
+    return cached.conn;
+  }
+
+  // Create new connection if promise doesn't exist
+  if (!cached.promise) {
+    const opts = {
+      bufferCommands: false, // Disable mongoose buffering
+    };
+
+    cached.promise = mongoose.connect(MONGODB_URI, opts).then((mongoose) => {
+      console.log('✅ Connected to MongoDB');
+      return mongoose;
+    }).catch((error) => {
+      console.error('❌ MongoDB connection error:', error);
+      cached.promise = null; // Reset promise on error
+      throw error;
+    });
+  }
+
+  try {
+    cached.conn = await cached.promise;
+  } catch (e) {
+    cached.promise = null;
+    throw e;
+  }
+
+  return cached.conn;
+}
+
+// Export the connection function
+export const db = connectDB;
+
+// Export default for backward compatibility
+export default connectDB;

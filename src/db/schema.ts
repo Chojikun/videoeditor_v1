@@ -1,17 +1,75 @@
-import { integer, pgTable, varchar, text, timestamp } from "drizzle-orm/pg-core";
+import mongoose, { Document, Schema, Model } from "mongoose";
 
-// Videos table - now contains all video data including list information
-export const videosTable = pgTable("videos", {
-  id: integer().primaryKey().generatedAlwaysAsIdentity(),
-  userId: varchar("user_id", { length: 255 }).notNull(), // Clerk user ID
-  listTitle: varchar("list_title", { length: 255 }).notNull(), // Video list title
-  listDescription: text("list_description"), // Video list description
-  title: varchar({ length: 255 }).notNull(), // Video title
-  thumbnailUrl: varchar("thumbnail_url", { length: 500 }),
-  videoUrl: varchar("video_url", { length: 500 }),
-  description: text(), // Video description
-  position: integer().notNull().default(0), // For ordering videos within a list
-  duration: integer(), // Duration in seconds
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+// TypeScript interface for Video document
+export interface IVideo extends Document {
+  userId: string; // Clerk user ID
+  listTitle: string; // Video list title
+  listDescription?: string; // Video list description
+  title: string; // Video title
+  thumbnailUrl?: string;
+  videoUrl?: string;
+  description?: string; // Video description
+  position: number; // For ordering videos within a list
+  duration?: number; // Duration in seconds
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// Mongoose schema for videos
+const videoSchema = new Schema<IVideo>(
+  {
+    userId: {
+      type: String,
+      required: true,
+      index: true, // Index for efficient queries by userId
+    },
+    listTitle: {
+      type: String,
+      required: true,
+    },
+    listDescription: {
+      type: String,
+      default: null,
+    },
+    title: {
+      type: String,
+      required: true,
+    },
+    thumbnailUrl: {
+      type: String,
+      default: null,
+    },
+    videoUrl: {
+      type: String,
+      default: null,
+    },
+    description: {
+      type: String,
+      default: null,
+    },
+    position: {
+      type: Number,
+      required: true,
+      default: 0,
+    },
+    duration: {
+      type: Number,
+      default: null,
+    },
+  },
+  {
+    timestamps: true, // Automatically manages createdAt and updatedAt
+    collection: "videos", // Explicit collection name
+  }
+);
+
+// Create compound index for efficient list queries
+videoSchema.index({ userId: 1, listTitle: 1 });
+videoSchema.index({ userId: 1, position: 1 });
+
+// Export the model - use existing model if already compiled (for Next.js hot reload)
+export const Video: Model<IVideo> = 
+  mongoose.models.Video || mongoose.model<IVideo>("Video", videoSchema);
+
+// For backward compatibility with existing code patterns
+export const videosTable = Video;

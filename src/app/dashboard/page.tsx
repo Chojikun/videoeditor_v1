@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { PlusIcon, VideoIcon, SparklesIcon, ImageIcon } from "lucide-react";
-import { getAllUserVideos } from "@/db/queries/videos";
+import { db } from "@/db";
+import { Video } from "@/db/schema";
 
 export default async function DashboardPage() {
   const { userId } = await auth();
@@ -14,8 +15,14 @@ export default async function DashboardPage() {
     redirect("/sign-in");
   }
 
-  // Fetch all user videos across all lists
-  const allUserVideos = await getAllUserVideos(userId);
+  // Connect to database
+  await db();
+
+  // Fetch all user videos using Mongoose
+  const userVideos = await Video.find({ userId })
+    .sort({ updatedAt: -1 }) // Sort by updatedAt descending
+    .lean() // Convert to plain JavaScript objects for better performance
+    .exec();
 
   return (
     <div className="container mx-auto p-6 space-y-8">
@@ -62,17 +69,17 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {allUserVideos.length}
+              {userVideos.length}
             </div>
           </CardContent>
         </Card>
       </div>
 
 
-      {/* All Your Videos Section */}
+      {/* Videos Section */}
       <div className="space-y-4">
         <div className="flex flex-col items-center space-y-4">
-          <h2 className="text-2xl font-semibold tracking-tight">All Your Videos</h2>
+          <h2 className="text-2xl font-semibold tracking-tight">Your Videos</h2>
           <div className="flex gap-3">
             <Link href="/generate">
               <Button className="gap-2">
@@ -93,39 +100,29 @@ export default async function DashboardPage() {
           </div>
         </div>
 
-        {allUserVideos.length === 0 ? (
+        {userVideos.length === 0 ? (
           <Card className="flex flex-col items-center justify-center py-12">
             <CardContent className="text-center space-y-4">
               <VideoIcon className="h-12 w-12 text-muted-foreground mx-auto" />
               <div>
                 <h3 className="text-lg font-semibold">No videos yet</h3>
                 <p className="text-muted-foreground">
-                  Start creating videos in your video lists to see them here.
+                  Create your first video to get started.
                 </p>
               </div>
             </CardContent>
           </Card>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {allUserVideos.map((video) => (
-              <Card key={video.id} className="hover:shadow-md transition-shadow">
+            {userVideos.map((video) => (
+              <Card key={video._id.toString()} className="hover:shadow-md transition-shadow">
                 <CardHeader>
                   <div className="space-y-2">
-                    <Link 
-                      href={`/videos/${video.id}`}
-                      className="hover:text-primary transition-colors"
-                    >
-                      <CardTitle className="line-clamp-2 leading-tight">
-                        {video.title}
-                      </CardTitle>
-                    </Link>
+                    <CardTitle className="line-clamp-2 leading-tight">
+                      {video.title}
+                    </CardTitle>
                     <p className="text-sm text-muted-foreground">
-                      From: <Link 
-                        href={`/lists/${encodeURIComponent(video.listTitle)}`}
-                        className="hover:text-primary transition-colors"
-                      >
-                        {video.listTitle}
-                      </Link>
+                      From: {video.listTitle}
                     </p>
                   </div>
                 </CardHeader>

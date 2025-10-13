@@ -1,19 +1,5 @@
 import { z } from "zod";
 
-export const createVideoListSchema = z.object({
-  title: z.string().min(1, "Title is required").max(255, "Title too long"),
-  description: z.string().max(1000, "Description too long").optional(),
-});
-
-export const updateVideoListSchema = z.object({
-  title: z.string().min(1, "Title is required").max(255, "Title too long"),
-  description: z.string().max(1000, "Description too long").optional(),
-});
-
-export const deleteVideoListSchema = z.object({
-  title: z.string().min(1, "Title is required").max(255, "Title too long"),
-});
-
 // Video generation validation schemas
 export const generateVideoSchema = z.object({
   prompt: z.string().min(1, "Prompt is required").max(1000, "Prompt too long"),
@@ -28,9 +14,6 @@ export const generateVideoSchema = z.object({
 });
 
 // Export TypeScript types from Zod schemas
-export type CreateVideoListInput = z.infer<typeof createVideoListSchema>;
-export type UpdateVideoListInput = z.infer<typeof updateVideoListSchema>;
-export type DeleteVideoListInput = z.infer<typeof deleteVideoListSchema>;
 export type GenerateVideoInput = z.infer<typeof generateVideoSchema>;
 
 // Image to video generation validation schema

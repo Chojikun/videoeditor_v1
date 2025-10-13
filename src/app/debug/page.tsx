@@ -4,9 +4,7 @@ import { Badge } from "@/components/ui/badge"
 import { validateEnvironmentVariables, getFalApiKeyStatus } from "@/lib/env-validation"
 import { CheckCircleIcon, XCircleIcon, AlertTriangleIcon } from "lucide-react"
 import { db } from "@/db"
-import { videoListsTable } from "@/db/schema"
-
-type VideoList = typeof videoListsTable.$inferSelect;
+import { Video } from "@/db/schema"
 
 export default async function DebugPage() {
   const { userId } = await auth()
@@ -17,16 +15,17 @@ export default async function DebugPage() {
   let dbStatus = { 
     connected: false, 
     error: null as string | null, 
-    testResult: null as VideoList[] | null 
+    testCount: 0
   }
   try {
-    const testResult = await db.select().from(videoListsTable).limit(1)
-    dbStatus = { connected: true, error: null, testResult }
+    await db()
+    const testResult = await Video.find().limit(1).lean().exec()
+    dbStatus = { connected: true, error: null, testCount: testResult.length }
   } catch (error) {
     dbStatus = { 
       connected: false, 
       error: error instanceof Error ? error.message : 'Unknown database error',
-      testResult: null
+      testCount: 0
     }
   }
 
@@ -79,7 +78,7 @@ export default async function DebugPage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            Database Connection
+            Database Connection (MongoDB)
             {dbStatus.connected ? (
               <Badge variant="default" className="gap-1">
                 <CheckCircleIcon className="h-3 w-3" />
@@ -97,16 +96,16 @@ export default async function DebugPage() {
           {dbStatus.connected ? (
             <div className="space-y-2">
               <p className="text-sm text-green-600">
-                ✅ Database connection is working correctly
+                ✅ MongoDB connection is working correctly
               </p>
               <p className="text-xs text-muted-foreground">
-                Test query returned {dbStatus.testResult?.length || 0} records
+                Test query returned {dbStatus.testCount} records
               </p>
             </div>
           ) : (
             <div className="space-y-2">
               <p className="text-sm text-red-600">
-                ❌ Database connection failed
+                ❌ MongoDB connection failed
               </p>
               <div className="bg-destructive/10 p-3 rounded-lg">
                 <p className="text-xs font-medium text-destructive">Error Details:</p>
@@ -117,10 +116,11 @@ export default async function DebugPage() {
               <div className="text-xs text-muted-foreground space-y-1">
                 <p><strong>Common Solutions:</strong></p>
                 <ul className="ml-4 space-y-1">
-                  <li>• Check that DATABASE_URL is correctly set in .env.local</li>
-                  <li>• Verify your database is running and accessible</li>
-                  <li>• Run: npm run db:generate && npm run db:migrate</li>
-                  <li>• Check the connection string format</li>
+                  <li>• Check that MONGODB_KEY is correctly set in .env.local</li>
+                  <li>• Verify your MongoDB cluster is running and accessible</li>
+                  <li>• Check if your IP address is whitelisted in MongoDB Atlas</li>
+                  <li>• Verify the connection string format</li>
+                  <li>• Example: mongodb+srv://username:password@cluster.mongodb.net/dbname</li>
                 </ul>
               </div>
             </div>
@@ -192,9 +192,9 @@ export default async function DebugPage() {
                 hideValue
               />
               <EnvVariableStatus 
-                name="DATABASE_URL" 
-                description="Database connection"
-                value={process.env.DATABASE_URL}
+                name="MONGODB_KEY" 
+                description="MongoDB connection string"
+                value={process.env.MONGODB_KEY}
                 hideValue
               />
             </div>
@@ -259,12 +259,24 @@ FAL_KEY=your_fal_api_key_here
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=your_clerk_publishable_key
 CLERK_SECRET_KEY=your_clerk_secret_key
 
-# Database
-DATABASE_URL=your_database_connection_string`}
+# MongoDB Connection String
+MONGODB_KEY=mongodb+srv://username:password@cluster.mongodb.net/videoeditor
+
+# Next.js App URL (for webhooks)
+NEXT_PUBLIC_APP_URL=http://localhost:3000`}
               </pre>
               <p className="text-sm">
                 After adding these variables, restart your development server.
               </p>
+              <div className="mt-2 text-xs space-y-1">
+                <p><strong>MongoDB Setup:</strong></p>
+                <ul className="ml-4 space-y-1">
+                  <li>• Create a free cluster at <a href="https://cloud.mongodb.com" className="underline" target="_blank" rel="noopener noreferrer">MongoDB Atlas</a></li>
+                  <li>• Create a database user with read/write permissions</li>
+                  <li>• Whitelist your IP address (or use 0.0.0.0/0 for development)</li>
+                  <li>• Get your connection string from the "Connect" button</li>
+                </ul>
+              </div>
             </div>
           </CardContent>
         </Card>

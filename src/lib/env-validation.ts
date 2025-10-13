@@ -19,9 +19,9 @@ export function validateEnvironmentVariables() {
     errors.push("CLERK_SECRET_KEY is missing. Please add your Clerk secret key.");
   }
 
-  // Check for database connection
-  if (!process.env.DATABASE_URL) {
-    errors.push("DATABASE_URL is missing. Please add your database connection string.");
+  // Check for MongoDB connection
+  if (!process.env.MONGODB_KEY) {
+    errors.push("MONGODB_KEY is missing. Please add your MongoDB connection string.");
   }
 
   return {
