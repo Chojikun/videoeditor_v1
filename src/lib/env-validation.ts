@@ -2,6 +2,38 @@
  * Environment variable validation utility for video generation services
  */
 
+import { z } from "zod";
+
+// GCP Environment Schema
+export const gcpEnvSchema = z.object({
+  GOOGLE_CLOUD_PROJECT_ID: z.string().min(1, "Google Cloud Project ID is required"),
+  GOOGLE_CLOUD_BUCKET: z.string().min(1, "Google Cloud Bucket name is required"),
+  GOOGLE_APPLICATION_CREDENTIALS: z.string().min(1, "Google Cloud service account credentials path is required"),
+});
+
+// Complete Environment Schema
+export const envSchema = z.object({
+  // Existing environment variables
+  FAL_KEY: z.string().min(1, "FAL_KEY environment variable is required"),
+  NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: z.string().min(1, "Clerk publishable key is required"),
+  CLERK_SECRET_KEY: z.string().min(1, "Clerk secret key is required"),
+  MONGODB_KEY: z.string().min(1, "MongoDB connection string is required"),
+  
+  // GCP environment variables
+  GOOGLE_CLOUD_PROJECT_ID: z.string().min(1, "Google Cloud Project ID is required"),
+  GOOGLE_CLOUD_BUCKET: z.string().min(1, "Google Cloud Bucket name is required"),
+  GOOGLE_APPLICATION_CREDENTIALS: z.string().min(1, "Google Cloud service account credentials path is required"),
+});
+
+export function validateGCPEnv() {
+  try {
+    return gcpEnvSchema.parse(process.env);
+  } catch (error) {
+    console.error("GCP environment validation failed:", error);
+    throw new Error("Invalid GCP configuration");
+  }
+}
+
 export function validateEnvironmentVariables() {
   const errors: string[] = [];
 
@@ -22,6 +54,19 @@ export function validateEnvironmentVariables() {
   // Check for MongoDB connection
   if (!process.env.MONGODB_KEY) {
     errors.push("MONGODB_KEY is missing. Please add your MongoDB connection string.");
+  }
+
+  // Check for GCP configuration
+  if (!process.env.GOOGLE_CLOUD_PROJECT_ID) {
+    errors.push("GOOGLE_CLOUD_PROJECT_ID is missing. Please add your Google Cloud Project ID.");
+  }
+
+  if (!process.env.GOOGLE_CLOUD_BUCKET) {
+    errors.push("GOOGLE_CLOUD_BUCKET is missing. Please add your Google Cloud Storage bucket name.");
+  }
+
+  if (!process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+    errors.push("GOOGLE_APPLICATION_CREDENTIALS is missing. Please add the path to your Google Cloud service account JSON file.");
   }
 
   return {

@@ -4,9 +4,10 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { PlusIcon, VideoIcon, SparklesIcon, ImageIcon } from "lucide-react";
+import { PlusIcon, VideoIcon, SparklesIcon, ImageIcon, UploadIcon } from "lucide-react";
 import { db } from "@/db";
 import { Video } from "@/db/schema";
+import { VideoUploadForm } from "@/components/forms/video-upload-form";
 
 export default async function DashboardPage() {
   const { userId } = await auth();
@@ -55,6 +56,18 @@ export default async function DashboardPage() {
               <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-blue-400/20 via-sky-400/20 to-blue-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
             </Button>
           </Link>
+          <VideoUploadForm 
+            triggerButton={
+              <Button 
+                size="lg" 
+                className="gap-2 bg-green-600 hover:bg-green-700 text-white shadow-lg hover:shadow-green-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group"
+              >
+                <UploadIcon className="h-4 w-4 animate-pulse" />
+                + Upload Video
+                <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-green-400/20 via-emerald-400/20 to-green-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
+              </Button>
+            }
+          />
         </div>
       </div>
 
@@ -93,10 +106,14 @@ export default async function DashboardPage() {
                 Generate AI Image to Video
               </Button>
             </Link>
-            <Button className="gap-2" variant="outline">
-              <PlusIcon className="h-4 w-4" />
-              Upload Video
-            </Button>
+            <VideoUploadForm 
+              triggerButton={
+                <Button className="gap-2" variant="outline">
+                  <UploadIcon className="h-4 w-4" />
+                  Upload Video
+                </Button>
+              }
+            />
           </div>
         </div>
 

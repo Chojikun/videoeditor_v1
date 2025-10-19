@@ -114,25 +114,49 @@ export function validateGCPEnv() {
 
 ### 1. Database Schema Updates
 
-Update your database schema to include GCP-specific fields:
+Update your MongoDB schema to include GCP-specific fields:
 
 ```typescript
 // src/db/schema.ts
-export const videosTable = pgTable("videos", {
-  id: serial("id").primaryKey(),
-  videoListId: integer("video_list_id").references(() => videoListsTable.id, { onDelete: "cascade" }),
-  title: varchar("title", { length: 255 }).notNull(),
-  description: text("description"),
-  videoUrl: varchar("video_url", { length: 500 }), // GCP public URL
-  gcpFileName: varchar("gcp_file_name", { length: 500 }), // GCP storage path
-  thumbnailUrl: varchar("thumbnail_url", { length: 500 }),
-  duration: integer("duration"), // in seconds
-  fileSize: bigint("file_size", { mode: "number" }), // in bytes
-  contentType: varchar("content_type", { length: 100 }), // video/mp4, etc.
-  position: integer("position").notNull().default(0),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-})
+import mongoose, { Document, Schema } from "mongoose";
+
+export interface IVideo extends Document {
+  userId: string;
+  listTitle: string;
+  listDescription?: string;
+  title: string;
+  description?: string;
+  videoUrl?: string; // GCP public URL
+  gcpFileName?: string; // GCP storage path
+  thumbnailUrl?: string;
+  duration?: number; // in seconds
+  fileSize?: number; // in bytes
+  contentType?: string; // video/mp4, etc.
+  position: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const videoSchema = new Schema<IVideo>(
+  {
+    userId: { type: String, required: true, index: true },
+    listTitle: { type: String, required: true },
+    listDescription: String,
+    title: { type: String, required: true },
+    description: String,
+    videoUrl: String, // GCP public URL
+    gcpFileName: String, // GCP storage path
+    thumbnailUrl: String,
+    duration: Number, // in seconds
+    fileSize: Number, // in bytes
+    contentType: String, // video/mp4, etc.
+    position: { type: Number, required: true, default: 0 },
+  },
+  { timestamps: true }
+);
+
+export const Video = mongoose.models.Video || mongoose.model<IVideo>("Video", videoSchema);
+export const videosTable = Video; // Backward compatibility
 ```
 
 ### 2. Server Actions for Upload
@@ -262,14 +286,14 @@ Create `src/lib/actions/gcp-videos.ts`:
 
 import { auth } from "@clerk/nextjs/server"
 import { db } from "@/db"
-import { videosTable, videoListsTable } from "@/db/schema"
-import { eq, and } from "drizzle-orm"
+import { Video } from "@/db/schema"
 import { revalidatePath } from "next/navigation"
 import { Storage } from '@google-cloud/storage'
 import { validateGCPEnv } from "@/lib/env-validation"
 
 export async function saveVideoToDatabase(videoData: {
-  videoListId: number
+  listTitle: string
+  listDescription?: string
   title: string
   description?: string
   videoUrl: string
@@ -283,86 +307,69 @@ export async function saveVideoToDatabase(videoData: {
     throw new Error("Unauthorized")
   }
 
-  // Verify video list ownership
-  const videoList = await db
-    .select({ id: videoListsTable.id })
-    .from(videoListsTable)
-    .where(
-      and(
-        eq(videoListsTable.id, videoData.videoListId),
-        eq(videoListsTable.userId, userId)
-      )
-    )
+  // Connect to database
+  await db()
 
-  if (videoList.length === 0) {
-    throw new Error("Video list not found or access denied")
-  }
-
-  const [newVideo] = await db
-    .insert(videosTable)
-    .values({
-      videoListId: videoData.videoListId,
-      title: videoData.title,
-      description: videoData.description,
-      videoUrl: videoData.videoUrl,
-      gcpFileName: videoData.gcpFileName,
-      fileSize: videoData.fileSize,
-      contentType: videoData.contentType,
-      duration: videoData.duration,
-    })
-    .returning()
+  // Create new video document
+  const newVideo = await Video.create({
+    userId,
+    listTitle: videoData.listTitle,
+    listDescription: videoData.listDescription,
+    title: videoData.title,
+    description: videoData.description,
+    videoUrl: videoData.videoUrl,
+    gcpFileName: videoData.gcpFileName,
+    fileSize: videoData.fileSize,
+    contentType: videoData.contentType,
+    duration: videoData.duration,
+    position: 0,
+  })
 
   revalidatePath("/dashboard")
-  revalidatePath(`/lists/${videoData.videoListId}`)
+  revalidatePath(`/lists`)
 
   return { success: true, data: newVideo }
 }
 
-export async function deleteVideoFromGCP(videoId: number) {
+export async function deleteVideoFromGCP(videoId: string) {
   const { userId } = await auth()
   if (!userId) {
     throw new Error("Unauthorized")
   }
 
-  // Get video details
-  const video = await db
-    .select({
-      id: videosTable.id,
-      gcpFileName: videosTable.gcpFileName,
-      videoListId: videosTable.videoListId,
-    })
-    .from(videosTable)
-    .innerJoin(
-      videoListsTable,
-      and(
-        eq(videosTable.videoListId, videoListsTable.id),
-        eq(videoListsTable.userId, userId)
-      )
-    )
-    .where(eq(videosTable.id, videoId))
+  // Connect to database
+  await db()
 
-  if (video.length === 0) {
+  // Get video details and verify ownership
+  const video = await Video.findOne({
+    _id: videoId,
+    userId,
+  }).lean()
+
+  if (!video) {
     throw new Error("Video not found or access denied")
   }
 
-  // Delete from GCP
-  const config = validateGCPEnv()
-  const storage = new Storage({
-    projectId: config.GCP_PROJECT_ID,
-    credentials: {
-      client_email: config.GCP_CLIENT_EMAIL,
-      private_key: config.GCP_PRIVATE_KEY.replace(/\\n/g, '\n'),
-    },
-  })
+  // Delete from GCP if gcpFileName exists
+  if (video.gcpFileName) {
+    const config = validateGCPEnv()
+    const storage = new Storage({
+      projectId: config.GCP_PROJECT_ID,
+      credentials: {
+        client_email: config.GCP_CLIENT_EMAIL,
+        private_key: config.GCP_PRIVATE_KEY.replace(/\\n/g, '\n'),
+      },
+    })
 
-  const bucket = storage.bucket(config.GCP_BUCKET_NAME)
-  await bucket.file(video[0].gcpFileName).delete()
+    const bucket = storage.bucket(config.GCP_BUCKET_NAME)
+    await bucket.file(video.gcpFileName).delete()
+  }
 
   // Delete from database
-  await db.delete(videosTable).where(eq(videosTable.id, videoId))
+  await Video.findByIdAndDelete(videoId)
 
   revalidatePath("/dashboard")
-  revalidatePath(`/lists/${video[0].videoListId}`)
+  revalidatePath(`/lists`)
 
   return { success: true }
 }

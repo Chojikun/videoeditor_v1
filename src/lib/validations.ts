@@ -59,3 +59,25 @@ export type VideoGenerationResult = {
 
 // Export TypeScript types for image-to-video
 export type GenerateImageToVideoInput = z.infer<typeof generateImageToVideoSchema>;
+
+// Video upload validation schema
+export const videoUploadSchema = z.object({
+  title: z.string().min(1, "Title is required").max(255, "Title too long"),
+  description: z.string().max(1000, "Description too long").optional(),
+  listTitle: z.string().min(1, "List title is required").max(255, "List title too long"),
+  listDescription: z.string().max(1000, "List description too long").optional(),
+});
+
+// File validation schema (for FormData validation)
+export const videoFileSchema = z.object({
+  name: z.string().min(1, "File name is required"),
+  size: z.number().max(500 * 1024 * 1024, "File size must be less than 500MB"), // 500MB limit
+  type: z.string().refine(
+    (type) => type.startsWith('video/'),
+    "File must be a video"
+  ),
+});
+
+// Export types for video upload
+export type VideoUploadInput = z.infer<typeof videoUploadSchema>;
+export type VideoFileInput = z.infer<typeof videoFileSchema>;

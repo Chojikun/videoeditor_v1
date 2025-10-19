@@ -45,6 +45,15 @@ type LayoutConfig<Route extends LayoutRoutes = LayoutRoutes> = {
   type __Unused = __Check
 }
 
+// Validate ../../src/app/debug/gcp/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/debug/gcp">> = Specific
+  const handler = {} as typeof import("../../src/app/debug/gcp/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
 // Validate ../../src/app/debug/page.tsx
 {
   type __IsExpected<Specific extends AppPageConfig<"/debug">> = Specific
@@ -72,15 +81,6 @@ type LayoutConfig<Route extends LayoutRoutes = LayoutRoutes> = {
   type __Unused = __Check
 }
 
-// Validate ../../src/app/lists/[listId]/page.tsx
-{
-  type __IsExpected<Specific extends AppPageConfig<"/lists/[listId]">> = Specific
-  const handler = {} as typeof import("../../src/app/lists/[listId]/page.js")
-  type __Check = __IsExpected<typeof handler>
-  // @ts-ignore
-  type __Unused = __Check
-}
-
 // Validate ../../src/app/page.tsx
 {
   type __IsExpected<Specific extends AppPageConfig<"/">> = Specific
@@ -90,10 +90,10 @@ type LayoutConfig<Route extends LayoutRoutes = LayoutRoutes> = {
   type __Unused = __Check
 }
 
-// Validate ../../src/app/videos/[videoId]/page.tsx
+// Validate ../../src/app/test-upload/page.tsx
 {
-  type __IsExpected<Specific extends AppPageConfig<"/videos/[videoId]">> = Specific
-  const handler = {} as typeof import("../../src/app/videos/[videoId]/page.js")
+  type __IsExpected<Specific extends AppPageConfig<"/test-upload">> = Specific
+  const handler = {} as typeof import("../../src/app/test-upload/page.js")
   type __Check = __IsExpected<typeof handler>
   // @ts-ignore
   type __Unused = __Check

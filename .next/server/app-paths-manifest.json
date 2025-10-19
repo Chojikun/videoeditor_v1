@@ -1,7 +1,4 @@
 {
-  "/_not-found/page": "app/_not-found/page.js",
   "/dashboard/page": "app/dashboard/page.js",
-  "/lists/[listId]/page": "app/lists/[listId]/page.js",
-  "/page": "app/page.js",
-  "/videos/[videoId]/page": "app/videos/[videoId]/page.js"
+  "/page": "app/page.js"
 }

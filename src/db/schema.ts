@@ -6,11 +6,21 @@ export interface IVideo extends Document {
   listTitle: string; // Video list title
   listDescription?: string; // Video list description
   title: string; // Video title
-  thumbnailUrl?: string;
-  videoUrl?: string;
   description?: string; // Video description
   position: number; // For ordering videos within a list
+  
+  // GCP Storage fields
+  videoUrl?: string; // GCP public URL
+  gcpFileName?: string; // GCP storage file path (e.g., "videos/userId/timestamp-filename.mp4")
+  gcpFolderPath?: string; // GCP folder path (e.g., "videos/userId")
+  originalFileName?: string; // Original uploaded file name
+  fileSize?: number; // File size in bytes
+  contentType?: string; // MIME type (video/mp4, video/webm, etc.)
+  
+  // Video metadata
+  thumbnailUrl?: string; // Thumbnail image URL
   duration?: number; // Duration in seconds
+  
   createdAt: Date;
   updatedAt: Date;
 }
@@ -35,14 +45,6 @@ const videoSchema = new Schema<IVideo>(
       type: String,
       required: true,
     },
-    thumbnailUrl: {
-      type: String,
-      default: null,
-    },
-    videoUrl: {
-      type: String,
-      default: null,
-    },
     description: {
       type: String,
       default: null,
@@ -51,6 +53,38 @@ const videoSchema = new Schema<IVideo>(
       type: Number,
       required: true,
       default: 0,
+    },
+    
+    // GCP Storage fields
+    videoUrl: {
+      type: String,
+      default: null,
+    },
+    gcpFileName: {
+      type: String,
+      default: null,
+    },
+    gcpFolderPath: {
+      type: String,
+      default: null,
+    },
+    originalFileName: {
+      type: String,
+      default: null,
+    },
+    fileSize: {
+      type: Number,
+      default: null,
+    },
+    contentType: {
+      type: String,
+      default: null,
+    },
+    
+    // Video metadata
+    thumbnailUrl: {
+      type: String,
+      default: null,
     },
     duration: {
       type: Number,
