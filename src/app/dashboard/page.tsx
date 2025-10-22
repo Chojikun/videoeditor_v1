@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { PlusIcon, VideoIcon, SparklesIcon, ImageIcon, UploadIcon } from "lucide-react";
+import { PlusIcon, VideoIcon, SparklesIcon, ImageIcon, UploadIcon, BotIcon, UserIcon } from "lucide-react";
 import { db } from "@/db";
 import { Video } from "@/db/schema";
 import { VideoUploadForm } from "@/components/forms/video-upload-form";
@@ -135,20 +135,52 @@ export default async function DashboardPage() {
               <Card key={video._id.toString()} className="hover:shadow-md transition-shadow">
                 <CardHeader>
                   <div className="space-y-2">
-                    <CardTitle className="line-clamp-2 leading-tight">
-                      {video.title}
-                    </CardTitle>
-                    <p className="text-sm text-muted-foreground">
-                      From: {video.listTitle}
-                    </p>
+                    <div className="flex items-start justify-between gap-2">
+                      <CardTitle className="line-clamp-2 leading-tight flex-1">
+                        {video.title}
+                      </CardTitle>
+                      {/* AI Generation Badge */}
+                      {video.aiGenerated ? (
+                        <div className="flex items-center gap-1 px-2 py-1 bg-violet-100 text-violet-700 rounded-full text-xs font-medium">
+                          <BotIcon className="h-3 w-3" />
+                          <span>AI</span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1 px-2 py-1 bg-gray-100 text-gray-600 rounded-full text-xs font-medium">
+                          <UserIcon className="h-3 w-3" />
+                          <span>Manual</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-sm text-muted-foreground">
+                        From: {video.listTitle}
+                      </p>
+                      {video.generationType && video.generationType !== 'manual-upload' && (
+                        <p className="text-xs text-blue-600 font-medium">
+                          {video.generationType === 'text-to-video' ? '📝 Text-to-Video' : '🖼️ Image-to-Video'}
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </CardHeader>
                 <CardContent>
-                  {video.description && (
-                    <CardDescription className="line-clamp-3">
-                      {video.description}
-                    </CardDescription>
-                  )}
+                  <div className="space-y-2">
+                    {video.description && (
+                      <CardDescription className="line-clamp-3">
+                        {video.description}
+                      </CardDescription>
+                    )}
+                    {/* Show generation prompt if available */}
+                    {video.generationPrompt && (
+                      <div className="mt-2 p-2 bg-gray-50 rounded-md">
+                        <p className="text-xs text-gray-500 font-medium mb-1">Prompt:</p>
+                        <p className="text-xs text-gray-700 line-clamp-2">
+                          {video.generationPrompt}
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 </CardContent>
               </Card>
             ))}

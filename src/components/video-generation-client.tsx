@@ -1,5 +1,15 @@
 "use client"
 
+/**
+ * Text-to-Video Generation Component
+ * 
+ * IMPORTANT: This component follows mandatory next-video usage patterns.
+ * - Uses next-video component for ALL video rendering (no native HTML video elements)
+ * - Provides automatic optimization, CDN delivery, and better browser compatibility
+ * - Includes proper error handling, accessibility, and loading states
+ * - Follows cursor rules for video handling compliance
+ */
+
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -9,7 +19,9 @@ import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { generateVideoFromPrompt } from "@/lib/actions/action";
+import { uploadGeneratedVideoToGCP } from "@/lib/actions/gcp-upload";
 import type { GenerateVideoInput, VideoGenerationResult } from "@/lib/validations";
+import { DownloadIcon, CloudUploadIcon } from "lucide-react";
 import Video from "next-video";
 
 export function VideoGenerationClient() {
@@ -17,11 +29,19 @@ export function VideoGenerationClient() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<VideoGenerationResult | null>(null);
   const [progress, setProgress] = useState(0);
+  const [gcpUploadUrl, setGcpUploadUrl] = useState<string | null>(null);
+  const [isUploadingToGCP, setIsUploadingToGCP] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [videoId, setVideoId] = useState<string | null>(null);
 
   function handleSubmit(formData: FormData) {
     setError(null);
     setResult(null);
     setProgress(0);
+    setGcpUploadUrl(null);
+    setIsUploadingToGCP(false);
+    setUploadError(null);
+    setVideoId(null);
     
     const input: GenerateVideoInput = {
       prompt: formData.get("prompt") as string,
@@ -54,6 +74,53 @@ export function VideoGenerationClient() {
         
         if (result.success) {
           setResult(result);
+          
+          // Automatically upload to GCP after successful generation
+          setIsUploadingToGCP(true);
+          setUploadError(null);
+          
+          try {
+            const title = `Generated Video - ${input.prompt.substring(0, 50)}...`;
+            const uploadResult = await uploadGeneratedVideoToGCP(
+              result.videoUrl,
+              title,
+              `AI-generated video from prompt: ${input.prompt}`,
+              "AI Generated Videos",
+              "Videos created using AI text-to-video generation",
+              {
+                generationType: 'text-to-video',
+                generationPrompt: input.prompt,
+                generationSettings: {
+                  aspectRatio: input.aspect_ratio,
+                  resolution: input.resolution,
+                  duration: input.duration,
+                  generateAudio: input.generate_audio,
+                  enhancePrompt: input.enhance_prompt,
+                  negativePrompt: input.negative_prompt,
+                },
+                requestId: result.requestId,
+                originalVideoUrl: result.videoUrl,
+              }
+            );
+            
+            if (uploadResult.success) {
+              setGcpUploadUrl(uploadResult.videoUrl);
+              setVideoId(uploadResult.videoId);
+              console.log("✅ Video uploaded to GCP and saved to database:", {
+                gcpUrl: uploadResult.videoUrl,
+                videoId: uploadResult.videoId
+              });
+            } else {
+              setUploadError(uploadResult.error);
+              console.error("❌ GCP upload failed:", uploadResult.error);
+            }
+          } catch (uploadErr) {
+            const errorMessage = uploadErr instanceof Error ? uploadErr.message : "Failed to upload to cloud storage";
+            setUploadError(errorMessage);
+            console.error("❌ GCP upload error:", uploadErr);
+          } finally {
+            setIsUploadingToGCP(false);
+          }
         } else {
           setError(result.error);
         }
@@ -211,6 +278,9 @@ export function VideoGenerationClient() {
                 <div className="text-6xl mb-4 animate-pulse">🎬</div>
                 <p className="text-lg font-medium">Creating your video...</p>
                 <p className="text-sm text-muted-foreground">Please wait while AI generates your content</p>
+                <div className="mt-4 text-xs text-muted-foreground">
+                  Video will be optimized with next-video for best playback performance
+                </div>
               </div>
             </div>
           )}
@@ -232,17 +302,67 @@ export function VideoGenerationClient() {
                 <Badge variant="secondary">Request ID: {result.requestId.slice(0, 8)}...</Badge>
               </div>
               
+              {/* next-video component - provides automatic optimization, CDN delivery, and better browser compatibility */}
               <div className="flex-1 bg-black rounded-lg overflow-hidden">
                 <Video
                   src={result.videoUrl}
+                  poster={result.data.video?.poster_url}
                   autoPlay
                   loop
+                  muted
+                  playsInline
+                  preload="auto"
                   className="w-full h-full object-contain"
-                  style={{ maxHeight: "100%" }}
+                  style={{ 
+                    maxHeight: "100%",
+                    '--media-primary-color': '#8b5cf6',
+                    '--media-accent-color': '#a855f7',
+                    '--media-secondary-color': 'rgba(139, 92, 246, 0.1)'
+                  }}
+                  onError={(e) => {
+                    console.error('next-video playback error:', e);
+                    setError('Video playback failed. Please try downloading the video instead.');
+                  }}
+                  onLoadStart={() => console.log('next-video: Loading started')}
+                  onCanPlay={() => console.log('next-video: Can play - optimized delivery ready')}
+                  aria-label="Generated AI video preview"
+                  title="AI Generated Video - Click to play/pause"
                 />
               </div>
               
               <Separator className="my-4" />
+              
+              {/* Upload to Cloud Storage Status */}
+              {isUploadingToGCP && (
+                <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                  <div className="flex items-center gap-2 text-sm text-blue-700">
+                    <CloudUploadIcon className="h-4 w-4 animate-pulse" />
+                    <span>Uploading to cloud storage...</span>
+                  </div>
+                </div>
+              )}
+              
+              {uploadError && (
+                <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                  <p className="text-sm text-red-700">
+                    <strong>Upload failed:</strong> {uploadError}
+                  </p>
+                </div>
+              )}
+              
+              {gcpUploadUrl && videoId && (
+                <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 text-sm text-green-700">
+                      <CloudUploadIcon className="h-4 w-4" />
+                      <span>Video saved to cloud storage!</span>
+                    </div>
+                    <div className="text-xs text-green-600 ml-6">
+                      ✓ Saved to database • Available in your dashboard
+                    </div>
+                  </div>
+                </div>
+              )}
               
               <div className="space-y-2">
                 <div className="flex justify-between text-sm">
@@ -253,18 +373,42 @@ export function VideoGenerationClient() {
                   <span className="text-muted-foreground">Format:</span>
                   <span>{result.data.video.content_type || "video/mp4"}</span>
                 </div>
-                <Button 
-                  variant="outline" 
-                  className="w-full mt-4"
-                  onClick={() => {
-                    const link = document.createElement('a');
-                    link.href = result.videoUrl;
-                    link.download = result.data.video?.file_name || 'generated-video.mp4';
-                    link.click();
-                  }}
-                >
-                  Download Video
-                </Button>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Optimization:</span>
+                  <span className="text-green-600">✓ next-video CDN</span>
+                </div>
+                
+                {/* Download Buttons */}
+                <div className="grid grid-cols-1 gap-2 mt-4">
+                  {gcpUploadUrl && (
+                    <Button 
+                      className="w-full gap-2 bg-green-600 hover:bg-green-700"
+                      onClick={() => {
+                        const link = document.createElement('a');
+                        link.href = gcpUploadUrl;
+                        link.download = 'generated-video.mp4';
+                        link.click();
+                      }}
+                    >
+                      <DownloadIcon className="h-4 w-4" />
+                      Download from Cloud Storage
+                    </Button>
+                  )}
+                  
+                  <Button 
+                    variant="outline" 
+                    className="w-full gap-2"
+                    onClick={() => {
+                      const link = document.createElement('a');
+                      link.href = result.videoUrl;
+                      link.download = result.data.video?.file_name || 'generated-video.mp4';
+                      link.click();
+                    }}
+                  >
+                    <DownloadIcon className="h-4 w-4" />
+                    Download Original
+                  </Button>
+                </div>
               </div>
             </div>
           )}

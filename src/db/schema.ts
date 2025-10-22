@@ -21,6 +21,21 @@ export interface IVideo extends Document {
   thumbnailUrl?: string; // Thumbnail image URL
   duration?: number; // Duration in seconds
   
+  // AI Generation metadata
+  aiGenerated?: boolean; // Whether this video was AI-generated
+  generationType?: 'text-to-video' | 'image-to-video' | 'manual-upload'; // Type of generation
+  generationPrompt?: string; // Original prompt used for generation
+  generationSettings?: {
+    aspectRatio?: string;
+    resolution?: string;
+    duration?: string;
+    generateAudio?: boolean;
+    enhancePrompt?: boolean;
+    negativePrompt?: string;
+  };
+  originalVideoUrl?: string; // Original fal.ai URL before GCP upload
+  requestId?: string; // fal.ai request ID for tracking
+  
   createdAt: Date;
   updatedAt: Date;
 }
@@ -88,6 +103,40 @@ const videoSchema = new Schema<IVideo>(
     },
     duration: {
       type: Number,
+      default: null,
+    },
+    
+    // AI Generation metadata
+    aiGenerated: {
+      type: Boolean,
+      default: false,
+    },
+    generationType: {
+      type: String,
+      enum: ['text-to-video', 'image-to-video', 'manual-upload'],
+      default: 'manual-upload',
+    },
+    generationPrompt: {
+      type: String,
+      default: null,
+    },
+    generationSettings: {
+      type: {
+        aspectRatio: { type: String },
+        resolution: { type: String },
+        duration: { type: String },
+        generateAudio: { type: Boolean },
+        enhancePrompt: { type: Boolean },
+        negativePrompt: { type: String },
+      },
+      default: null,
+    },
+    originalVideoUrl: {
+      type: String,
+      default: null,
+    },
+    requestId: {
+      type: String,
       default: null,
     },
   },
