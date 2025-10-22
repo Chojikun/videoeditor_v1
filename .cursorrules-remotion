@@ -1,0 +1,1148 @@
+# Remotion Video Implementation - Cursor Rules
+
+## Project Overview
+This rule defines how to implement Remotion for programmatic video creation and playback in the Next.js 15 video editor application. Remotion allows creating videos using React components and web technologies.
+
+## CRITICAL REMOTION RULES - NO EXCEPTIONS
+
+### Core Remotion Requirements
+- **MANDATORY**: ALL programmatic video creation MUST use Remotion
+- **MANDATORY**: ALL video preview/playback MUST use Remotion Player component
+- **ABSOLUTELY FORBIDDEN**: Creating custom video rendering systems
+- **ZERO TOLERANCE**: No manual canvas/WebGL video rendering without Remotion
+- **STRICT ENFORCEMENT**: Every video composition must be a React component
+
+## Installation & Setup
+
+### Required Dependencies
+```bash
+npm install remotion @remotion/cli @remotion/player
+```
+
+### Package Versions
+```json
+{
+  "dependencies": {
+    "remotion": "^4.0.0",
+    "@remotion/player": "^4.0.0",
+    "@remotion/cli": "^4.0.0"
+  }
+}
+```
+
+### TypeScript Configuration
+Ensure `tsconfig.json` includes proper React JSX configuration:
+```json
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "esModuleInterop": true,
+    "skipLibCheck": true
+  }
+}
+```
+
+## Remotion Composition Structure
+
+### Core Composition Patterns
+
+#### Basic Remotion Composition
+```tsx
+// src/remotion/compositions/BasicVideo.tsx
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
+
+export interface BasicVideoProps {
+  title: string;
+  subtitle?: string;
+  backgroundColor?: string;
+}
+
+export const BasicVideo: React.FC<BasicVideoProps> = ({
+  title,
+  subtitle,
+  backgroundColor = '#000000',
+}) => {
+  const frame = useCurrentFrame();
+  const { fps, durationInFrames } = useVideoConfig();
+
+  // Calculate animation progress
+  const opacity = Math.min(1, frame / 30);
+  const translateY = Math.max(0, 50 - frame * 2);
+
+  return (
+    <AbsoluteFill
+      style={{
+        backgroundColor,
+        justifyContent: 'center',
+        alignItems: 'center',
+      }}
+    >
+      <div
+        style={{
+          opacity,
+          transform: `translateY(${translateY}px)`,
+          transition: 'all 0.3s ease',
+        }}
+      >
+        <h1 style={{ fontSize: 100, color: 'white', margin: 0 }}>{title}</h1>
+        {subtitle && (
+          <p style={{ fontSize: 40, color: '#ccc', margin: 20 }}>{subtitle}</p>
+        )}
+      </div>
+    </AbsoluteFill>
+  );
+};
+```
+
+#### Advanced Composition with Animations
+```tsx
+// src/remotion/compositions/AnimatedVideo.tsx
+import {
+  AbsoluteFill,
+  interpolate,
+  useCurrentFrame,
+  useVideoConfig,
+  spring,
+  Sequence,
+} from 'remotion';
+
+export interface AnimatedVideoProps {
+  scenes: Array<{
+    text: string;
+    duration: number;
+  }>;
+}
+
+export const AnimatedVideo: React.FC<AnimatedVideoProps> = ({ scenes }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+
+  return (
+    <AbsoluteFill style={{ backgroundColor: '#1a1a1a' }}>
+      {scenes.map((scene, index) => {
+        const startFrame = scenes
+          .slice(0, index)
+          .reduce((sum, s) => sum + s.duration * fps, 0);
+        
+        return (
+          <Sequence
+            key={index}
+            from={startFrame}
+            durationInFrames={scene.duration * fps}
+          >
+            <SceneComponent text={scene.text} />
+          </Sequence>
+        );
+      })}
+    </AbsoluteFill>
+  );
+};
+
+const SceneComponent: React.FC<{ text: string }> = ({ text }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+
+  // Spring animation for entrance
+  const scale = spring({
+    frame,
+    fps,
+    config: {
+      damping: 100,
+    },
+  });
+
+  // Fade out towards the end
+  const opacity = interpolate(
+    frame,
+    [0, 30, 60, 90],
+    [0, 1, 1, 0],
+    {
+      extrapolateRight: 'clamp',
+      extrapolateLeft: 'clamp',
+    }
+  );
+
+  return (
+    <AbsoluteFill
+      style={{
+        justifyContent: 'center',
+        alignItems: 'center',
+      }}
+    >
+      <div
+        style={{
+          transform: `scale(${scale})`,
+          opacity,
+        }}
+      >
+        <h1 style={{ fontSize: 80, color: 'white' }}>{text}</h1>
+      </div>
+    </AbsoluteFill>
+  );
+};
+```
+
+## Remotion Player Integration
+
+### MANDATORY Player Usage Patterns
+
+#### Basic Player Component
+```tsx
+// src/components/video/remotion-player.tsx
+'use client';
+
+import { Player } from '@remotion/player';
+import { useRef, useCallback, useState } from 'react';
+import type { PlayerRef } from '@remotion/player';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Slider } from '@/components/ui/slider';
+
+interface RemotionPlayerProps {
+  component: React.ComponentType<any>;
+  inputProps?: Record<string, any>;
+  durationInFrames: number;
+  compositionWidth?: number;
+  compositionHeight?: number;
+  fps?: number;
+  showControls?: boolean;
+}
+
+export const RemotionPlayer: React.FC<RemotionPlayerProps> = ({
+  component,
+  inputProps = {},
+  durationInFrames,
+  compositionWidth = 1920,
+  compositionHeight = 1080,
+  fps = 30,
+  showControls = true,
+}) => {
+  const playerRef = useRef<PlayerRef>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentFrame, setCurrentFrame] = useState(0);
+
+  const handlePlayPause = useCallback(() => {
+    if (playerRef.current) {
+      if (isPlaying) {
+        playerRef.current.pause();
+      } else {
+        playerRef.current.play();
+      }
+    }
+  }, [isPlaying]);
+
+  const handleSeek = useCallback((frame: number) => {
+    if (playerRef.current) {
+      playerRef.current.seekTo(frame);
+    }
+  }, []);
+
+  const handleReset = useCallback(() => {
+    if (playerRef.current) {
+      playerRef.current.seekTo(0);
+      playerRef.current.pause();
+    }
+  }, []);
+
+  return (
+    <Card className="w-full">
+      <CardContent className="p-4">
+        <div className="space-y-4">
+          <div className="relative rounded-lg overflow-hidden bg-black">
+            <Player
+              ref={playerRef}
+              component={component}
+              inputProps={inputProps}
+              durationInFrames={durationInFrames}
+              compositionWidth={compositionWidth}
+              compositionHeight={compositionHeight}
+              fps={fps}
+              controls={false}
+              style={{
+                width: '100%',
+                height: 'auto',
+              }}
+              onPlay={() => setIsPlaying(true)}
+              onPause={() => setIsPlaying(false)}
+              onTimeUpdate={(e) => setCurrentFrame(e.detail.frame)}
+            />
+          </div>
+
+          {showControls && (
+            <div className="space-y-4">
+              <Slider
+                value={[currentFrame]}
+                max={durationInFrames - 1}
+                step={1}
+                onValueChange={([value]) => handleSeek(value)}
+                className="w-full"
+              />
+
+              <div className="flex items-center justify-between">
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handlePlayPause}
+                  >
+                    {isPlaying ? 'Pause' : 'Play'}
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={handleReset}>
+                    Reset
+                  </Button>
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  Frame {currentFrame} / {durationInFrames - 1}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
+```
+
+#### Player with Loading State
+```tsx
+// src/components/video/remotion-player-with-loading.tsx
+'use client';
+
+import { Player, RenderLoading } from '@remotion/player';
+import { useCallback } from 'react';
+import { AbsoluteFill } from 'remotion';
+import { Progress } from '@/components/ui/progress';
+
+export const RemotionPlayerWithLoading: React.FC<RemotionPlayerProps> = (props) => {
+  const renderLoading: RenderLoading = useCallback(({ height, width }) => {
+    return (
+      <AbsoluteFill
+        style={{
+          backgroundColor: 'gray',
+          justifyContent: 'center',
+          alignItems: 'center',
+        }}
+      >
+        <div className="text-center space-y-4">
+          <Progress value={45} className="w-64" />
+          <p className="text-white">
+            Loading player ({width}x{height})
+          </p>
+        </div>
+      </AbsoluteFill>
+    );
+  }, []);
+
+  return (
+    <Player
+      {...props}
+      renderLoading={renderLoading}
+    />
+  );
+};
+```
+
+#### Player with Error Handling
+```tsx
+// src/components/video/remotion-player-with-error.tsx
+'use client';
+
+import { Player, ErrorFallback } from '@remotion/player';
+import { useCallback } from 'react';
+import { AbsoluteFill } from 'remotion';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+
+export const RemotionPlayerWithError: React.FC<RemotionPlayerProps> = (props) => {
+  const errorFallback: ErrorFallback = useCallback(({ error }) => {
+    return (
+      <AbsoluteFill
+        style={{
+          backgroundColor: '#fee',
+          justifyContent: 'center',
+          alignItems: 'center',
+          padding: 40,
+        }}
+      >
+        <Alert variant="destructive">
+          <AlertTitle>Video Error</AlertTitle>
+          <AlertDescription>
+            Sorry, an error occurred while loading the video: {error.message}
+          </AlertDescription>
+        </Alert>
+      </AbsoluteFill>
+    );
+  }, []);
+
+  return (
+    <Player
+      {...props}
+      errorFallback={errorFallback}
+    />
+  );
+};
+```
+
+## Integration with Project Architecture
+
+### Server Component with Remotion Player
+```tsx
+// src/app/video/[id]/page.tsx
+import { auth } from '@clerk/nextjs/server';
+import { redirect } from 'next/navigation';
+import { db } from '@/db';
+import { videosTable } from '@/db/schema';
+import { eq, and } from 'drizzle-orm';
+import { RemotionPlayerWrapper } from '@/components/video/remotion-player-wrapper';
+
+export default async function VideoPage({
+  params,
+}: {
+  params: { id: string };
+}) {
+  const { userId } = await auth();
+  
+  if (!userId) {
+    redirect('/');
+  }
+
+  const videoId = parseInt(params.id);
+
+  // Fetch video data with user verification
+  const [video] = await db
+    .select()
+    .from(videosTable)
+    .where(
+      and(
+        eq(videosTable.id, videoId),
+        eq(videosTable.userId, userId)
+      )
+    );
+
+  if (!video) {
+    redirect('/dashboard');
+  }
+
+  return (
+    <div className="container mx-auto py-8">
+      <h1 className="text-3xl font-bold mb-6">{video.title}</h1>
+      <RemotionPlayerWrapper
+        videoData={video}
+        compositionType={video.compositionType}
+      />
+    </div>
+  );
+}
+```
+
+### Client Component Wrapper
+```tsx
+// src/components/video/remotion-player-wrapper.tsx
+'use client';
+
+import { RemotionPlayer } from './remotion-player';
+import { BasicVideo } from '@/remotion/compositions/BasicVideo';
+import { AnimatedVideo } from '@/remotion/compositions/AnimatedVideo';
+import type { Video } from '@/db/schema';
+
+interface RemotionPlayerWrapperProps {
+  videoData: Video;
+  compositionType: string;
+}
+
+export const RemotionPlayerWrapper: React.FC<RemotionPlayerWrapperProps> = ({
+  videoData,
+  compositionType,
+}) => {
+  // Select composition based on type
+  const getComposition = () => {
+    switch (compositionType) {
+      case 'basic':
+        return BasicVideo;
+      case 'animated':
+        return AnimatedVideo;
+      default:
+        return BasicVideo;
+    }
+  };
+
+  // Parse input props from video data
+  const inputProps = videoData.inputProps
+    ? JSON.parse(videoData.inputProps)
+    : {};
+
+  return (
+    <RemotionPlayer
+      component={getComposition()}
+      inputProps={inputProps}
+      durationInFrames={videoData.durationInFrames || 150}
+      compositionWidth={videoData.width || 1920}
+      compositionHeight={videoData.height || 1080}
+      fps={videoData.fps || 30}
+      showControls={true}
+    />
+  );
+};
+```
+
+### Server Action for Creating Remotion Video
+```tsx
+// src/lib/actions/remotion-videos.ts
+'use server';
+
+import { auth } from '@clerk/nextjs/server';
+import { revalidatePath } from 'next/navigation';
+import { db } from '@/db';
+import { videosTable } from '@/db/schema';
+import { z } from 'zod';
+
+export const createRemotionVideoSchema = z.object({
+  title: z.string().min(1, 'Title is required'),
+  compositionType: z.enum(['basic', 'animated']),
+  inputProps: z.record(z.any()),
+  durationInFrames: z.number().positive(),
+  width: z.number().positive().default(1920),
+  height: z.number().positive().default(1080),
+  fps: z.number().positive().default(30),
+});
+
+export type CreateRemotionVideoInput = z.infer<typeof createRemotionVideoSchema>;
+
+export async function createRemotionVideo(input: CreateRemotionVideoInput) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error('Unauthorized');
+  }
+
+  // Validate input with Zod
+  const validatedInput = createRemotionVideoSchema.parse(input);
+
+  // Create video record
+  const [newVideo] = await db
+    .insert(videosTable)
+    .values({
+      userId,
+      title: validatedInput.title,
+      compositionType: validatedInput.compositionType,
+      inputProps: JSON.stringify(validatedInput.inputProps),
+      durationInFrames: validatedInput.durationInFrames,
+      width: validatedInput.width,
+      height: validatedInput.height,
+      fps: validatedInput.fps,
+    })
+    .returning();
+
+  revalidatePath('/dashboard');
+  revalidatePath(`/video/${newVideo.id}`);
+
+  return { success: true, data: newVideo };
+}
+```
+
+### Form Component for Creating Remotion Videos
+```tsx
+// src/components/forms/create-remotion-video-form.tsx
+'use client';
+
+import { useState, useTransition } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { createRemotionVideo } from '@/lib/actions/remotion-videos';
+import type { CreateRemotionVideoInput } from '@/lib/actions/remotion-videos';
+
+export function CreateRemotionVideoForm() {
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
+
+  function handleSubmit(formData: FormData) {
+    setError(null);
+    setSuccess(false);
+
+    const input: CreateRemotionVideoInput = {
+      title: formData.get('title') as string,
+      compositionType: formData.get('compositionType') as 'basic' | 'animated',
+      inputProps: {
+        title: formData.get('videoTitle') as string,
+        subtitle: formData.get('subtitle') as string,
+      },
+      durationInFrames: parseInt(formData.get('durationInFrames') as string),
+      width: 1920,
+      height: 1080,
+      fps: 30,
+    };
+
+    startTransition(async () => {
+      try {
+        const result = await createRemotionVideo(input);
+        if (result.success) {
+          setSuccess(true);
+        }
+      } catch (error) {
+        setError(error instanceof Error ? error.message : 'Failed to create video');
+      }
+    });
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Create Remotion Video</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <form action={handleSubmit} className="space-y-4">
+          <div>
+            <Label htmlFor="title">Video List Title</Label>
+            <Input
+              id="title"
+              name="title"
+              placeholder="My Video"
+              required
+              disabled={isPending}
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="compositionType">Composition Type</Label>
+            <Select name="compositionType" required disabled={isPending}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select composition type" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="basic">Basic Video</SelectItem>
+                <SelectItem value="animated">Animated Video</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div>
+            <Label htmlFor="videoTitle">Video Title</Label>
+            <Input
+              id="videoTitle"
+              name="videoTitle"
+              placeholder="Welcome"
+              required
+              disabled={isPending}
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="subtitle">Subtitle (optional)</Label>
+            <Input
+              id="subtitle"
+              name="subtitle"
+              placeholder="To my video"
+              disabled={isPending}
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="durationInFrames">Duration (frames)</Label>
+            <Input
+              id="durationInFrames"
+              name="durationInFrames"
+              type="number"
+              min="1"
+              defaultValue="150"
+              required
+              disabled={isPending}
+            />
+          </div>
+
+          {error && (
+            <div className="text-red-600 text-sm">{error}</div>
+          )}
+
+          {success && (
+            <div className="text-green-600 text-sm">
+              Video created successfully!
+            </div>
+          )}
+
+          <Button type="submit" disabled={isPending}>
+            {isPending ? 'Creating...' : 'Create Video'}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+```
+
+## Remotion Hooks and Utilities
+
+### Essential Remotion Hooks
+```tsx
+// src/remotion/hooks/use-remotion-animation.ts
+import {
+  useCurrentFrame,
+  useVideoConfig,
+  interpolate,
+  spring,
+} from 'remotion';
+
+export function useRemotionAnimation() {
+  const frame = useCurrentFrame();
+  const { fps, durationInFrames } = useVideoConfig();
+
+  return {
+    frame,
+    fps,
+    durationInFrames,
+    progress: frame / durationInFrames,
+  };
+}
+
+export function useFadeIn(duration: number = 30) {
+  const frame = useCurrentFrame();
+  
+  return interpolate(
+    frame,
+    [0, duration],
+    [0, 1],
+    {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    }
+  );
+}
+
+export function useFadeOut(duration: number = 30) {
+  const frame = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
+  
+  return interpolate(
+    frame,
+    [durationInFrames - duration, durationInFrames],
+    [1, 0],
+    {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    }
+  );
+}
+
+export function useSpringAnimation(config?: Parameters<typeof spring>[0]['config']) {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  
+  return spring({
+    frame,
+    fps,
+    config: config || {
+      damping: 100,
+      stiffness: 200,
+      mass: 0.5,
+    },
+  });
+}
+```
+
+## Database Schema Updates
+
+### Add Remotion Video Columns
+```typescript
+// src/db/schema.ts additions
+import { pgTable, serial, text, integer, timestamp, jsonb } from 'drizzle-orm/pg-core';
+
+export const videosTable = pgTable('videos', {
+  id: serial('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  title: text('title').notNull(),
+  
+  // Remotion-specific fields
+  compositionType: text('composition_type'), // 'basic', 'animated', etc.
+  inputProps: jsonb('input_props'), // JSON of component props
+  durationInFrames: integer('duration_in_frames').default(150),
+  width: integer('width').default(1920),
+  height: integer('height').default(1080),
+  fps: integer('fps').default(30),
+  
+  // Existing fields
+  videoUrl: text('video_url'),
+  thumbnailUrl: text('thumbnail_url'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+```
+
+## File Organization
+
+### Recommended Structure
+```
+src/
+├── remotion/
+│   ├── compositions/
+│   │   ├── BasicVideo.tsx
+│   │   ├── AnimatedVideo.tsx
+│   │   ├── TextOverlay.tsx
+│   │   └── index.ts
+│   ├── hooks/
+│   │   ├── use-remotion-animation.ts
+│   │   └── use-remotion-timeline.ts
+│   ├── utils/
+│   │   ├── animation-helpers.ts
+│   │   └── composition-helpers.ts
+│   └── types/
+│       └── compositions.ts
+├── components/
+│   └── video/
+│       ├── remotion-player.tsx
+│       ├── remotion-player-wrapper.tsx
+│       ├── remotion-player-with-loading.tsx
+│       └── remotion-player-with-error.tsx
+├── lib/
+│   └── actions/
+│       └── remotion-videos.ts
+└── app/
+    └── video/
+        └── [id]/
+            └── page.tsx
+```
+
+## Best Practices
+
+### Performance Optimization
+
+#### Memoize Input Props
+```tsx
+// ✅ CORRECT: Memoize inputProps to prevent re-renders
+import { useMemo } from 'react';
+
+export const VideoEditor: React.FC = () => {
+  const [text, setText] = useState('Hello');
+  
+  const inputProps = useMemo(() => ({
+    text,
+  }), [text]);
+
+  return (
+    <Player
+      component={MyVideo}
+      inputProps={inputProps}
+      durationInFrames={120}
+      compositionWidth={1920}
+      compositionHeight={1080}
+      fps={30}
+    />
+  );
+};
+```
+
+#### Separate Player and Controls
+```tsx
+// ✅ CORRECT: Separate player and controls to avoid re-renders
+const PlayerOnly: React.FC<{ playerRef: React.RefObject<PlayerRef> }> = ({
+  playerRef,
+}) => {
+  return <Player ref={playerRef} component={MyVideo} {...otherProps} />;
+};
+
+const ControlsOnly: React.FC<{ playerRef: React.RefObject<PlayerRef> }> = ({
+  playerRef,
+}) => {
+  const [currentTime, setCurrentTime] = useState(0);
+
+  useEffect(() => {
+    playerRef.current?.addEventListener('timeupdate', (e) => {
+      setCurrentTime(e.detail.frame);
+    });
+  }, [playerRef]);
+
+  return <div>Current time: {currentTime}</div>;
+};
+
+export const App: React.FC = () => {
+  const playerRef = useRef<PlayerRef>(null);
+
+  return (
+    <>
+      <PlayerOnly playerRef={playerRef} />
+      <ControlsOnly playerRef={playerRef} />
+    </>
+  );
+};
+```
+
+### Lazy Loading Compositions
+```tsx
+// ✅ CORRECT: Lazy load heavy compositions
+import { useCallback } from 'react';
+
+export const LazyVideoPlayer: React.FC = () => {
+  const lazyComponent = useCallback(() => {
+    return import('@/remotion/compositions/HeavyVideo');
+  }, []);
+
+  return (
+    <Player
+      lazyComponent={lazyComponent}
+      durationInFrames={120}
+      compositionWidth={1920}
+      compositionHeight={1080}
+      fps={30}
+    />
+  );
+};
+```
+
+## FORBIDDEN Patterns
+
+### ❌ Never: Direct Video Element
+```tsx
+// ❌ WRONG: Using native video element
+export function BadVideoPlayer() {
+  return <video src="/video.mp4" controls />;
+}
+```
+
+### ❌ Never: Custom Rendering Without Remotion
+```tsx
+// ❌ WRONG: Custom canvas rendering
+export function BadCanvasVideo() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  // Custom rendering logic
+  return <canvas ref={canvasRef} />;
+}
+```
+
+### ❌ Never: Player Without Ref for Controls
+```tsx
+// ❌ WRONG: Controls without player ref
+export function BadControls() {
+  return (
+    <>
+      <Player component={MyVideo} {...props} />
+      {/* No way to control player */}
+      <button onClick={() => {/* Can't access player */}}>Play</button>
+    </>
+  );
+}
+```
+
+### ❌ Never: Unmemoized InputProps
+```tsx
+// ❌ WRONG: Creating new object on every render
+export function BadInputProps() {
+  const [text, setText] = useState('Hello');
+  
+  return (
+    <Player
+      component={MyVideo}
+      inputProps={{ text }} // ❌ New object every render
+      durationInFrames={120}
+      compositionWidth={1920}
+      compositionHeight={1080}
+      fps={30}
+    />
+  );
+}
+```
+
+## TypeScript Types
+
+### Required Type Definitions
+```typescript
+// src/remotion/types/compositions.ts
+import type { z } from 'zod';
+
+export interface BaseCompositionProps {
+  durationInFrames: number;
+  compositionWidth: number;
+  compositionHeight: number;
+  fps: number;
+}
+
+export interface CompositionMetadata extends BaseCompositionProps {
+  id: string;
+  name: string;
+  defaultProps: Record<string, any>;
+}
+
+export type CompositionType = 'basic' | 'animated' | 'text-overlay';
+
+export interface RemotionVideoData {
+  id: number;
+  userId: string;
+  title: string;
+  compositionType: CompositionType;
+  inputProps: Record<string, any>;
+  durationInFrames: number;
+  width: number;
+  height: number;
+  fps: number;
+}
+```
+
+## Testing Remotion Components
+
+### Test Setup
+```tsx
+// src/remotion/compositions/__tests__/BasicVideo.test.tsx
+import { render } from '@testing-library/react';
+import { BasicVideo } from '../BasicVideo';
+
+describe('BasicVideo', () => {
+  it('renders with title', () => {
+    const { getByText } = render(
+      <BasicVideo title="Test Title" />
+    );
+    
+    expect(getByText('Test Title')).toBeInTheDocument();
+  });
+
+  it('applies background color', () => {
+    const { container } = render(
+      <BasicVideo title="Test" backgroundColor="#ff0000" />
+    );
+    
+    const absoluteFill = container.querySelector('[data-remotion-absolute-fill]');
+    expect(absoluteFill).toHaveStyle('background-color: #ff0000');
+  });
+});
+```
+
+## Error Handling
+
+### Comprehensive Error Handling
+```tsx
+// src/components/video/remotion-error-boundary.tsx
+'use client';
+
+import React from 'react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+  error?: Error;
+}
+
+export class RemotionErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  ErrorBoundaryState
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    console.error('Remotion Error:', error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <Alert variant="destructive">
+          <AlertTitle>Video Playback Error</AlertTitle>
+          <AlertDescription>
+            {this.state.error?.message || 'An error occurred while playing the video'}
+          </AlertDescription>
+          <Button
+            variant="outline"
+            onClick={() => this.setState({ hasError: false })}
+            className="mt-4"
+          >
+            Try Again
+          </Button>
+        </Alert>
+      );
+    }
+
+    return this.props.children;
+  }
+}
+```
+
+## Security Considerations
+
+### Validate User Input Props
+```tsx
+// src/lib/validations/remotion.ts
+import { z } from 'zod';
+
+export const safeInputPropsSchema = z.object({
+  title: z.string().max(100),
+  subtitle: z.string().max(200).optional(),
+  backgroundColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+  // Add more fields as needed
+});
+
+export function validateRemotionInputProps(inputProps: unknown) {
+  return safeInputPropsSchema.parse(inputProps);
+}
+```
+
+## Deployment Considerations
+
+### Environment Variables
+```bash
+# .env.local
+# Add any Remotion-specific configuration
+REMOTION_CONCURRENCY=4
+REMOTION_TIMEOUT=30000
+```
+
+### Build Configuration
+Ensure `next.config.ts` supports Remotion:
+```typescript
+// next.config.ts
+import type { NextConfig } from 'next';
+
+const nextConfig: NextConfig = {
+  // Remotion requires these settings
+  webpack: (config, { isServer }) => {
+    if (!isServer) {
+      config.resolve.fallback = {
+        ...config.resolve.fallback,
+        fs: false,
+      };
+    }
+    return config;
+  },
+};
+
+export default nextConfig;
+```
+
+## Integration Checklist
+
+Before implementing Remotion features, verify:
+- ✅ `remotion`, `@remotion/player`, `@remotion/cli` installed
+- ✅ TypeScript configuration supports React JSX
+- ✅ shadcn/ui components installed for controls
+- ✅ Database schema includes Remotion fields
+- ✅ Clerk authentication integrated for user verification
+- ✅ Server actions use Zod validation
+- ✅ Error boundaries implemented
+- ✅ Player components use useRef and useCallback properly
+- ✅ InputProps are memoized
+- ✅ Compositions are in `/src/remotion/compositions/`
+
+## Summary
+
+This rule ensures:
+1. **Consistent Remotion usage** - All programmatic video creation uses Remotion
+2. **Proper Player integration** - Player component correctly integrated with shadcn/ui
+3. **Project architecture compliance** - Follows Server Components, Server Actions, Clerk, and Drizzle patterns
+4. **Performance optimization** - Memoization, lazy loading, and proper ref usage
+5. **Type safety** - Comprehensive TypeScript types for all Remotion components
+6. **Error handling** - Robust error boundaries and validation
+7. **Security** - Input validation with Zod for all user-provided data
+
+By following these rules, all Remotion video implementations will be consistent, performant, type-safe, and integrated seamlessly with the existing Next.js 15 video editor architecture.
+

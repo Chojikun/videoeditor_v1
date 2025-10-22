@@ -3,6 +3,26 @@
 ## Project Overview
 This is a Next.js 15 video editor application using TypeScript, Tailwind CSS v4, and shadcn/ui for all UI components.
 
+## Available Feature-Specific Rules
+
+In addition to these core rules, the following feature-specific rules are available and should be consulted when working on related features:
+
+### Video Technology Rules
+- **`.cursorrules-remotion`** - Remotion video implementation guide (programmatic video creation with React)
+  - Use when: Creating video compositions, implementing video player, building programmatic videos
+  - Key features: Player component, compositions, animations, server integration
+
+### Video Generation Rules (fetch with `fetch_rules` tool)
+- **`fal-ai-veo3-fast`** - fal.ai Veo3 Fast API for text-to-video generation
+  - Use when: Implementing text-to-video generation features
+  - Key features: AI-powered video generation from text prompts
+
+- **`fal-ai-veo3-fast-image-to-video`** - fal.ai Veo3 Fast API for image-to-video generation
+  - Use when: Implementing image-to-video generation features  
+  - Key features: AI-powered video generation from static images
+
+**Note**: To access the fal.ai rules, use the `fetch_rules` tool with the rule names above.
+
 ## UI Framework - shadcn/ui
 
 ### CRITICAL UI RULES - NO EXCEPTIONS

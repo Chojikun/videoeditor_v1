@@ -81,3 +81,24 @@ export const videoFileSchema = z.object({
 // Export types for video upload
 export type VideoUploadInput = z.infer<typeof videoUploadSchema>;
 export type VideoFileInput = z.infer<typeof videoFileSchema>;
+
+// Video story creation validation schema (multi-scene video generation)
+export const createVideoStorySchema = z.object({
+  videoTitle: z.string()
+    .min(3, "Video title must be at least 3 characters")
+    .max(255, "Video title must be less than 255 characters"),
+  scenes: z.array(
+    z.object({
+      prompt: z.string()
+        .min(10, "Scene prompt must be at least 10 characters")
+        .max(500, "Scene prompt must be less than 500 characters"),
+    })
+  ).min(3, "Video story must have at least 3 scenes")
+    .max(20, "Video story cannot exceed 20 scenes"),
+  aspectRatio: z.enum(['16:9', '9:16', '1:1']).default('16:9'),
+  resolution: z.enum(['720p', '1080p']).default('720p'),
+  generateAudio: z.boolean().default(true),
+});
+
+// Export TypeScript type for video story
+export type CreateVideoStoryInput = z.infer<typeof createVideoStorySchema>;

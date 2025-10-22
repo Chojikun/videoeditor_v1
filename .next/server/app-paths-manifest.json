@@ -1,6 +1,5 @@
 {
-  "/_not-found/page": "app/_not-found/page.js",
+  "/create-video-story/page": "app/create-video-story/page.js",
   "/dashboard/page": "app/dashboard/page.js",
-  "/gen-image-to-video/page": "app/gen-image-to-video/page.js",
   "/page": "app/page.js"
 }

@@ -1,8 +1,6 @@
 ---
-alwaysApply: true
-description: "Mandatory next-video usage for all video handling in the project"
+alwaysApply: false
 ---
-
 # Video Handling - next-video Component ONLY
 
 ## CRITICAL VIDEO RULES - NO EXCEPTIONS
