@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { PlusIcon, VideoIcon, SparklesIcon, ImageIcon, UploadIcon, BotIcon, UserIcon, FilmIcon } from "lucide-react";
+import { VideoIcon, SparklesIcon, ImageIcon, UploadIcon, BotIcon, UserIcon, FilmIcon } from "lucide-react";
 import { db } from "@/db";
 import { Video } from "@/db/schema";
 import { VideoUploadForm } from "@/components/forms/video-upload-form";
@@ -148,57 +148,74 @@ export default async function DashboardPage() {
         ) : (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {userVideos.map((video) => (
-              <Card key={video._id.toString()} className="hover:shadow-md transition-shadow">
-                <CardHeader>
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <CardTitle className="line-clamp-2 leading-tight flex-1">
-                        {video.title}
-                      </CardTitle>
-                      {/* AI Generation Badge */}
-                      {video.aiGenerated ? (
-                        <div className="flex items-center gap-1 px-2 py-1 bg-violet-100 text-violet-700 rounded-full text-xs font-medium">
-                          <BotIcon className="h-3 w-3" />
-                          <span>AI</span>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-1 px-2 py-1 bg-gray-100 text-gray-600 rounded-full text-xs font-medium">
-                          <UserIcon className="h-3 w-3" />
-                          <span>Manual</span>
-                        </div>
-                      )}
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-sm text-muted-foreground">
-                        From: {video.listTitle}
-                      </p>
-                      {video.generationType && video.generationType !== 'manual-upload' && (
-                        <p className="text-xs text-blue-600 font-medium">
-                          {video.generationType === 'text-to-video' ? '📝 Text-to-Video' : '🖼️ Image-to-Video'}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-2">
-                    {video.description && (
-                      <CardDescription className="line-clamp-3">
-                        {video.description}
-                      </CardDescription>
-                    )}
-                    {/* Show generation prompt if available */}
-                    {video.generationPrompt && (
-                      <div className="mt-2 p-2 bg-gray-50 rounded-md">
-                        <p className="text-xs text-gray-500 font-medium mb-1">Prompt:</p>
-                        <p className="text-xs text-gray-700 line-clamp-2">
-                          {video.generationPrompt}
-                        </p>
+              <Link 
+                key={video._id.toString()} 
+                href={`/videos/${video._id.toString()}`}
+                className="group"
+              >
+                <Card className="hover:shadow-md transition-shadow cursor-pointer group-hover:border-primary">
+                  <CardHeader>
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <CardTitle className="line-clamp-2 leading-tight flex-1 group-hover:text-primary transition-colors">
+                          {video.title}
+                        </CardTitle>
+                        {/* AI Generation Badge */}
+                        {video.aiGenerated ? (
+                          <div className="flex items-center gap-1 px-2 py-1 bg-violet-100 text-violet-700 rounded-full text-xs font-medium">
+                            <BotIcon className="h-3 w-3" />
+                            <span>AI</span>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1 px-2 py-1 bg-gray-100 text-gray-600 rounded-full text-xs font-medium">
+                            <UserIcon className="h-3 w-3" />
+                            <span>Manual</span>
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
+                      <div className="space-y-1">
+                        <p className="text-sm text-muted-foreground">
+                          From: {video.listTitle}
+                        </p>
+                        {video.generationType && video.generationType !== 'manual-upload' && (
+                          <p className="text-xs text-blue-600 font-medium">
+                            {video.generationType === 'text-to-video' ? '📝 Text-to-Video' : '🖼️ Image-to-Video'}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-2">
+                      {video.description && (
+                        <CardDescription className="line-clamp-3">
+                          {video.description}
+                        </CardDescription>
+                      )}
+                      {/* Show generation prompt if available */}
+                      {video.generationPrompt && (
+                        <div className="mt-2 p-2 bg-gray-50 rounded-md">
+                          <p className="text-xs text-gray-500 font-medium mb-1">Prompt:</p>
+                          <p className="text-xs text-gray-700 line-clamp-2">
+                            {video.generationPrompt}
+                          </p>
+                        </div>
+                      )}
+                      
+                      {/* View Details Button */}
+                      <div className="pt-2">
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          className="w-full group-hover:bg-primary group-hover:text-primary-foreground transition-colors"
+                        >
+                          View & Edit Video
+                        </Button>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
             ))}
           </div>
         )}

@@ -1,5 +1,5 @@
 {
-  "/create-video-story/page": "app/create-video-story/page.js",
   "/dashboard/page": "app/dashboard/page.js",
-  "/page": "app/page.js"
+  "/page": "app/page.js",
+  "/videos/[videoId]/page": "app/videos/[videoId]/page.js"
 }
