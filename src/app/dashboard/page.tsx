@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { VideoIcon, SparklesIcon, ImageIcon, UploadIcon, BotIcon, UserIcon, FilmIcon, Share2Icon } from "lucide-react";
+import { VideoIcon, SparklesIcon, ImageIcon, UploadIcon, BotIcon, UserIcon, FilmIcon, Share2Icon, ListIcon } from "lucide-react";
 import { db } from "@/db";
 import { Video } from "@/db/schema";
 import { VideoUploadForm } from "@/components/forms/video-upload-form";
@@ -27,6 +27,16 @@ export default async function DashboardPage() {
 
   return (
     <div className="container mx-auto p-6 space-y-8">
+      {/* Quick Navigation */}
+      <div className="flex items-center gap-3">
+        <Link href="/video-lists">
+          <Button variant="outline" className="gap-2">
+            <ListIcon className="h-4 w-4" />
+            Video Lists
+          </Button>
+        </Link>
+      </div>
+
       {/* Header */}
       <div className="flex flex-col space-y-4 md:flex-row md:items-center md:justify-between md:space-y-0">
         <div>
