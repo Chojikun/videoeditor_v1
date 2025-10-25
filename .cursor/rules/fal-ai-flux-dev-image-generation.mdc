@@ -1,0 +1,1908 @@
+---
+alwaysApply: true
+---
+
+# fal.ai FLUX.1 [dev] Image Generation Integration Guide
+
+## Overview
+This guide covers integrating FLUX.1 [dev] model via fal.ai for text-to-image generation in the video editor project.
+
+## Installation & Setup
+
+### 1. Install fal.ai Client
+```bash
+npm install --save @fal-ai/client
+```
+
+### 2. Environment Variables
+Add to `.env.local`:
+```env
+FAL_KEY=your_fal_api_key_here
+```
+
+**CRITICAL**: Never expose `FAL_KEY` on the client-side. Always use server-side integration.
+
+## TypeScript Types
+
+### Required Types Definition
+```tsx
+// src/types/image-generation.ts
+export interface ImageGenerationInput {
+  prompt: string;
+  image_size?: 'square_hd' | 'square' | 'portrait_4_3' | 'portrait_16_9' | 'landscape_4_3' | 'landscape_16_9';
+  num_inference_steps?: number;
+  guidance_scale?: number;
+  num_images?: number;
+  enable_safety_checker?: boolean;
+  seed?: number;
+  sync_mode?: boolean;
+  output_format?: 'jpeg' | 'png';
+}
+
+export interface GeneratedImage {
+  url: string;
+  width: number;
+  height: number;
+  content_type: string;
+}
+
+export interface ImageGenerationResult {
+  images: GeneratedImage[];
+  timings: {
+    inference: number;
+  };
+  seed: number;
+  has_nsfw_concepts: boolean[];
+  prompt: string;
+}
+
+export interface ImageGenerationProgress {
+  status: 'IN_QUEUE' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
+  logs?: Array<{ message: string; timestamp: string }>;
+  queue_position?: number;
+}
+```
+
+## Server Action Integration Pattern
+
+### Zod Validation Schema
+```tsx
+// src/lib/validations/image-generation.ts
+import { z } from "zod"
+
+export const generateImageSchema = z.object({
+  prompt: z.string()
+    .min(1, "Prompt is required")
+    .max(2000, "Prompt must be less than 2000 characters"),
+  image_size: z.enum([
+    'square_hd',
+    'square',
+    'portrait_4_3',
+    'portrait_16_9',
+    'landscape_4_3',
+    'landscape_16_9'
+  ]).default('landscape_16_9'),
+  num_inference_steps: z.number()
+    .min(1, "Must be at least 1 step")
+    .max(50, "Maximum 50 steps")
+    .default(28),
+  guidance_scale: z.number()
+    .min(0, "Must be non-negative")
+    .max(20, "Maximum guidance scale is 20")
+    .default(3.5)
+    .optional(),
+  num_images: z.number()
+    .min(1, "Must generate at least 1 image")
+    .max(4, "Maximum 4 images per request")
+    .default(1),
+  enable_safety_checker: z.boolean().default(true),
+  seed: z.number().optional(),
+  output_format: z.enum(['jpeg', 'png']).default('jpeg'),
+  videoListId: z.number().positive("Invalid video list ID").optional(),
+});
+
+export type GenerateImageInput = z.infer<typeof generateImageSchema>;
+```
+
+### Server Action Implementation
+```tsx
+// src/lib/actions/image-generation.ts
+"use server"
+
+import { auth } from "@clerk/nextjs/server"
+import { fal } from "@fal-ai/client"
+import { db } from "@/db"
+import { videosTable, videoListsTable } from "@/db/schema"
+import { eq, and } from "drizzle-orm"
+import { revalidatePath } from "next/navigation"
+import { generateImageSchema, type GenerateImageInput } from "@/lib/validations/image-generation"
+import type { ImageGenerationResult } from "@/types/image-generation"
+
+// Configure fal.ai client
+fal.config({
+  credentials: process.env.FAL_KEY!
+});
+
+export async function generateImageFromText(input: GenerateImageInput) {
+  // 1. Authentication
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  // 2. Validate input
+  const validatedInput = generateImageSchema.parse(input);
+
+  // 3. Verify video list ownership (if provided)
+  if (validatedInput.videoListId) {
+    const videoList = await db
+      .select({ id: videoListsTable.id })
+      .from(videoListsTable)
+      .where(
+        and(
+          eq(videoListsTable.id, validatedInput.videoListId),
+          eq(videoListsTable.userId, userId)
+        )
+      );
+
+    if (videoList.length === 0) {
+      throw new Error("Video list not found or access denied");
+    }
+  }
+
+  try {
+    // 4. Submit to fal.ai FLUX.1 [dev]
+    const result = await fal.subscribe<ImageGenerationResult>("fal-ai/flux/dev", {
+      input: {
+        prompt: validatedInput.prompt,
+        image_size: validatedInput.image_size,
+        num_inference_steps: validatedInput.num_inference_steps,
+        guidance_scale: validatedInput.guidance_scale,
+        num_images: validatedInput.num_images,
+        enable_safety_checker: validatedInput.enable_safety_checker,
+        seed: validatedInput.seed,
+        output_format: validatedInput.output_format,
+      },
+      logs: true,
+      onQueueUpdate: (update) => {
+        if (update.status === "IN_PROGRESS") {
+          update.logs?.map((log) => log.message).forEach(console.log);
+        }
+      },
+    });
+
+    // 5. Optionally save to video list as thumbnail or reference
+    if (validatedInput.videoListId) {
+      const lastVideo = await db
+        .select({ position: videosTable.position })
+        .from(videosTable)
+        .where(eq(videosTable.videoListId, validatedInput.videoListId))
+        .orderBy(desc(videosTable.position))
+        .limit(1);
+
+      const nextPosition = lastVideo[0]?.position + 1 || 0;
+
+      // Save generated images as records
+      const savedImages = await Promise.all(
+        result.data.images.map(async (image, index) => {
+          const [saved] = await db
+            .insert(videosTable)
+            .values({
+              videoListId: validatedInput.videoListId!,
+              title: `AI Generated: ${validatedInput.prompt.slice(0, 50)}${index > 0 ? ` (${index + 1})` : ''}`,
+              thumbnailUrl: image.url,
+              position: nextPosition + index,
+              duration: 0, // Static image
+            })
+            .returning();
+          return saved;
+        })
+      );
+
+      // Revalidate paths
+      revalidatePath("/dashboard");
+      revalidatePath(`/lists/${validatedInput.videoListId}`);
+
+      return { 
+        success: true, 
+        data: {
+          images: result.data.images,
+          savedRecords: savedImages,
+          seed: result.data.seed,
+          timings: result.data.timings,
+          requestId: result.requestId
+        }
+      };
+    }
+
+    return { 
+      success: true, 
+      data: {
+        images: result.data.images,
+        seed: result.data.seed,
+        timings: result.data.timings,
+        has_nsfw_concepts: result.data.has_nsfw_concepts,
+        requestId: result.requestId
+      }
+    };
+
+  } catch (error) {
+    console.error("Image generation failed:", error);
+    throw new Error("Failed to generate image. Please try again.");
+  }
+}
+
+// For queue-based generation (non-blocking)
+export async function submitImageGeneration(input: GenerateImageInput) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  const validatedInput = generateImageSchema.parse(input);
+
+  // Verify ownership if video list provided
+  if (validatedInput.videoListId) {
+    const videoList = await db
+      .select({ id: videoListsTable.id })
+      .from(videoListsTable)
+      .where(
+        and(
+          eq(videoListsTable.id, validatedInput.videoListId),
+          eq(videoListsTable.userId, userId)
+        )
+      );
+
+    if (videoList.length === 0) {
+      throw new Error("Video list not found or access denied");
+    }
+  }
+
+  try {
+    // Submit to queue
+    const { request_id } = await fal.queue.submit("fal-ai/flux/dev", {
+      input: {
+        prompt: validatedInput.prompt,
+        image_size: validatedInput.image_size,
+        num_inference_steps: validatedInput.num_inference_steps,
+        guidance_scale: validatedInput.guidance_scale,
+        num_images: validatedInput.num_images,
+        enable_safety_checker: validatedInput.enable_safety_checker,
+        seed: validatedInput.seed,
+        output_format: validatedInput.output_format,
+      },
+      webhookUrl: `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/image-generation`,
+    });
+
+    return { 
+      success: true, 
+      data: { requestId: request_id } 
+    };
+
+  } catch (error) {
+    console.error("Image generation submission failed:", error);
+    throw new Error("Failed to submit image generation request");
+  }
+}
+
+// Check queue status
+export async function checkImageGenerationStatus(requestId: string) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  try {
+    const status = await fal.queue.status("fal-ai/flux/dev", {
+      requestId,
+      logs: true
+    });
+
+    return {
+      success: true,
+      data: {
+        status: status.status,
+        queue_position: status.queue_position,
+        logs: status.logs
+      }
+    };
+  } catch (error) {
+    console.error("Failed to check status:", error);
+    throw new Error("Failed to check generation status");
+  }
+}
+
+// Retrieve result from queue
+export async function getImageGenerationResult(requestId: string) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  try {
+    const result = await fal.queue.result<ImageGenerationResult>("fal-ai/flux/dev", {
+      requestId
+    });
+
+    return {
+      success: true,
+      data: result.data
+    };
+  } catch (error) {
+    console.error("Failed to get result:", error);
+    throw new Error("Failed to retrieve generation result");
+  }
+}
+```
+
+## Client Component Integration
+
+### Image Generation Form
+```tsx
+// src/components/forms/generate-image-form.tsx
+"use client"
+
+import { useState, useTransition } from "react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Slider } from "@/components/ui/slider"
+import { Progress } from "@/components/ui/progress"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { generateImageFromText } from "@/lib/actions/image-generation"
+import type { GenerateImageInput } from "@/lib/validations/image-generation"
+import type { GeneratedImage } from "@/types/image-generation"
+
+interface GenerateImageFormProps {
+  videoListId?: number;
+  onSuccess?: (images: GeneratedImage[]) => void;
+}
+
+export function GenerateImageForm({ videoListId, onSuccess }: GenerateImageFormProps) {
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [generatedImages, setGeneratedImages] = useState<GeneratedImage[]>([]);
+  const [inferenceSteps, setInferenceSteps] = useState(28);
+  const [guidanceScale, setGuidanceScale] = useState(3.5);
+  const [numImages, setNumImages] = useState(1);
+
+  function handleSubmit(formData: FormData) {
+    setError(null);
+    setGeneratedImages([]);
+
+    const input: GenerateImageInput = {
+      prompt: formData.get("prompt") as string,
+      image_size: formData.get("image_size") as any || 'landscape_16_9',
+      num_inference_steps: inferenceSteps,
+      guidance_scale: guidanceScale,
+      num_images: numImages,
+      enable_safety_checker: formData.get("enable_safety_checker") === "true",
+      output_format: formData.get("output_format") as any || 'jpeg',
+      videoListId,
+    };
+
+    startTransition(async () => {
+      try {
+        const result = await generateImageFromText(input);
+        if (result.success) {
+          setGeneratedImages(result.data.images);
+          onSuccess?.(result.data.images);
+        }
+      } catch (error) {
+        setError("Failed to generate image. Please try again.");
+      }
+    });
+  }
+
+  return (
+    <form action={handleSubmit} className="space-y-6">
+      {/* Prompt Input */}
+      <div>
+        <Label htmlFor="prompt">Image Prompt</Label>
+        <Textarea
+          id="prompt"
+          name="prompt"
+          placeholder="Describe the image you want to generate. Be specific about details, style, lighting, and composition."
+          required
+          disabled={isPending}
+          className="min-h-[120px]"
+        />
+        <p className="text-xs text-muted-foreground mt-1">
+          Example: "A majestic dragon flying over a misty mountain range at sunset, detailed scales, cinematic lighting, fantasy art"
+        </p>
+      </div>
+
+      {/* Image Size */}
+      <div>
+        <Label htmlFor="image_size">Image Size</Label>
+        <Select name="image_size" defaultValue="landscape_16_9" disabled={isPending}>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="square_hd">Square HD (1024x1024)</SelectItem>
+            <SelectItem value="square">Square (512x512)</SelectItem>
+            <SelectItem value="portrait_4_3">Portrait 4:3</SelectItem>
+            <SelectItem value="portrait_16_9">Portrait 16:9</SelectItem>
+            <SelectItem value="landscape_4_3">Landscape 4:3</SelectItem>
+            <SelectItem value="landscape_16_9">Landscape 16:9</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Advanced Settings */}
+      <div className="space-y-4">
+        <div>
+          <Label htmlFor="num_inference_steps">
+            Inference Steps: {inferenceSteps}
+          </Label>
+          <Slider
+            id="num_inference_steps"
+            min={1}
+            max={50}
+            step={1}
+            value={[inferenceSteps]}
+            onValueChange={([value]) => setInferenceSteps(value)}
+            disabled={isPending}
+            className="mt-2"
+          />
+          <p className="text-xs text-muted-foreground mt-1">
+            Higher steps = better quality but slower generation (recommended: 28-35)
+          </p>
+        </div>
+
+        <div>
+          <Label htmlFor="guidance_scale">
+            Guidance Scale: {guidanceScale.toFixed(1)}
+          </Label>
+          <Slider
+            id="guidance_scale"
+            min={0}
+            max={20}
+            step={0.5}
+            value={[guidanceScale]}
+            onValueChange={([value]) => setGuidanceScale(value)}
+            disabled={isPending}
+            className="mt-2"
+          />
+          <p className="text-xs text-muted-foreground mt-1">
+            How closely to follow the prompt (recommended: 3-7)
+          </p>
+        </div>
+
+        <div>
+          <Label htmlFor="num_images">
+            Number of Images: {numImages}
+          </Label>
+          <Slider
+            id="num_images"
+            min={1}
+            max={4}
+            step={1}
+            value={[numImages]}
+            onValueChange={([value]) => setNumImages(value)}
+            disabled={isPending}
+            className="mt-2"
+          />
+        </div>
+      </div>
+
+      {/* Output Format */}
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <Label htmlFor="output_format">Output Format</Label>
+          <Select name="output_format" defaultValue="jpeg" disabled={isPending}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="jpeg">JPEG (smaller file)</SelectItem>
+              <SelectItem value="png">PNG (better quality)</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="flex items-end">
+          <Label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              name="enable_safety_checker"
+              value="true"
+              defaultChecked
+              disabled={isPending}
+            />
+            Enable Safety Checker
+          </Label>
+        </div>
+      </div>
+
+      {error && (
+        <div className="text-red-600 text-sm bg-red-50 p-3 rounded-md">
+          {error}
+        </div>
+      )}
+
+      <Button type="submit" disabled={isPending} className="w-full">
+        {isPending ? "Generating Image..." : `Generate ${numImages} Image${numImages > 1 ? 's' : ''}`}
+      </Button>
+
+      {/* Generated Images Display */}
+      {generatedImages.length > 0 && (
+        <div className="space-y-4 mt-6">
+          <h3 className="font-semibold">Generated Images:</h3>
+          <div className="grid grid-cols-2 gap-4">
+            {generatedImages.map((image, index) => (
+              <Card key={index}>
+                <CardContent className="p-4">
+                  <img 
+                    src={image.url} 
+                    alt={`Generated image ${index + 1}`}
+                    className="w-full rounded-md"
+                  />
+                  <div className="mt-2 text-xs text-muted-foreground">
+                    {image.width}x{image.height} • {image.content_type}
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+    </form>
+  );
+}
+```
+
+### Queue-Based Generation with Status Polling
+```tsx
+// src/components/image-generation-queue.tsx
+"use client"
+
+import { useState, useEffect, useTransition } from "react"
+import { Button } from "@/components/ui/button"
+import { Progress } from "@/components/ui/progress"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { 
+  submitImageGeneration, 
+  checkImageGenerationStatus,
+  getImageGenerationResult
+} from "@/lib/actions/image-generation"
+import type { GenerateImageInput } from "@/lib/validations/image-generation"
+import type { GeneratedImage } from "@/types/image-generation"
+
+interface ImageGenerationQueueProps {
+  input: GenerateImageInput;
+  onComplete?: (images: GeneratedImage[]) => void;
+}
+
+export function ImageGenerationQueue({ input, onComplete }: ImageGenerationQueueProps) {
+  const [isPending, startTransition] = useTransition();
+  const [requestId, setRequestId] = useState<string | null>(null);
+  const [status, setStatus] = useState<string>("IDLE");
+  const [queuePosition, setQueuePosition] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Submit to queue
+  function handleSubmit() {
+    setError(null);
+    startTransition(async () => {
+      try {
+        const result = await submitImageGeneration(input);
+        if (result.success) {
+          setRequestId(result.data.requestId);
+          setStatus("IN_QUEUE");
+        }
+      } catch (error) {
+        setError("Failed to submit image generation");
+      }
+    });
+  }
+
+  // Poll status
+  useEffect(() => {
+    if (!requestId || status === "COMPLETED" || status === "FAILED") {
+      return;
+    }
+
+    const interval = setInterval(async () => {
+      try {
+        const statusResult = await checkImageGenerationStatus(requestId);
+        if (statusResult.success) {
+          setStatus(statusResult.data.status);
+          setQueuePosition(statusResult.data.queue_position ?? null);
+
+          if (statusResult.data.status === "COMPLETED") {
+            // Fetch result
+            const resultData = await getImageGenerationResult(requestId);
+            if (resultData.success) {
+              onComplete?.(resultData.data.images);
+            }
+          }
+        }
+      } catch (error) {
+        console.error("Status check failed:", error);
+        setError("Failed to check status");
+      }
+    }, 2000); // Poll every 2 seconds
+
+    return () => clearInterval(interval);
+  }, [requestId, status, onComplete]);
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Image Generation Queue</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {status === "IDLE" && (
+          <Button onClick={handleSubmit} disabled={isPending}>
+            {isPending ? "Submitting..." : "Start Generation"}
+          </Button>
+        )}
+
+        {status === "IN_QUEUE" && (
+          <div className="space-y-2">
+            <p className="text-sm">Waiting in queue...</p>
+            {queuePosition !== null && (
+              <p className="text-sm text-muted-foreground">
+                Position: {queuePosition}
+              </p>
+            )}
+            <Progress value={0} className="w-full" />
+          </div>
+        )}
+
+        {status === "IN_PROGRESS" && (
+          <div className="space-y-2">
+            <p className="text-sm">Generating image...</p>
+            <Progress value={50} className="w-full" />
+          </div>
+        )}
+
+        {status === "COMPLETED" && (
+          <p className="text-sm text-green-600">Generation completed!</p>
+        )}
+
+        {error && (
+          <p className="text-sm text-red-600">{error}</p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+```
+
+## API Route for Webhooks (Optional)
+
+### Webhook Handler for Async Processing
+```tsx
+// src/app/api/webhooks/image-generation/route.ts
+import { NextRequest } from "next/server"
+import { db } from "@/db"
+import { videosTable } from "@/db/schema"
+import { revalidatePath } from "next/navigation"
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const { request_id, status, data } = body;
+
+    if (status === "COMPLETED" && data?.images) {
+      // Process completed images
+      console.log("Image generation completed:", { 
+        request_id, 
+        imageCount: data.images.length,
+        seed: data.seed 
+      });
+
+      // You can store metadata or trigger notifications here
+    }
+
+    return Response.json({ success: true });
+  } catch (error) {
+    console.error("Webhook error:", error);
+    return Response.json({ error: "Webhook processing failed" }, { status: 500 });
+  }
+}
+```
+
+## Best Practices & Security
+
+### 1. Environment Variables
+- **NEVER** expose `FAL_KEY` to client-side code
+- Always use server actions or API routes for fal.ai calls
+- Set up proper environment variable validation
+
+### 2. Error Handling
+```tsx
+// src/lib/errors/image-generation.ts
+export class ImageGenerationError extends Error {
+  constructor(
+    message: string,
+    public code: 
+      | 'QUOTA_EXCEEDED' 
+      | 'INVALID_PROMPT' 
+      | 'NSFW_DETECTED' 
+      | 'GENERATION_FAILED' 
+      | 'UNKNOWN'
+  ) {
+    super(message);
+    this.name = 'ImageGenerationError';
+  }
+}
+
+export function handleImageGenerationError(error: unknown): ImageGenerationError {
+  if (error instanceof ImageGenerationError) {
+    return error;
+  }
+  
+  // Parse fal.ai specific errors
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    const message = (error as any).message || 'Unknown error';
+    
+    if (message.includes('quota') || message.includes('credits')) {
+      return new ImageGenerationError('Insufficient credits for image generation', 'QUOTA_EXCEEDED');
+    }
+    
+    if (message.includes('safety') || message.includes('nsfw')) {
+      return new ImageGenerationError('Content flagged by safety checker', 'NSFW_DETECTED');
+    }
+
+    if (message.includes('prompt')) {
+      return new ImageGenerationError('Invalid prompt provided', 'INVALID_PROMPT');
+    }
+  }
+  
+  return new ImageGenerationError('Image generation failed', 'GENERATION_FAILED');
+}
+```
+
+### 3. Rate Limiting & Usage
+- Implement user-based rate limiting for image generation
+- Track credit usage per user
+- Provide feedback on generation queue status
+- Set reasonable defaults for inference steps (28-35)
+
+### 4. Prompt Guidelines
+- Encourage detailed, specific prompts
+- Provide examples of good prompts
+- Suggest style keywords (e.g., "cinematic", "detailed", "realistic")
+- Warn about prompt length limits (2000 characters)
+
+## Integration Points
+
+### 1. Add to Video Editor Dashboard
+- Include "Generate Image" option in asset creation flow
+- Show generation progress and status
+- Allow users to see generation history
+- Display credit usage and remaining quota
+
+### 2. Database Schema Updates
+Consider adding fields to track:
+```typescript
+// src/db/schema.ts additions
+export const generatedImagesTable = pgTable('generated_images', {
+  id: serial('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  prompt: text('prompt').notNull(),
+  imageUrl: text('image_url').notNull(),
+  imageSize: text('image_size').notNull(),
+  seed: integer('seed'),
+  inferenceSteps: integer('inference_steps').default(28),
+  guidanceScale: real('guidance_scale').default(3.5),
+  creditsUsed: integer('credits_used').default(1),
+  createdAt: timestamp('created_at').defaultNow(),
+});
+```
+
+### 3. UI/UX Considerations
+- Show clear progress indicators during generation
+- Provide helpful prompting guidelines and examples
+- Display estimated generation time (usually 10-30 seconds)
+- Handle failures gracefully with retry options
+- Show thumbnail previews immediately when complete
+- Allow downloading generated images
+
+## Example Usage in Video Editor
+
+```tsx
+// In dashboard or image creation page
+import { GenerateImageForm } from "@/components/forms/generate-image-form"
+import { Dialog, DialogContent, DialogTrigger, DialogTitle } from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+
+export function ImageGenerationSection({ videoListId }: { videoListId?: number }) {
+  return (
+    <div>
+      <Dialog>
+        <DialogTrigger asChild>
+          <Button variant="outline" size="lg">
+            Generate AI Image
+          </Button>
+        </DialogTrigger>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogTitle>Generate Image with AI</DialogTitle>
+          <GenerateImageForm 
+            videoListId={videoListId}
+            onSuccess={(images) => {
+              console.log("Generated images:", images);
+              // Handle success - close dialog, show notification, etc.
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+```
+
+## Advanced Features
+
+### Batch Image Generation
+```tsx
+// src/lib/actions/image-generation.ts
+export async function generateMultipleImages(
+  prompts: string[],
+  options: Omit<GenerateImageInput, 'prompt'>
+) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  const results = await Promise.allSettled(
+    prompts.map(prompt => 
+      generateImageFromText({ ...options, prompt })
+    )
+  );
+
+  const successful = results
+    .filter((r): r is PromiseFulfilledResult<any> => r.status === 'fulfilled')
+    .map(r => r.value);
+
+  const failed = results
+    .filter((r): r is PromiseRejectedResult => r.status === 'rejected')
+    .map(r => r.reason);
+
+  return {
+    success: true,
+    data: {
+      successful,
+      failed,
+      total: prompts.length
+    }
+  };
+}
+```
+
+### Image Variation Generator
+```tsx
+// Generate variations of a prompt with different seeds
+export async function generateImageVariations(
+  prompt: string,
+  count: number = 4,
+  options?: Partial<GenerateImageInput>
+) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  // Generate variations with different random seeds
+  const variations = await Promise.all(
+    Array.from({ length: count }, (_, i) => 
+      generateImageFromText({
+        ...options,
+        prompt,
+        seed: Math.floor(Math.random() * 1000000),
+        num_images: 1
+      })
+    )
+  );
+
+  return {
+    success: true,
+    data: {
+      variations: variations.flatMap(v => v.data.images),
+      prompt
+    }
+  };
+}
+```
+
+## Common Parameters Reference
+
+### Image Sizes
+- `square_hd`: 1024x1024 (best quality square)
+- `square`: 512x512 (faster square)
+- `portrait_4_3`: 768x1024
+- `portrait_16_9`: 576x1024  
+- `landscape_4_3`: 1024x768
+- `landscape_16_9`: 1024x576
+
+### Inference Steps
+- **Fast**: 15-20 steps (faster but lower quality)
+- **Balanced**: 25-30 steps (recommended)
+- **High Quality**: 35-50 steps (slower but best results)
+
+### Guidance Scale
+- **Low** (1-3): More creative, less adherence to prompt
+- **Medium** (3-7): Balanced (recommended)
+- **High** (7-20): Strict prompt following, may reduce creativity
+
+## Performance Optimization
+- Cache frequently generated images
+- Use queue-based generation for better UX
+- Implement progressive image loading
+- Consider image CDN for serving generated images
+- Monitor credit usage and implement soft limits
+
+## Forbidden Patterns
+- ❌ Never expose FAL_KEY on client side
+- ❌ Never skip input validation
+- ❌ Never generate without user authentication
+- ❌ Never ignore safety checker results
+- ❌ Never store API keys in database
+- ❌ Never bypass rate limiting
+
+## Required Dependencies
+Ensure these are installed and properly configured:
+- `@fal-ai/client` - fal.ai JavaScript client
+- `zod` - Input validation
+- `@clerk/nextjs` - Authentication
+
+This integration follows the project's patterns for Server Actions, Zod validation, authentication, and shadcn/ui components while providing a complete solution for AI image generation using fal.ai's FLUX.1 [dev] model.
+# fal.ai FLUX.1 [dev] Image Generation Integration Guide
+
+## Overview
+This guide covers integrating FLUX.1 [dev] model via fal.ai for text-to-image generation in the video editor project.
+
+## Installation & Setup
+
+### 1. Install fal.ai Client
+```bash
+npm install --save @fal-ai/client
+```
+
+### 2. Environment Variables
+Add to `.env.local`:
+```env
+FAL_KEY=your_fal_api_key_here
+```
+
+**CRITICAL**: Never expose `FAL_KEY` on the client-side. Always use server-side integration.
+
+## TypeScript Types
+
+### Required Types Definition
+```tsx
+// src/types/image-generation.ts
+export interface ImageGenerationInput {
+  prompt: string;
+  image_size?: 'square_hd' | 'square' | 'portrait_4_3' | 'portrait_16_9' | 'landscape_4_3' | 'landscape_16_9';
+  num_inference_steps?: number;
+  guidance_scale?: number;
+  num_images?: number;
+  enable_safety_checker?: boolean;
+  seed?: number;
+  sync_mode?: boolean;
+  output_format?: 'jpeg' | 'png';
+}
+
+export interface GeneratedImage {
+  url: string;
+  width: number;
+  height: number;
+  content_type: string;
+}
+
+export interface ImageGenerationResult {
+  images: GeneratedImage[];
+  timings: {
+    inference: number;
+  };
+  seed: number;
+  has_nsfw_concepts: boolean[];
+  prompt: string;
+}
+
+export interface ImageGenerationProgress {
+  status: 'IN_QUEUE' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
+  logs?: Array<{ message: string; timestamp: string }>;
+  queue_position?: number;
+}
+```
+
+## Server Action Integration Pattern
+
+### Zod Validation Schema
+```tsx
+// src/lib/validations/image-generation.ts
+import { z } from "zod"
+
+export const generateImageSchema = z.object({
+  prompt: z.string()
+    .min(1, "Prompt is required")
+    .max(2000, "Prompt must be less than 2000 characters"),
+  image_size: z.enum([
+    'square_hd',
+    'square',
+    'portrait_4_3',
+    'portrait_16_9',
+    'landscape_4_3',
+    'landscape_16_9'
+  ]).default('landscape_16_9'),
+  num_inference_steps: z.number()
+    .min(1, "Must be at least 1 step")
+    .max(50, "Maximum 50 steps")
+    .default(28),
+  guidance_scale: z.number()
+    .min(0, "Must be non-negative")
+    .max(20, "Maximum guidance scale is 20")
+    .default(3.5)
+    .optional(),
+  num_images: z.number()
+    .min(1, "Must generate at least 1 image")
+    .max(4, "Maximum 4 images per request")
+    .default(1),
+  enable_safety_checker: z.boolean().default(true),
+  seed: z.number().optional(),
+  output_format: z.enum(['jpeg', 'png']).default('jpeg'),
+  videoListId: z.number().positive("Invalid video list ID").optional(),
+});
+
+export type GenerateImageInput = z.infer<typeof generateImageSchema>;
+```
+
+### Server Action Implementation
+```tsx
+// src/lib/actions/image-generation.ts
+"use server"
+
+import { auth } from "@clerk/nextjs/server"
+import { fal } from "@fal-ai/client"
+import { db } from "@/db"
+import { videosTable, videoListsTable } from "@/db/schema"
+import { eq, and } from "drizzle-orm"
+import { revalidatePath } from "next/navigation"
+import { generateImageSchema, type GenerateImageInput } from "@/lib/validations/image-generation"
+import type { ImageGenerationResult } from "@/types/image-generation"
+
+// Configure fal.ai client
+fal.config({
+  credentials: process.env.FAL_KEY!
+});
+
+export async function generateImageFromText(input: GenerateImageInput) {
+  // 1. Authentication
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  // 2. Validate input
+  const validatedInput = generateImageSchema.parse(input);
+
+  // 3. Verify video list ownership (if provided)
+  if (validatedInput.videoListId) {
+    const videoList = await db
+      .select({ id: videoListsTable.id })
+      .from(videoListsTable)
+      .where(
+        and(
+          eq(videoListsTable.id, validatedInput.videoListId),
+          eq(videoListsTable.userId, userId)
+        )
+      );
+
+    if (videoList.length === 0) {
+      throw new Error("Video list not found or access denied");
+    }
+  }
+
+  try {
+    // 4. Submit to fal.ai FLUX.1 [dev]
+    const result = await fal.subscribe<ImageGenerationResult>("fal-ai/flux/dev", {
+      input: {
+        prompt: validatedInput.prompt,
+        image_size: validatedInput.image_size,
+        num_inference_steps: validatedInput.num_inference_steps,
+        guidance_scale: validatedInput.guidance_scale,
+        num_images: validatedInput.num_images,
+        enable_safety_checker: validatedInput.enable_safety_checker,
+        seed: validatedInput.seed,
+        output_format: validatedInput.output_format,
+      },
+      logs: true,
+      onQueueUpdate: (update) => {
+        if (update.status === "IN_PROGRESS") {
+          update.logs?.map((log) => log.message).forEach(console.log);
+        }
+      },
+    });
+
+    // 5. Optionally save to video list as thumbnail or reference
+    if (validatedInput.videoListId) {
+      const lastVideo = await db
+        .select({ position: videosTable.position })
+        .from(videosTable)
+        .where(eq(videosTable.videoListId, validatedInput.videoListId))
+        .orderBy(desc(videosTable.position))
+        .limit(1);
+
+      const nextPosition = lastVideo[0]?.position + 1 || 0;
+
+      // Save generated images as records
+      const savedImages = await Promise.all(
+        result.data.images.map(async (image, index) => {
+          const [saved] = await db
+            .insert(videosTable)
+            .values({
+              videoListId: validatedInput.videoListId!,
+              title: `AI Generated: ${validatedInput.prompt.slice(0, 50)}${index > 0 ? ` (${index + 1})` : ''}`,
+              thumbnailUrl: image.url,
+              position: nextPosition + index,
+              duration: 0, // Static image
+            })
+            .returning();
+          return saved;
+        })
+      );
+
+      // Revalidate paths
+      revalidatePath("/dashboard");
+      revalidatePath(`/lists/${validatedInput.videoListId}`);
+
+      return { 
+        success: true, 
+        data: {
+          images: result.data.images,
+          savedRecords: savedImages,
+          seed: result.data.seed,
+          timings: result.data.timings,
+          requestId: result.requestId
+        }
+      };
+    }
+
+    return { 
+      success: true, 
+      data: {
+        images: result.data.images,
+        seed: result.data.seed,
+        timings: result.data.timings,
+        has_nsfw_concepts: result.data.has_nsfw_concepts,
+        requestId: result.requestId
+      }
+    };
+
+  } catch (error) {
+    console.error("Image generation failed:", error);
+    throw new Error("Failed to generate image. Please try again.");
+  }
+}
+
+// For queue-based generation (non-blocking)
+export async function submitImageGeneration(input: GenerateImageInput) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  const validatedInput = generateImageSchema.parse(input);
+
+  // Verify ownership if video list provided
+  if (validatedInput.videoListId) {
+    const videoList = await db
+      .select({ id: videoListsTable.id })
+      .from(videoListsTable)
+      .where(
+        and(
+          eq(videoListsTable.id, validatedInput.videoListId),
+          eq(videoListsTable.userId, userId)
+        )
+      );
+
+    if (videoList.length === 0) {
+      throw new Error("Video list not found or access denied");
+    }
+  }
+
+  try {
+    // Submit to queue
+    const { request_id } = await fal.queue.submit("fal-ai/flux/dev", {
+      input: {
+        prompt: validatedInput.prompt,
+        image_size: validatedInput.image_size,
+        num_inference_steps: validatedInput.num_inference_steps,
+        guidance_scale: validatedInput.guidance_scale,
+        num_images: validatedInput.num_images,
+        enable_safety_checker: validatedInput.enable_safety_checker,
+        seed: validatedInput.seed,
+        output_format: validatedInput.output_format,
+      },
+      webhookUrl: `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/image-generation`,
+    });
+
+    return { 
+      success: true, 
+      data: { requestId: request_id } 
+    };
+
+  } catch (error) {
+    console.error("Image generation submission failed:", error);
+    throw new Error("Failed to submit image generation request");
+  }
+}
+
+// Check queue status
+export async function checkImageGenerationStatus(requestId: string) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  try {
+    const status = await fal.queue.status("fal-ai/flux/dev", {
+      requestId,
+      logs: true
+    });
+
+    return {
+      success: true,
+      data: {
+        status: status.status,
+        queue_position: status.queue_position,
+        logs: status.logs
+      }
+    };
+  } catch (error) {
+    console.error("Failed to check status:", error);
+    throw new Error("Failed to check generation status");
+  }
+}
+
+// Retrieve result from queue
+export async function getImageGenerationResult(requestId: string) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  try {
+    const result = await fal.queue.result<ImageGenerationResult>("fal-ai/flux/dev", {
+      requestId
+    });
+
+    return {
+      success: true,
+      data: result.data
+    };
+  } catch (error) {
+    console.error("Failed to get result:", error);
+    throw new Error("Failed to retrieve generation result");
+  }
+}
+```
+
+## Client Component Integration
+
+### Image Generation Form
+```tsx
+// src/components/forms/generate-image-form.tsx
+"use client"
+
+import { useState, useTransition } from "react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Slider } from "@/components/ui/slider"
+import { Progress } from "@/components/ui/progress"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { generateImageFromText } from "@/lib/actions/image-generation"
+import type { GenerateImageInput } from "@/lib/validations/image-generation"
+import type { GeneratedImage } from "@/types/image-generation"
+
+interface GenerateImageFormProps {
+  videoListId?: number;
+  onSuccess?: (images: GeneratedImage[]) => void;
+}
+
+export function GenerateImageForm({ videoListId, onSuccess }: GenerateImageFormProps) {
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [generatedImages, setGeneratedImages] = useState<GeneratedImage[]>([]);
+  const [inferenceSteps, setInferenceSteps] = useState(28);
+  const [guidanceScale, setGuidanceScale] = useState(3.5);
+  const [numImages, setNumImages] = useState(1);
+
+  function handleSubmit(formData: FormData) {
+    setError(null);
+    setGeneratedImages([]);
+
+    const input: GenerateImageInput = {
+      prompt: formData.get("prompt") as string,
+      image_size: formData.get("image_size") as any || 'landscape_16_9',
+      num_inference_steps: inferenceSteps,
+      guidance_scale: guidanceScale,
+      num_images: numImages,
+      enable_safety_checker: formData.get("enable_safety_checker") === "true",
+      output_format: formData.get("output_format") as any || 'jpeg',
+      videoListId,
+    };
+
+    startTransition(async () => {
+      try {
+        const result = await generateImageFromText(input);
+        if (result.success) {
+          setGeneratedImages(result.data.images);
+          onSuccess?.(result.data.images);
+        }
+      } catch (error) {
+        setError("Failed to generate image. Please try again.");
+      }
+    });
+  }
+
+  return (
+    <form action={handleSubmit} className="space-y-6">
+      {/* Prompt Input */}
+      <div>
+        <Label htmlFor="prompt">Image Prompt</Label>
+        <Textarea
+          id="prompt"
+          name="prompt"
+          placeholder="Describe the image you want to generate. Be specific about details, style, lighting, and composition."
+          required
+          disabled={isPending}
+          className="min-h-[120px]"
+        />
+        <p className="text-xs text-muted-foreground mt-1">
+          Example: "A majestic dragon flying over a misty mountain range at sunset, detailed scales, cinematic lighting, fantasy art"
+        </p>
+      </div>
+
+      {/* Image Size */}
+      <div>
+        <Label htmlFor="image_size">Image Size</Label>
+        <Select name="image_size" defaultValue="landscape_16_9" disabled={isPending}>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="square_hd">Square HD (1024x1024)</SelectItem>
+            <SelectItem value="square">Square (512x512)</SelectItem>
+            <SelectItem value="portrait_4_3">Portrait 4:3</SelectItem>
+            <SelectItem value="portrait_16_9">Portrait 16:9</SelectItem>
+            <SelectItem value="landscape_4_3">Landscape 4:3</SelectItem>
+            <SelectItem value="landscape_16_9">Landscape 16:9</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Advanced Settings */}
+      <div className="space-y-4">
+        <div>
+          <Label htmlFor="num_inference_steps">
+            Inference Steps: {inferenceSteps}
+          </Label>
+          <Slider
+            id="num_inference_steps"
+            min={1}
+            max={50}
+            step={1}
+            value={[inferenceSteps]}
+            onValueChange={([value]) => setInferenceSteps(value)}
+            disabled={isPending}
+            className="mt-2"
+          />
+          <p className="text-xs text-muted-foreground mt-1">
+            Higher steps = better quality but slower generation (recommended: 28-35)
+          </p>
+        </div>
+
+        <div>
+          <Label htmlFor="guidance_scale">
+            Guidance Scale: {guidanceScale.toFixed(1)}
+          </Label>
+          <Slider
+            id="guidance_scale"
+            min={0}
+            max={20}
+            step={0.5}
+            value={[guidanceScale]}
+            onValueChange={([value]) => setGuidanceScale(value)}
+            disabled={isPending}
+            className="mt-2"
+          />
+          <p className="text-xs text-muted-foreground mt-1">
+            How closely to follow the prompt (recommended: 3-7)
+          </p>
+        </div>
+
+        <div>
+          <Label htmlFor="num_images">
+            Number of Images: {numImages}
+          </Label>
+          <Slider
+            id="num_images"
+            min={1}
+            max={4}
+            step={1}
+            value={[numImages]}
+            onValueChange={([value]) => setNumImages(value)}
+            disabled={isPending}
+            className="mt-2"
+          />
+        </div>
+      </div>
+
+      {/* Output Format */}
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <Label htmlFor="output_format">Output Format</Label>
+          <Select name="output_format" defaultValue="jpeg" disabled={isPending}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="jpeg">JPEG (smaller file)</SelectItem>
+              <SelectItem value="png">PNG (better quality)</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="flex items-end">
+          <Label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              name="enable_safety_checker"
+              value="true"
+              defaultChecked
+              disabled={isPending}
+            />
+            Enable Safety Checker
+          </Label>
+        </div>
+      </div>
+
+      {error && (
+        <div className="text-red-600 text-sm bg-red-50 p-3 rounded-md">
+          {error}
+        </div>
+      )}
+
+      <Button type="submit" disabled={isPending} className="w-full">
+        {isPending ? "Generating Image..." : `Generate ${numImages} Image${numImages > 1 ? 's' : ''}`}
+      </Button>
+
+      {/* Generated Images Display */}
+      {generatedImages.length > 0 && (
+        <div className="space-y-4 mt-6">
+          <h3 className="font-semibold">Generated Images:</h3>
+          <div className="grid grid-cols-2 gap-4">
+            {generatedImages.map((image, index) => (
+              <Card key={index}>
+                <CardContent className="p-4">
+                  <img 
+                    src={image.url} 
+                    alt={`Generated image ${index + 1}`}
+                    className="w-full rounded-md"
+                  />
+                  <div className="mt-2 text-xs text-muted-foreground">
+                    {image.width}x{image.height} • {image.content_type}
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+    </form>
+  );
+}
+```
+
+### Queue-Based Generation with Status Polling
+```tsx
+// src/components/image-generation-queue.tsx
+"use client"
+
+import { useState, useEffect, useTransition } from "react"
+import { Button } from "@/components/ui/button"
+import { Progress } from "@/components/ui/progress"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { 
+  submitImageGeneration, 
+  checkImageGenerationStatus,
+  getImageGenerationResult
+} from "@/lib/actions/image-generation"
+import type { GenerateImageInput } from "@/lib/validations/image-generation"
+import type { GeneratedImage } from "@/types/image-generation"
+
+interface ImageGenerationQueueProps {
+  input: GenerateImageInput;
+  onComplete?: (images: GeneratedImage[]) => void;
+}
+
+export function ImageGenerationQueue({ input, onComplete }: ImageGenerationQueueProps) {
+  const [isPending, startTransition] = useTransition();
+  const [requestId, setRequestId] = useState<string | null>(null);
+  const [status, setStatus] = useState<string>("IDLE");
+  const [queuePosition, setQueuePosition] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Submit to queue
+  function handleSubmit() {
+    setError(null);
+    startTransition(async () => {
+      try {
+        const result = await submitImageGeneration(input);
+        if (result.success) {
+          setRequestId(result.data.requestId);
+          setStatus("IN_QUEUE");
+        }
+      } catch (error) {
+        setError("Failed to submit image generation");
+      }
+    });
+  }
+
+  // Poll status
+  useEffect(() => {
+    if (!requestId || status === "COMPLETED" || status === "FAILED") {
+      return;
+    }
+
+    const interval = setInterval(async () => {
+      try {
+        const statusResult = await checkImageGenerationStatus(requestId);
+        if (statusResult.success) {
+          setStatus(statusResult.data.status);
+          setQueuePosition(statusResult.data.queue_position ?? null);
+
+          if (statusResult.data.status === "COMPLETED") {
+            // Fetch result
+            const resultData = await getImageGenerationResult(requestId);
+            if (resultData.success) {
+              onComplete?.(resultData.data.images);
+            }
+          }
+        }
+      } catch (error) {
+        console.error("Status check failed:", error);
+        setError("Failed to check status");
+      }
+    }, 2000); // Poll every 2 seconds
+
+    return () => clearInterval(interval);
+  }, [requestId, status, onComplete]);
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Image Generation Queue</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {status === "IDLE" && (
+          <Button onClick={handleSubmit} disabled={isPending}>
+            {isPending ? "Submitting..." : "Start Generation"}
+          </Button>
+        )}
+
+        {status === "IN_QUEUE" && (
+          <div className="space-y-2">
+            <p className="text-sm">Waiting in queue...</p>
+            {queuePosition !== null && (
+              <p className="text-sm text-muted-foreground">
+                Position: {queuePosition}
+              </p>
+            )}
+            <Progress value={0} className="w-full" />
+          </div>
+        )}
+
+        {status === "IN_PROGRESS" && (
+          <div className="space-y-2">
+            <p className="text-sm">Generating image...</p>
+            <Progress value={50} className="w-full" />
+          </div>
+        )}
+
+        {status === "COMPLETED" && (
+          <p className="text-sm text-green-600">Generation completed!</p>
+        )}
+
+        {error && (
+          <p className="text-sm text-red-600">{error}</p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+```
+
+## API Route for Webhooks (Optional)
+
+### Webhook Handler for Async Processing
+```tsx
+// src/app/api/webhooks/image-generation/route.ts
+import { NextRequest } from "next/server"
+import { db } from "@/db"
+import { videosTable } from "@/db/schema"
+import { revalidatePath } from "next/navigation"
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const { request_id, status, data } = body;
+
+    if (status === "COMPLETED" && data?.images) {
+      // Process completed images
+      console.log("Image generation completed:", { 
+        request_id, 
+        imageCount: data.images.length,
+        seed: data.seed 
+      });
+
+      // You can store metadata or trigger notifications here
+    }
+
+    return Response.json({ success: true });
+  } catch (error) {
+    console.error("Webhook error:", error);
+    return Response.json({ error: "Webhook processing failed" }, { status: 500 });
+  }
+}
+```
+
+## Best Practices & Security
+
+### 1. Environment Variables
+- **NEVER** expose `FAL_KEY` to client-side code
+- Always use server actions or API routes for fal.ai calls
+- Set up proper environment variable validation
+
+### 2. Error Handling
+```tsx
+// src/lib/errors/image-generation.ts
+export class ImageGenerationError extends Error {
+  constructor(
+    message: string,
+    public code: 
+      | 'QUOTA_EXCEEDED' 
+      | 'INVALID_PROMPT' 
+      | 'NSFW_DETECTED' 
+      | 'GENERATION_FAILED' 
+      | 'UNKNOWN'
+  ) {
+    super(message);
+    this.name = 'ImageGenerationError';
+  }
+}
+
+export function handleImageGenerationError(error: unknown): ImageGenerationError {
+  if (error instanceof ImageGenerationError) {
+    return error;
+  }
+  
+  // Parse fal.ai specific errors
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    const message = (error as any).message || 'Unknown error';
+    
+    if (message.includes('quota') || message.includes('credits')) {
+      return new ImageGenerationError('Insufficient credits for image generation', 'QUOTA_EXCEEDED');
+    }
+    
+    if (message.includes('safety') || message.includes('nsfw')) {
+      return new ImageGenerationError('Content flagged by safety checker', 'NSFW_DETECTED');
+    }
+
+    if (message.includes('prompt')) {
+      return new ImageGenerationError('Invalid prompt provided', 'INVALID_PROMPT');
+    }
+  }
+  
+  return new ImageGenerationError('Image generation failed', 'GENERATION_FAILED');
+}
+```
+
+### 3. Rate Limiting & Usage
+- Implement user-based rate limiting for image generation
+- Track credit usage per user
+- Provide feedback on generation queue status
+- Set reasonable defaults for inference steps (28-35)
+
+### 4. Prompt Guidelines
+- Encourage detailed, specific prompts
+- Provide examples of good prompts
+- Suggest style keywords (e.g., "cinematic", "detailed", "realistic")
+- Warn about prompt length limits (2000 characters)
+
+## Integration Points
+
+### 1. Add to Video Editor Dashboard
+- Include "Generate Image" option in asset creation flow
+- Show generation progress and status
+- Allow users to see generation history
+- Display credit usage and remaining quota
+
+### 2. Database Schema Updates
+Consider adding fields to track:
+```typescript
+// src/db/schema.ts additions
+export const generatedImagesTable = pgTable('generated_images', {
+  id: serial('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  prompt: text('prompt').notNull(),
+  imageUrl: text('image_url').notNull(),
+  imageSize: text('image_size').notNull(),
+  seed: integer('seed'),
+  inferenceSteps: integer('inference_steps').default(28),
+  guidanceScale: real('guidance_scale').default(3.5),
+  creditsUsed: integer('credits_used').default(1),
+  createdAt: timestamp('created_at').defaultNow(),
+});
+```
+
+### 3. UI/UX Considerations
+- Show clear progress indicators during generation
+- Provide helpful prompting guidelines and examples
+- Display estimated generation time (usually 10-30 seconds)
+- Handle failures gracefully with retry options
+- Show thumbnail previews immediately when complete
+- Allow downloading generated images
+
+## Example Usage in Video Editor
+
+```tsx
+// In dashboard or image creation page
+import { GenerateImageForm } from "@/components/forms/generate-image-form"
+import { Dialog, DialogContent, DialogTrigger, DialogTitle } from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+
+export function ImageGenerationSection({ videoListId }: { videoListId?: number }) {
+  return (
+    <div>
+      <Dialog>
+        <DialogTrigger asChild>
+          <Button variant="outline" size="lg">
+            Generate AI Image
+          </Button>
+        </DialogTrigger>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogTitle>Generate Image with AI</DialogTitle>
+          <GenerateImageForm 
+            videoListId={videoListId}
+            onSuccess={(images) => {
+              console.log("Generated images:", images);
+              // Handle success - close dialog, show notification, etc.
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+```
+
+## Advanced Features
+
+### Batch Image Generation
+```tsx
+// src/lib/actions/image-generation.ts
+export async function generateMultipleImages(
+  prompts: string[],
+  options: Omit<GenerateImageInput, 'prompt'>
+) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  const results = await Promise.allSettled(
+    prompts.map(prompt => 
+      generateImageFromText({ ...options, prompt })
+    )
+  );
+
+  const successful = results
+    .filter((r): r is PromiseFulfilledResult<any> => r.status === 'fulfilled')
+    .map(r => r.value);
+
+  const failed = results
+    .filter((r): r is PromiseRejectedResult => r.status === 'rejected')
+    .map(r => r.reason);
+
+  return {
+    success: true,
+    data: {
+      successful,
+      failed,
+      total: prompts.length
+    }
+  };
+}
+```
+
+### Image Variation Generator
+```tsx
+// Generate variations of a prompt with different seeds
+export async function generateImageVariations(
+  prompt: string,
+  count: number = 4,
+  options?: Partial<GenerateImageInput>
+) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  // Generate variations with different random seeds
+  const variations = await Promise.all(
+    Array.from({ length: count }, (_, i) => 
+      generateImageFromText({
+        ...options,
+        prompt,
+        seed: Math.floor(Math.random() * 1000000),
+        num_images: 1
+      })
+    )
+  );
+
+  return {
+    success: true,
+    data: {
+      variations: variations.flatMap(v => v.data.images),
+      prompt
+    }
+  };
+}
+```
+
+## Common Parameters Reference
+
+### Image Sizes
+- `square_hd`: 1024x1024 (best quality square)
+- `square`: 512x512 (faster square)
+- `portrait_4_3`: 768x1024
+- `portrait_16_9`: 576x1024  
+- `landscape_4_3`: 1024x768
+- `landscape_16_9`: 1024x576
+
+### Inference Steps
+- **Fast**: 15-20 steps (faster but lower quality)
+- **Balanced**: 25-30 steps (recommended)
+- **High Quality**: 35-50 steps (slower but best results)
+
+### Guidance Scale
+- **Low** (1-3): More creative, less adherence to prompt
+- **Medium** (3-7): Balanced (recommended)
+- **High** (7-20): Strict prompt following, may reduce creativity
+
+## Performance Optimization
+- Cache frequently generated images
+- Use queue-based generation for better UX
+- Implement progressive image loading
+- Consider image CDN for serving generated images
+- Monitor credit usage and implement soft limits
+
+## Forbidden Patterns
+- ❌ Never expose FAL_KEY on client side
+- ❌ Never skip input validation
+- ❌ Never generate without user authentication
+- ❌ Never ignore safety checker results
+- ❌ Never store API keys in database
+- ❌ Never bypass rate limiting
+
+## Required Dependencies
+Ensure these are installed and properly configured:
+- `@fal-ai/client` - fal.ai JavaScript client
+- `zod` - Input validation
+- `@clerk/nextjs` - Authentication
+
+This integration follows the project's patterns for Server Actions, Zod validation, authentication, and shadcn/ui components while providing a complete solution for AI image generation using fal.ai's FLUX.1 [dev] model.

@@ -1,7 +1,6 @@
 ---
-description: Guide for integrating fal.ai Veo3 Fast API for text-to-video generation in the video editor project
+alwaysApply: true
 ---
-
 # fal.ai Veo3 Fast Image-to-Video Integration Guide
 
 ## Overview

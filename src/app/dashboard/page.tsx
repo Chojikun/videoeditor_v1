@@ -46,6 +46,16 @@ export default async function DashboardPage() {
           </p>
         </div>
         <div className="flex flex-col space-y-2 md:flex-row md:space-y-0 md:space-x-3">
+          <Link href="/text-to-image">
+            <Button 
+              size="lg" 
+              className="gap-2 bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-700 hover:to-purple-700 text-white shadow-lg hover:shadow-pink-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group"
+            >
+              <ImageIcon className="h-4 w-4 animate-pulse" />
+              + Text to Image
+              <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-pink-400/20 via-purple-400/20 to-pink-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
+            </Button>
+          </Link>
           <Link href="/generate">
             <Button 
               size="lg" 
@@ -134,6 +144,12 @@ export default async function DashboardPage() {
         <div className="flex flex-col items-center space-y-4">
           <h2 className="text-2xl font-semibold tracking-tight">Your Videos</h2>
           <div className="flex gap-3">
+            <Link href="/text-to-image">
+              <Button className="gap-2 bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-700 hover:to-purple-700 text-white">
+                <ImageIcon className="h-4 w-4" />
+                Text to Image
+              </Button>
+            </Link>
             <Link href="/generate">
               <Button className="gap-2">
                 <SparklesIcon className="h-4 w-4" />
