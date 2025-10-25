@@ -1,0 +1,1110 @@
+# TikTok-Style Short Video Uploader - Cursor Rules
+
+## Overview
+This rule defines the implementation patterns for TikTok-style short video uploading using React-Uploady for client-side uploads and @innovatespace/tiktok for TikTok Content Publish API integration.
+
+## Library Information
+- **Primary Library**: `react-uploady` (Client-side file upload library)
+- **API Client**: `@innovatespace/tiktok` (Node.js TikTok API client)
+- **Purpose**: Short-form vertical video uploads with TikTok-style UX
+- **Use Case**: Short videos (15-60s), mobile-first, quick publishing
+
+## Installation
+
+```bash
+npm install @rpldy/uploady @rpldy/upload-button @rpldy/upload-preview @rpldy/upload-drop-zone
+npm install @innovatespace/tiktok
+npm install react-player # For video preview
+```
+
+## Core Principles
+
+### MANDATORY Rules
+- **ALWAYS** use React-Uploady for client-side upload UI
+- **ALWAYS** implement TikTok Content Publish API with PULL_FROM_URL
+- **ALWAYS** enforce vertical video orientation (9:16 aspect ratio)
+- **ALWAYS** limit video duration (15s, 30s, or 60s)
+- **ALWAYS** provide instant preview before upload
+- **ALWAYS** use server actions for TikTok API credentials
+- **ALWAYS** integrate with Clerk authentication
+- **ALWAYS** save video metadata to MongoDB
+- **NEVER** expose TikTok API credentials on client
+- **NEVER** allow horizontal videos without warning
+- **NEVER** skip video duration validation
+
+## Architecture Pattern
+
+### File Structure
+```
+src/
+├── components/
+│   ├── upload/
+│   │   ├── tiktok-uploader.tsx              # Main TikTok uploader
+│   │   ├── tiktok-upload-preview.tsx        # Vertical video preview
+│   │   ├── tiktok-upload-controls.tsx       # Duration/crop controls
+│   │   ├── tiktok-caption-editor.tsx        # Caption with hashtags
+│   │   └── tiktok-upload-progress.tsx       # Upload progress
+├── lib/
+│   ├── actions/
+│   │   ├── tiktok-upload.ts                 # Server actions
+│   │   ├── tiktok-publish.ts                # TikTok API integration
+│   │   └── tiktok-storage.ts                # Temporary storage
+│   ├── validations/
+│   │   └── tiktok-upload.ts                 # Zod schemas
+│   └── utils/
+│       ├── tiktok-upload-utils.ts           # Upload utilities
+│       └── tiktok-video-utils.ts            # Video processing
+└── types/
+    └── tiktok-upload.ts                     # TypeScript types
+```
+
+## Implementation Patterns
+
+### 1. Zod Validation Schema
+
+```typescript
+// src/lib/validations/tiktok-upload.ts
+import { z } from "zod";
+
+export const tiktokUploadSchema = z.object({
+  caption: z.string()
+    .min(1, "Caption is required")
+    .max(2200, "Caption must be less than 2200 characters"),
+  hashtags: z.array(z.string().regex(/^[a-zA-Z0-9_]+$/, "Invalid hashtag"))
+    .max(30, "Maximum 30 hashtags")
+    .optional(),
+  privacyLevel: z.enum([
+    "PUBLIC_TO_EVERYONE",
+    "MUTUAL_FOLLOW_FRIENDS",
+    "SELF_ONLY"
+  ]).default("PUBLIC_TO_EVERYONE"),
+  disableComment: z.boolean().default(false),
+  disableDuet: z.boolean().default(false),
+  disableStitch: z.boolean().default(false),
+  videoUrl: z.string().url("Invalid video URL"),
+  duration: z.number()
+    .min(1, "Video too short")
+    .max(180, "Video must be less than 3 minutes"),
+  aspectRatio: z.object({
+    width: z.number(),
+    height: z.number(),
+  }),
+});
+
+export const tiktokVideoFileSchema = z.object({
+  file: z.instanceof(File),
+  size: z.number()
+    .max(287 * 1024 * 1024, "File must be less than 287MB"),
+  type: z.enum(["video/mp4", "video/quicktime", "video/webm"], {
+    errorMap: () => ({ message: "Invalid format. Use MP4, MOV, or WebM" })
+  }),
+  duration: z.number()
+    .min(1, "Video too short")
+    .max(180, "Maximum 3 minutes"),
+  aspectRatio: z.object({
+    width: z.number(),
+    height: z.number(),
+  }).refine(
+    (ratio) => ratio.height / ratio.width >= 1.3,
+    { message: "Video should be vertical (9:16 recommended)" }
+  ),
+});
+
+export type TiktokUploadInput = z.infer<typeof tiktokUploadSchema>;
+export type TiktokVideoFile = z.infer<typeof tiktokVideoFileSchema>;
+```
+
+### 2. TypeScript Types
+
+```typescript
+// src/types/tiktok-upload.ts
+export interface TiktokUploadProgress {
+  stage: "uploading" | "processing" | "publishing" | "completed" | "error";
+  percentage: number;
+  message: string;
+}
+
+export interface TiktokVideoMetadata {
+  id: string;
+  userId: string;
+  caption: string;
+  hashtags: string[];
+  privacyLevel: string;
+  disableComment: boolean;
+  disableDuet: boolean;
+  disableStitch: boolean;
+  videoUrl: string;
+  thumbnailUrl?: string;
+  duration: number;
+  aspectRatio: {
+    width: number;
+    height: number;
+  };
+  resolution: string;
+  size: number;
+  format: string;
+  uploadedAt: Date;
+  publishedToTiktok: boolean;
+  tiktokShareId?: string;
+  tiktokVideoUrl?: string;
+  views?: number;
+  likes?: number;
+  comments?: number;
+  shares?: number;
+}
+
+export interface TiktokPublishResult {
+  success: boolean;
+  publishId: string;
+  shareId: string;
+  publicUrl?: string;
+  error?: string;
+}
+
+export interface TiktokVideoConstraints {
+  maxDuration: number; // seconds
+  minDuration: number; // seconds
+  maxSize: number; // bytes
+  aspectRatio: {
+    recommended: { width: number; height: number };
+    minimum: { width: number; height: number };
+  };
+  supportedFormats: string[];
+}
+```
+
+### 3. Server Actions
+
+```typescript
+// src/lib/actions/tiktok-upload.ts
+"use server";
+
+import { auth } from "@clerk/nextjs/server";
+import { revalidatePath } from "next/navigation";
+import { tiktokUploadSchema } from "@/lib/validations/tiktok-upload";
+import type { TiktokUploadInput, TiktokVideoMetadata } from "@/types/tiktok-upload";
+import { connectToDatabase } from "@/lib/mongodb";
+import { uploadToGCS } from "./gcp-upload"; // Use existing GCS upload
+
+/**
+ * Save uploaded video to temporary storage (GCS)
+ * Returns public URL for TikTok PULL_FROM_URL
+ */
+export async function uploadTiktokVideo(formData: FormData) {
+  const { userId } = await auth();
+  
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  const file = formData.get("video") as File;
+  
+  if (!file) {
+    return {
+      success: false,
+      error: "No video file provided",
+    };
+  }
+
+  try {
+    // Upload to GCS for temporary storage
+    const uploadResult = await uploadToGCS(file, userId, "tiktok-uploads");
+
+    if (!uploadResult.success) {
+      throw new Error(uploadResult.error);
+    }
+
+    return {
+      success: true,
+      data: {
+        videoUrl: uploadResult.publicUrl,
+        fileName: file.name,
+        size: file.size,
+        contentType: file.type,
+      },
+    };
+  } catch (error) {
+    console.error("Failed to upload video:", error);
+    return {
+      success: false,
+      error: "Failed to upload video",
+    };
+  }
+}
+
+/**
+ * Save TikTok video metadata before publishing
+ */
+export async function saveTiktokVideoMetadata(input: Omit<TiktokVideoMetadata, "id" | "userId" | "uploadedAt">) {
+  const { userId } = await auth();
+  
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  try {
+    const { db } = await connectToDatabase();
+    
+    const videoMetadata = {
+      ...input,
+      userId,
+      uploadedAt: new Date(),
+      publishedToTiktok: false,
+    };
+
+    const result = await db.collection("tiktok_videos").insertOne(videoMetadata);
+
+    revalidatePath("/dashboard");
+    revalidatePath("/tiktok");
+
+    return {
+      success: true,
+      data: {
+        id: result.insertedId.toString(),
+        ...videoMetadata,
+      },
+    };
+  } catch (error) {
+    console.error("Failed to save video metadata:", error);
+    return {
+      success: false,
+      error: "Failed to save video metadata",
+    };
+  }
+}
+
+/**
+ * Get TikTok video constraints
+ */
+export async function getTiktokVideoConstraints(): Promise<TiktokVideoConstraints> {
+  return {
+    maxDuration: 180, // 3 minutes
+    minDuration: 1,
+    maxSize: 287 * 1024 * 1024, // 287MB
+    aspectRatio: {
+      recommended: { width: 9, height: 16 },
+      minimum: { width: 3, height: 4 },
+    },
+    supportedFormats: ["video/mp4", "video/quicktime", "video/webm"],
+  };
+}
+
+/**
+ * Get user's TikTok videos
+ */
+export async function getUserTiktokVideos() {
+  const { userId } = await auth();
+  
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  try {
+    const { db } = await connectToDatabase();
+    
+    const videos = await db
+      .collection("tiktok_videos")
+      .find({ userId })
+      .sort({ uploadedAt: -1 })
+      .toArray();
+
+    return {
+      success: true,
+      data: videos,
+    };
+  } catch (error) {
+    console.error("Failed to fetch videos:", error);
+    return {
+      success: false,
+      error: "Failed to fetch videos",
+    };
+  }
+}
+```
+
+```typescript
+// src/lib/actions/tiktok-publish.ts
+"use server";
+
+import { auth } from "@clerk/nextjs/server";
+import { TikTokClient } from "@innovatespace/tiktok";
+import { connectToDatabase } from "@/lib/mongodb";
+import { ObjectId } from "mongodb";
+import type { TiktokPublishResult } from "@/types/tiktok-upload";
+
+/**
+ * Initialize TikTok client (server-side only)
+ */
+function getTikTokClient() {
+  return new TikTokClient({
+    clientKey: process.env.TIKTOK_CLIENT_KEY!,
+    clientSecret: process.env.TIKTOK_CLIENT_SECRET!,
+    accessToken: process.env.TIKTOK_ACCESS_TOKEN!, // Or user-specific token
+  });
+}
+
+/**
+ * Publish video to TikTok using PULL_FROM_URL method
+ */
+export async function publishToTiktok(
+  videoId: string,
+  videoUrl: string,
+  metadata: {
+    caption: string;
+    privacyLevel: string;
+    disableComment: boolean;
+    disableDuet: boolean;
+    disableStitch: boolean;
+  }
+): Promise<TiktokPublishResult> {
+  const { userId } = await auth();
+  
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  try {
+    const { db } = await connectToDatabase();
+    
+    // Verify video ownership
+    const video = await db.collection("tiktok_videos").findOne({
+      _id: new ObjectId(videoId),
+      userId,
+    });
+
+    if (!video) {
+      return {
+        success: false,
+        publishId: "",
+        shareId: "",
+        error: "Video not found or access denied",
+      };
+    }
+
+    const tiktok = getTikTokClient();
+
+    // Use Content Publish API with PULL_FROM_URL
+    const publishResult = await tiktok.video.upload({
+      source_info: {
+        source: "PULL_FROM_URL",
+        video_url: videoUrl,
+      },
+      post_info: {
+        title: metadata.caption,
+        privacy_level: metadata.privacyLevel,
+        disable_comment: metadata.disableComment,
+        disable_duet: metadata.disableDuet,
+        disable_stitch: metadata.disableStitch,
+      },
+    });
+
+    // Update database with TikTok info
+    await db.collection("tiktok_videos").updateOne(
+      { _id: new ObjectId(videoId) },
+      {
+        $set: {
+          publishedToTiktok: true,
+          tiktokShareId: publishResult.data.share_id,
+          tiktokPublishId: publishResult.data.publish_id,
+          tiktokVideoUrl: publishResult.data.public_url,
+          publishedAt: new Date(),
+        },
+      }
+    );
+
+    return {
+      success: true,
+      publishId: publishResult.data.publish_id,
+      shareId: publishResult.data.share_id,
+      publicUrl: publishResult.data.public_url,
+    };
+  } catch (error) {
+    console.error("Failed to publish to TikTok:", error);
+    return {
+      success: false,
+      publishId: "",
+      shareId: "",
+      error: error instanceof Error ? error.message : "Failed to publish to TikTok",
+    };
+  }
+}
+
+/**
+ * Check TikTok video status
+ */
+export async function checkTiktokVideoStatus(publishId: string) {
+  try {
+    const tiktok = getTikTokClient();
+    
+    const status = await tiktok.video.getStatus({
+      publish_id: publishId,
+    });
+
+    return {
+      success: true,
+      data: status,
+    };
+  } catch (error) {
+    console.error("Failed to check video status:", error);
+    return {
+      success: false,
+      error: "Failed to check video status",
+    };
+  }
+}
+```
+
+### 4. Upload Utilities
+
+```typescript
+// src/lib/utils/tiktok-video-utils.ts
+
+/**
+ * Extract video metadata using HTML5 video element
+ */
+export async function extractTiktokVideoMetadata(file: File): Promise<{
+  duration: number;
+  width: number;
+  height: number;
+  aspectRatio: { width: number; height: number };
+}> {
+  return new Promise((resolve, reject) => {
+    const video = document.createElement("video");
+    video.preload = "metadata";
+
+    video.onloadedmetadata = () => {
+      const duration = video.duration;
+      const width = video.videoWidth;
+      const height = video.videoHeight;
+      
+      window.URL.revokeObjectURL(video.src);
+      
+      resolve({
+        duration,
+        width,
+        height,
+        aspectRatio: {
+          width: Math.round((width / height) * 100) / 100,
+          height: 1,
+        },
+      });
+    };
+
+    video.onerror = () => {
+      reject(new Error("Failed to load video metadata"));
+    };
+
+    video.src = URL.createObjectURL(file);
+  });
+}
+
+/**
+ * Check if video is vertical (TikTok-friendly)
+ */
+export function isVerticalVideo(width: number, height: number): boolean {
+  const aspectRatio = width / height;
+  return aspectRatio < 1; // Height > Width
+}
+
+/**
+ * Check if video meets TikTok aspect ratio requirements
+ */
+export function isTiktokAspectRatio(width: number, height: number): {
+  valid: boolean;
+  message?: string;
+  recommendation?: string;
+} {
+  const ratio = width / height;
+  const idealRatio = 9 / 16; // 0.5625
+  const minRatio = 3 / 4; // 0.75
+
+  if (ratio > minRatio) {
+    return {
+      valid: false,
+      message: "Video is too horizontal for TikTok",
+      recommendation: "Use 9:16 (vertical) aspect ratio",
+    };
+  }
+
+  if (Math.abs(ratio - idealRatio) < 0.05) {
+    return {
+      valid: true,
+      message: "Perfect TikTok aspect ratio!",
+    };
+  }
+
+  return {
+    valid: true,
+    message: "Video aspect ratio is acceptable",
+    recommendation: "9:16 is recommended for best results",
+  };
+}
+
+/**
+ * Format duration for TikTok (short format)
+ */
+export function formatTiktokDuration(seconds: number): string {
+  if (seconds < 60) {
+    return `${Math.floor(seconds)}s`;
+  }
+  
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${mins}m ${secs}s`;
+}
+
+/**
+ * Validate TikTok video file
+ */
+export function validateTiktokVideo(
+  file: File,
+  metadata: { duration: number; width: number; height: number }
+): { valid: boolean; errors: string[] } {
+  const errors: string[] = [];
+
+  // Size check
+  const maxSize = 287 * 1024 * 1024; // 287MB
+  if (file.size > maxSize) {
+    errors.push("File size exceeds 287MB limit");
+  }
+
+  // Duration check
+  if (metadata.duration < 1) {
+    errors.push("Video is too short (minimum 1 second)");
+  }
+  if (metadata.duration > 180) {
+    errors.push("Video is too long (maximum 3 minutes)");
+  }
+
+  // Format check
+  const validFormats = ["video/mp4", "video/quicktime", "video/webm"];
+  if (!validFormats.includes(file.type)) {
+    errors.push("Invalid format. Use MP4, MOV, or WebM");
+  }
+
+  // Aspect ratio check
+  const aspectRatioCheck = isTiktokAspectRatio(metadata.width, metadata.height);
+  if (!aspectRatioCheck.valid) {
+    errors.push(aspectRatioCheck.message!);
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+  };
+}
+
+/**
+ * Extract hashtags from caption
+ */
+export function extractHashtags(caption: string): string[] {
+  const hashtagRegex = /#[\w]+/g;
+  const matches = caption.match(hashtagRegex);
+  return matches ? matches.map(tag => tag.substring(1)) : [];
+}
+
+/**
+ * Format caption with hashtags
+ */
+export function formatTiktokCaption(caption: string, hashtags: string[]): string {
+  const hashtagStr = hashtags.map(tag => `#${tag}`).join(" ");
+  return `${caption}\n\n${hashtagStr}`.trim();
+}
+```
+
+### 5. Main TikTok Uploader Component
+
+```typescript
+// src/components/upload/tiktok-uploader.tsx
+"use client";
+
+import { useState, useCallback } from "react";
+import Uploady, { useItemProgressListener, useItemFinalizeListener } from "@rpldy/uploady";
+import UploadButton from "@rpldy/upload-button";
+import UploadPreview from "@rpldy/upload-preview";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { 
+  uploadTiktokVideo, 
+  saveTiktokVideoMetadata,
+  getTiktokVideoConstraints 
+} from "@/lib/actions/tiktok-upload";
+import { publishToTiktok } from "@/lib/actions/tiktok-publish";
+import {
+  extractTiktokVideoMetadata,
+  validateTiktokVideo,
+  isTiktokAspectRatio,
+  formatTiktokDuration,
+  extractHashtags,
+} from "@/lib/utils/tiktok-video-utils";
+import type { TiktokUploadProgress } from "@/types/tiktok-upload";
+
+function TikTokUploadContent() {
+  const [file, setFile] = useState<File | null>(null);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [metadata, setMetadata] = useState<{
+    duration?: number;
+    width?: number;
+    height?: number;
+  }>({});
+  const [caption, setCaption] = useState("");
+  const [privacyLevel, setPrivacyLevel] = useState("PUBLIC_TO_EVERYONE");
+  const [progress, setProgress] = useState<TiktokUploadProgress>({
+    stage: "uploading",
+    percentage: 0,
+    message: "",
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [isPublishing, setIsPublishing] = useState(false);
+
+  useItemProgressListener((item) => {
+    const percentage = Math.round(item.completed);
+    setProgress({
+      stage: "uploading",
+      percentage,
+      message: `Uploading... ${percentage}%`,
+    });
+  });
+
+  useItemFinalizeListener(async (item) => {
+    if (item.state === "finished") {
+      setProgress({
+        stage: "processing",
+        percentage: 100,
+        message: "Processing video...",
+      });
+
+      // File is uploaded, extract metadata
+      const file = item.file as File;
+      try {
+        const videoMetadata = await extractTiktokVideoMetadata(file);
+        setMetadata(videoMetadata);
+
+        // Validate video
+        const validation = validateTiktokVideo(file, videoMetadata);
+        
+        if (!validation.valid) {
+          setError(validation.errors.join(". "));
+          return;
+        }
+
+        // Check aspect ratio and show warnings
+        const aspectRatioCheck = isTiktokAspectRatio(
+          videoMetadata.width,
+          videoMetadata.height
+        );
+        
+        if (aspectRatioCheck.recommendation) {
+          setWarnings([aspectRatioCheck.recommendation]);
+        }
+
+        setFile(file);
+        setProgress({
+          stage: "completed",
+          percentage: 100,
+          message: "Ready to publish!",
+        });
+      } catch (err) {
+        setError("Failed to process video");
+        console.error(err);
+      }
+    }
+  });
+
+  const handlePublish = async () => {
+    if (!file || !caption) return;
+
+    setIsPublishing(true);
+    setError(null);
+
+    try {
+      // Step 1: Upload to GCS
+      setProgress({
+        stage: "uploading",
+        percentage: 0,
+        message: "Uploading video...",
+      });
+
+      const formData = new FormData();
+      formData.append("video", file);
+      
+      const uploadResult = await uploadTiktokVideo(formData);
+      
+      if (!uploadResult.success) {
+        throw new Error(uploadResult.error);
+      }
+
+      const videoUrl = uploadResult.data.videoUrl;
+      setVideoUrl(videoUrl);
+
+      // Step 2: Save metadata
+      setProgress({
+        stage: "processing",
+        percentage: 50,
+        message: "Saving video information...",
+      });
+
+      const hashtags = extractHashtags(caption);
+      
+      const saveResult = await saveTiktokVideoMetadata({
+        caption,
+        hashtags,
+        privacyLevel,
+        disableComment: false,
+        disableDuet: false,
+        disableStitch: false,
+        videoUrl,
+        duration: metadata.duration!,
+        aspectRatio: {
+          width: metadata.width!,
+          height: metadata.height!,
+        },
+        resolution: `${metadata.width}x${metadata.height}`,
+        size: file.size,
+        format: file.type,
+      });
+
+      if (!saveResult.success) {
+        throw new Error(saveResult.error);
+      }
+
+      const videoId = saveResult.data.id;
+
+      // Step 3: Publish to TikTok
+      setProgress({
+        stage: "publishing",
+        percentage: 75,
+        message: "Publishing to TikTok...",
+      });
+
+      const publishResult = await publishToTiktok(videoId, videoUrl, {
+        caption,
+        privacyLevel,
+        disableComment: false,
+        disableDuet: false,
+        disableStitch: false,
+      });
+
+      if (!publishResult.success) {
+        throw new Error(publishResult.error);
+      }
+
+      // Success!
+      setProgress({
+        stage: "completed",
+        percentage: 100,
+        message: "Published successfully!",
+      });
+
+      // Reset form after 2 seconds
+      setTimeout(() => {
+        setFile(null);
+        setVideoUrl(null);
+        setCaption("");
+        setMetadata({});
+        setWarnings([]);
+        setProgress({
+          stage: "uploading",
+          percentage: 0,
+          message: "",
+        });
+      }, 2000);
+
+    } catch (err) {
+      console.error("Publish failed:", err);
+      setError(err instanceof Error ? err.message : "Failed to publish");
+      setProgress({
+        stage: "error",
+        percentage: 0,
+        message: "Publish failed",
+      });
+    } finally {
+      setIsPublishing(false);
+    }
+  };
+
+  const canPublish = file && caption.length > 0 && !isPublishing && progress.stage === "completed";
+
+  return (
+    <div className="space-y-6">
+      {/* Upload Area */}
+      {!file && (
+        <div className="border-2 border-dashed border-border rounded-lg p-12 text-center">
+          <UploadButton className="mx-auto">
+            <Button size="lg">Select TikTok Video</Button>
+          </UploadButton>
+          <p className="mt-4 text-sm text-muted-foreground">
+            MP4, MOV, or WebM • Max 287MB • 9:16 (vertical) recommended
+          </p>
+        </div>
+      )}
+
+      {/* Preview */}
+      {file && metadata.width && metadata.height && (
+        <div className="space-y-4">
+          {/* Video Preview */}
+          <div className="relative aspect-[9/16] max-w-[300px] mx-auto bg-black rounded-lg overflow-hidden">
+            <video
+              src={URL.createObjectURL(file)}
+              controls
+              className="w-full h-full object-contain"
+            />
+          </div>
+
+          {/* Video Info */}
+          <div className="flex justify-center gap-2">
+            <Badge variant="outline">
+              {formatTiktokDuration(metadata.duration!)}
+            </Badge>
+            <Badge variant="outline">
+              {metadata.width}×{metadata.height}
+            </Badge>
+            <Badge variant={
+              isTiktokAspectRatio(metadata.width, metadata.height).valid
+                ? "default"
+                : "destructive"
+            }>
+              {metadata.width > metadata.height ? "Horizontal" : "Vertical"}
+            </Badge>
+          </div>
+
+          {/* Warnings */}
+          {warnings.length > 0 && (
+            <div className="text-sm text-yellow-600 text-center">
+              {warnings.map((warning, i) => (
+                <p key={i}>{warning}</p>
+              ))}
+            </div>
+          )}
+
+          {/* Caption Editor */}
+          <div className="space-y-2">
+            <Label htmlFor="caption">Caption *</Label>
+            <Textarea
+              id="caption"
+              value={caption}
+              onChange={(e) => setCaption(e.target.value)}
+              placeholder="Write a caption... Use #hashtags"
+              maxLength={2200}
+              rows={4}
+              disabled={isPublishing}
+            />
+            <p className="text-xs text-muted-foreground text-right">
+              {caption.length}/2200
+            </p>
+          </div>
+
+          {/* Privacy Settings */}
+          <div className="space-y-2">
+            <Label htmlFor="privacy">Who can view this video</Label>
+            <Select
+              value={privacyLevel}
+              onValueChange={setPrivacyLevel}
+              disabled={isPublishing}
+            >
+              <SelectTrigger id="privacy">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="PUBLIC_TO_EVERYONE">Everyone</SelectItem>
+                <SelectItem value="MUTUAL_FOLLOW_FRIENDS">Friends</SelectItem>
+                <SelectItem value="SELF_ONLY">Only me</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Progress */}
+          {isPublishing && (
+            <div className="space-y-2">
+              <div className="flex justify-between text-sm">
+                <span>{progress.message}</span>
+                <span>{progress.percentage}%</span>
+              </div>
+              <Progress value={progress.percentage} />
+            </div>
+          )}
+
+          {/* Error */}
+          {error && (
+            <div className="text-sm text-red-600 text-center">{error}</div>
+          )}
+
+          {/* Success */}
+          {progress.stage === "completed" && !isPublishing && (
+            <div className="text-sm text-green-600 text-center">
+              {progress.message}
+            </div>
+          )}
+
+          {/* Publish Button */}
+          <Button
+            onClick={handlePublish}
+            disabled={!canPublish}
+            className="w-full"
+            size="lg"
+          >
+            {isPublishing ? "Publishing..." : "Publish to TikTok"}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function TikTokUploader() {
+  return (
+    <Card className="w-full max-w-lg mx-auto">
+      <CardHeader>
+        <CardTitle>Upload to TikTok</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <Uploady
+          destination={{ url: "/api/upload" }}
+          accept="video/*"
+          multiple={false}
+        >
+          <TikTokUploadContent />
+        </Uploady>
+      </CardContent>
+    </Card>
+  );
+}
+```
+
+## Environment Variables
+
+Add to `.env.local`:
+```env
+# TikTok API Credentials
+TIKTOK_CLIENT_KEY=your_tiktok_client_key
+TIKTOK_CLIENT_SECRET=your_tiktok_client_secret
+TIKTOK_ACCESS_TOKEN=your_tiktok_access_token
+
+# GCS for video storage (use existing)
+GCS_BUCKET_NAME=your_bucket_name
+GCS_PROJECT_ID=your_project_id
+```
+
+## MongoDB Schema
+
+```typescript
+// Add to MongoDB collections
+interface TiktokVideo {
+  _id: ObjectId;
+  userId: string; // Clerk user ID
+  caption: string;
+  hashtags: string[];
+  privacyLevel: string;
+  disableComment: boolean;
+  disableDuet: boolean;
+  disableStitch: boolean;
+  videoUrl: string; // GCS URL
+  thumbnailUrl?: string;
+  duration: number;
+  aspectRatio: {
+    width: number;
+    height: number;
+  };
+  resolution: string;
+  size: number;
+  format: string;
+  uploadedAt: Date;
+  publishedToTiktok: boolean;
+  tiktokShareId?: string;
+  tiktokPublishId?: string;
+  tiktokVideoUrl?: string;
+  publishedAt?: Date;
+  views?: number;
+  likes?: number;
+  comments?: number;
+  shares?: number;
+}
+```
+
+## Usage in Pages
+
+```typescript
+// src/app/upload/tiktok/page.tsx
+import { TikTokUploader } from "@/components/upload/tiktok-uploader";
+
+export default function TikTokUploadPage() {
+  return (
+    <div className="container mx-auto py-10">
+      <TikTokUploader />
+    </div>
+  );
+}
+```
+
+## Best Practices
+
+### Mobile-First Design
+- Optimize for vertical/portrait orientation
+- Use touch-friendly controls
+- Show video preview in mobile aspect ratio
+- Keep UI minimal and focused
+
+### Video Validation
+- Enforce vertical aspect ratio (warn if horizontal)
+- Limit duration to TikTok specs
+- Validate file size and format
+- Extract and display video metadata
+
+### TikTok Integration
+- Use PULL_FROM_URL for reliable uploads
+- Store video on GCS first, then publish
+- Handle TikTok API rate limits
+- Monitor publish status
+- Store TikTok video IDs for tracking
+
+### UX Optimization
+- Show instant video preview
+- Provide real-time caption character count
+- Extract hashtags automatically
+- Show video metrics (duration, resolution)
+- Clear success/error feedback
+
+## Security & Privacy
+
+- Never expose TikTok API credentials on client
+- Verify user authentication for all operations
+- Filter database queries by userId
+- Implement rate limiting for API calls
+- Handle TikTok OAuth properly for user-specific publishing
+
+## Testing Checklist
+
+- [ ] Vertical video upload
+- [ ] Horizontal video warning
+- [ ] Duration validation (short/long)
+- [ ] File size validation
+- [ ] Format validation
+- [ ] Caption editing with hashtags
+- [ ] Privacy level selection
+- [ ] Upload progress tracking
+- [ ] TikTok publish success
+- [ ] Error handling
+- [ ] Multi-user isolation
+- [ ] Mobile responsive UI
+
+## Forbidden Patterns
+
+- ❌ Allowing horizontal videos without warning
+- ❌ Exposing TikTok credentials on client
+- ❌ Skipping video validation
+- ❌ Missing aspect ratio checks
+- ❌ No duration limits
+- ❌ Direct TikTok API calls from client
+- ❌ Missing caption/hashtag support
+- ❌ No progress indicators
+- ❌ Uploading without user authentication
+- ❌ Missing mobile optimization
+
+This implementation provides a polished, TikTok-style upload experience optimized for short-form vertical video content.
+

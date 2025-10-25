@@ -1,5 +1,10 @@
 {
+  "/create-video-story/page": "app/create-video-story/page.js",
   "/dashboard/page": "app/dashboard/page.js",
-  "/page": "app/page.js",
-  "/videos/[videoId]/page": "app/videos/[videoId]/page.js"
+  "/dashboard/social-media/connect/instagram/page": "app/dashboard/social-media/connect/instagram/page.js",
+  "/dashboard/social-media/connect/tiktok/page": "app/dashboard/social-media/connect/tiktok/page.js",
+  "/dashboard/social-media/connect/youtube/page": "app/dashboard/social-media/connect/youtube/page.js",
+  "/dashboard/social-media/page": "app/dashboard/social-media/page.js",
+  "/generate/page": "app/generate/page.js",
+  "/page": "app/page.js"
 }

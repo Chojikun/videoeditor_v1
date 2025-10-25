@@ -1,0 +1,1242 @@
+# Instagram-Style Media Uploader - Cursor Rules
+
+## Overview
+This rule defines the implementation patterns for Instagram-style media uploading using @uploadcare/react-uploader for files and instagram-graph-sdk for Instagram Graph API integration.
+
+## Library Information
+- **Primary Library**: `@uploadcare/react-uploader` (React File Uploader)
+- **API Client**: `instagram-graph-sdk` (Meta/Instagram Graph API wrapper)
+- **Purpose**: Multi-media uploads (images/videos) with Instagram-style filters and editing
+- **Use Case**: Photos, carousels, stories, reels, IGTV
+
+## Installation
+
+```bash
+npm install @uploadcare/react-uploader
+npm install instagram-graph-sdk
+npm install sharp # For image processing
+npm install react-image-crop # For cropping
+npm install react-dropzone # For drag-and-drop
+```
+
+## Core Principles
+
+### MANDATORY Rules
+- **ALWAYS** use @uploadcare/react-uploader for media uploads
+- **ALWAYS** support both images and videos
+- **ALWAYS** implement Instagram aspect ratios (1:1, 4:5, 16:9)
+- **ALWAYS** provide image cropping and filters
+- **ALWAYS** support carousel posts (up to 10 items)
+- **ALWAYS** use server actions for Instagram API credentials
+- **ALWAYS** integrate with Clerk authentication
+- **ALWAYS** save media metadata to MongoDB
+- **NEVER** expose Instagram API credentials on client
+- **NEVER** skip media validation
+- **NEVER** allow uploads without proper formatting
+
+## Architecture Pattern
+
+### File Structure
+```
+src/
+├── components/
+│   ├── upload/
+│   │   ├── instagram-uploader.tsx           # Main Instagram uploader
+│   │   ├── instagram-media-preview.tsx      # Media preview with filters
+│   │   ├── instagram-carousel-editor.tsx    # Multi-image carousel
+│   │   ├── instagram-crop-editor.tsx        # Image cropping
+│   │   ├── instagram-filter-picker.tsx      # Filter selection
+│   │   ├── instagram-caption-editor.tsx     # Caption with @mentions #hashtags
+│   │   └── instagram-upload-progress.tsx    # Upload progress
+├── lib/
+│   ├── actions/
+│   │   ├── instagram-upload.ts              # Server actions
+│   │   ├── instagram-publish.ts             # Instagram API integration
+│   │   └── instagram-storage.ts             # Media storage
+│   ├── validations/
+│   │   └── instagram-upload.ts              # Zod schemas
+│   └── utils/
+│       ├── instagram-upload-utils.ts        # Upload utilities
+│       ├── instagram-image-utils.ts         # Image processing
+│       └── instagram-filters.ts             # Image filters
+└── types/
+    └── instagram-upload.ts                  # TypeScript types
+```
+
+## Implementation Patterns
+
+### 1. Zod Validation Schema
+
+```typescript
+// src/lib/validations/instagram-upload.ts
+import { z } from "zod";
+
+export const instagramMediaSchema = z.object({
+  type: z.enum(["image", "video"]),
+  url: z.string().url("Invalid media URL"),
+  thumbnailUrl: z.string().url("Invalid thumbnail URL").optional(),
+  width: z.number().positive(),
+  height: z.number().positive(),
+  aspectRatio: z.number(),
+  size: z.number(),
+  format: z.string(),
+  filter: z.string().optional(),
+  altText: z.string().max(100, "Alt text too long").optional(),
+});
+
+export const instagramUploadSchema = z.object({
+  postType: z.enum(["feed", "story", "reel", "carousel"]),
+  media: z.array(instagramMediaSchema)
+    .min(1, "At least one media item required")
+    .max(10, "Maximum 10 items for carousel"),
+  caption: z.string()
+    .max(2200, "Caption must be less than 2200 characters")
+    .optional(),
+  location: z.object({
+    id: z.string(),
+    name: z.string(),
+  }).optional(),
+  userTags: z.array(z.object({
+    username: z.string(),
+    x: z.number().min(0).max(1),
+    y: z.number().min(0).max(1),
+  })).max(20, "Maximum 20 user tags").optional(),
+  hideCommentsAndLikes: z.boolean().default(false),
+  disableComments: z.boolean().default(false),
+});
+
+export const instagramImageSchema = z.object({
+  file: z.instanceof(File),
+  size: z.number().max(8 * 1024 * 1024, "Image must be less than 8MB"),
+  type: z.enum(["image/jpeg", "image/png"], {
+    errorMap: () => ({ message: "Only JPEG and PNG images allowed" })
+  }),
+  dimensions: z.object({
+    width: z.number().min(320, "Width too small").max(1440, "Width too large"),
+    height: z.number().min(320, "Height too small").max(1440, "Height too large"),
+  }),
+  aspectRatio: z.number()
+    .refine(
+      (ratio) => [1, 0.8, 1.91].some(r => Math.abs(ratio - r) < 0.1),
+      { message: "Use Instagram aspect ratios: 1:1, 4:5, or 16:9" }
+    ),
+});
+
+export const instagramVideoSchema = z.object({
+  file: z.instanceof(File),
+  size: z.number().max(100 * 1024 * 1024, "Video must be less than 100MB"),
+  type: z.enum(["video/mp4"], {
+    errorMap: () => ({ message: "Only MP4 videos allowed" })
+  }),
+  duration: z.number()
+    .min(3, "Video too short (minimum 3 seconds)")
+    .max(60, "Video too long (maximum 60 seconds for feed)"),
+  dimensions: z.object({
+    width: z.number(),
+    height: z.number(),
+  }),
+});
+
+export type InstagramUploadInput = z.infer<typeof instagramUploadSchema>;
+export type InstagramMediaInput = z.infer<typeof instagramMediaSchema>;
+export type InstagramImageInput = z.infer<typeof instagramImageSchema>;
+export type InstagramVideoInput = z.infer<typeof instagramVideoSchema>;
+```
+
+### 2. TypeScript Types
+
+```typescript
+// src/types/instagram-upload.ts
+export interface InstagramUploadProgress {
+  stage: "uploading" | "processing" | "publishing" | "completed" | "error";
+  percentage: number;
+  currentItem: number;
+  totalItems: number;
+  message: string;
+}
+
+export interface InstagramMedia {
+  id: string;
+  type: "image" | "video";
+  url: string;
+  thumbnailUrl?: string;
+  width: number;
+  height: number;
+  aspectRatio: number;
+  size: number;
+  format: string;
+  filter?: string;
+  altText?: string;
+  order?: number;
+}
+
+export interface InstagramPost {
+  id: string;
+  userId: string;
+  postType: "feed" | "story" | "reel" | "carousel";
+  media: InstagramMedia[];
+  caption?: string;
+  location?: {
+    id: string;
+    name: string;
+  };
+  userTags?: Array<{
+    username: string;
+    x: number;
+    y: number;
+  }>;
+  hashtags: string[];
+  mentions: string[];
+  hideCommentsAndLikes: boolean;
+  disableComments: boolean;
+  uploadedAt: Date;
+  publishedToInstagram: boolean;
+  instagramMediaId?: string;
+  instagramPermalink?: string;
+  publishedAt?: Date;
+  likes?: number;
+  comments?: number;
+  shares?: number;
+}
+
+export interface InstagramFilter {
+  name: string;
+  displayName: string;
+  cssFilter: string;
+  preview: string;
+}
+
+export interface InstagramAspectRatio {
+  name: string;
+  ratio: number;
+  width: number;
+  height: number;
+  description: string;
+}
+
+export interface InstagramPublishResult {
+  success: boolean;
+  mediaId: string;
+  permalink?: string;
+  error?: string;
+}
+```
+
+### 3. Server Actions
+
+```typescript
+// src/lib/actions/instagram-upload.ts
+"use server";
+
+import { auth } from "@clerk/nextjs/server";
+import { revalidatePath } from "next/navigation";
+import { instagramUploadSchema } from "@/lib/validations/instagram-upload";
+import type { InstagramUploadInput, InstagramPost } from "@/types/instagram-upload";
+import { connectToDatabase } from "@/lib/mongodb";
+import { uploadToGCS } from "./gcp-upload";
+import sharp from "sharp";
+
+/**
+ * Upload and process image for Instagram
+ */
+export async function uploadInstagramImage(formData: FormData, filter?: string) {
+  const { userId } = await auth();
+  
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  const file = formData.get("image") as File;
+  
+  if (!file) {
+    return {
+      success: false,
+      error: "No image file provided",
+    };
+  }
+
+  try {
+    // Convert to buffer for processing
+    const buffer = Buffer.from(await file.arrayBuffer());
+
+    // Process image with Sharp
+    let imageProcessor = sharp(buffer);
+
+    // Apply filter if specified
+    if (filter) {
+      imageProcessor = applyInstagramFilter(imageProcessor, filter);
+    }
+
+    // Ensure proper format and quality
+    const processedBuffer = await imageProcessor
+      .jpeg({ quality: 95 })
+      .toBuffer();
+
+    // Create processed file
+    const processedFile = new File(
+      [processedBuffer],
+      file.name.replace(/\.[^/.]+$/, ".jpg"),
+      { type: "image/jpeg" }
+    );
+
+    // Upload to GCS
+    const uploadResult = await uploadToGCS(processedFile, userId, "instagram-uploads");
+
+    if (!uploadResult.success) {
+      throw new Error(uploadResult.error);
+    }
+
+    // Get image dimensions
+    const metadata = await sharp(processedBuffer).metadata();
+
+    return {
+      success: true,
+      data: {
+        url: uploadResult.publicUrl,
+        width: metadata.width!,
+        height: metadata.height!,
+        size: processedBuffer.length,
+        format: "image/jpeg",
+      },
+    };
+  } catch (error) {
+    console.error("Failed to upload image:", error);
+    return {
+      success: false,
+      error: "Failed to upload image",
+    };
+  }
+}
+
+/**
+ * Apply Instagram-style filter to image
+ */
+function applyInstagramFilter(imageProcessor: sharp.Sharp, filter: string): sharp.Sharp {
+  switch (filter) {
+    case "clarendon":
+      return imageProcessor.modulate({ brightness: 1.1, saturation: 1.3 });
+    case "gingham":
+      return imageProcessor.modulate({ brightness: 1.05 }).tint({ r: 255, g: 240, b: 230 });
+    case "moon":
+      return imageProcessor.grayscale().modulate({ brightness: 1.1 });
+    case "lark":
+      return imageProcessor.modulate({ brightness: 1.1, saturation: 0.9 }).tint({ r: 255, g: 250, b: 240 });
+    case "reyes":
+      return imageProcessor.modulate({ brightness: 1.05, saturation: 0.85 }).tint({ r: 255, g: 245, b: 235 });
+    case "juno":
+      return imageProcessor.modulate({ brightness: 1.1, saturation: 1.2 }).tint({ r: 255, g: 215, b: 180 });
+    case "slumber":
+      return imageProcessor.modulate({ brightness: 0.95, saturation: 0.9 }).tint({ r: 230, g: 230, b: 255 });
+    case "crema":
+      return imageProcessor.modulate({ brightness: 1.05 }).tint({ r: 255, g: 250, b: 240 });
+    case "ludwig":
+      return imageProcessor.modulate({ brightness: 1.05, saturation: 0.95 });
+    case "aden":
+      return imageProcessor.modulate({ brightness: 1.1 }).tint({ r: 255, g: 245, b: 230 });
+    case "perpetua":
+      return imageProcessor.modulate({ brightness: 1.05, saturation: 1.1 });
+    default:
+      return imageProcessor;
+  }
+}
+
+/**
+ * Upload video for Instagram
+ */
+export async function uploadInstagramVideo(formData: FormData) {
+  const { userId } = await auth();
+  
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  const file = formData.get("video") as File;
+  
+  if (!file) {
+    return {
+      success: false,
+      error: "No video file provided",
+    };
+  }
+
+  try {
+    // Upload to GCS
+    const uploadResult = await uploadToGCS(file, userId, "instagram-uploads");
+
+    if (!uploadResult.success) {
+      throw new Error(uploadResult.error);
+    }
+
+    return {
+      success: true,
+      data: {
+        url: uploadResult.publicUrl,
+        size: file.size,
+        format: file.type,
+      },
+    };
+  } catch (error) {
+    console.error("Failed to upload video:", error);
+    return {
+      success: false,
+      error: "Failed to upload video",
+    };
+  }
+}
+
+/**
+ * Save Instagram post metadata
+ */
+export async function saveInstagramPost(input: Omit<InstagramPost, "id" | "userId" | "uploadedAt">) {
+  const { userId } = await auth();
+  
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  try {
+    const { db } = await connectToDatabase();
+    
+    const post = {
+      ...input,
+      userId,
+      uploadedAt: new Date(),
+      publishedToInstagram: false,
+    };
+
+    const result = await db.collection("instagram_posts").insertOne(post);
+
+    revalidatePath("/dashboard");
+    revalidatePath("/instagram");
+
+    return {
+      success: true,
+      data: {
+        id: result.insertedId.toString(),
+        ...post,
+      },
+    };
+  } catch (error) {
+    console.error("Failed to save post:", error);
+    return {
+      success: false,
+      error: "Failed to save post",
+    };
+  }
+}
+
+/**
+ * Get Instagram aspect ratios
+ */
+export async function getInstagramAspectRatios(): Promise<InstagramAspectRatio[]> {
+  return [
+    {
+      name: "square",
+      ratio: 1,
+      width: 1080,
+      height: 1080,
+      description: "Square (1:1) - Classic Instagram",
+    },
+    {
+      name: "portrait",
+      ratio: 0.8,
+      width: 1080,
+      height: 1350,
+      description: "Portrait (4:5) - Maximum vertical space",
+    },
+    {
+      name: "landscape",
+      ratio: 1.91,
+      width: 1080,
+      height: 566,
+      description: "Landscape (16:9) - Widescreen",
+    },
+  ];
+}
+
+/**
+ * Get Instagram filters
+ */
+export async function getInstagramFilters(): Promise<InstagramFilter[]> {
+  return [
+    { name: "normal", displayName: "Normal", cssFilter: "none", preview: "" },
+    { name: "clarendon", displayName: "Clarendon", cssFilter: "contrast(1.2) saturate(1.35)", preview: "" },
+    { name: "gingham", displayName: "Gingham", cssFilter: "brightness(1.05) hue-rotate(-10deg)", preview: "" },
+    { name: "moon", displayName: "Moon", cssFilter: "grayscale(1) brightness(1.1)", preview: "" },
+    { name: "lark", displayName: "Lark", cssFilter: "brightness(1.1) saturate(0.9)", preview: "" },
+    { name: "reyes", displayName: "Reyes", cssFilter: "sepia(0.22) brightness(1.1) saturate(0.85)", preview: "" },
+    { name: "juno", displayName: "Juno", cssFilter: "sepia(0.35) brightness(1.15) saturate(1.8)", preview: "" },
+    { name: "slumber", displayName: "Slumber", cssFilter: "saturate(0.66) brightness(1.05)", preview: "" },
+    { name: "crema", displayName: "Crema", cssFilter: "sepia(0.5) brightness(1.2)", preview: "" },
+    { name: "ludwig", displayName: "Ludwig", cssFilter: "brightness(1.05) saturate(2)", preview: "" },
+    { name: "aden", displayName: "Aden", cssFilter: "hue-rotate(-20deg) saturate(0.85)", preview: "" },
+    { name: "perpetua", displayName: "Perpetua", cssFilter: "contrast(1.1) saturate(1.1)", preview: "" },
+  ];
+}
+
+/**
+ * Get user's Instagram posts
+ */
+export async function getUserInstagramPosts() {
+  const { userId } = await auth();
+  
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  try {
+    const { db } = await connectToDatabase();
+    
+    const posts = await db
+      .collection("instagram_posts")
+      .find({ userId })
+      .sort({ uploadedAt: -1 })
+      .toArray();
+
+    return {
+      success: true,
+      data: posts,
+    };
+  } catch (error) {
+    console.error("Failed to fetch posts:", error);
+    return {
+      success: false,
+      error: "Failed to fetch posts",
+    };
+  }
+}
+```
+
+```typescript
+// src/lib/actions/instagram-publish.ts
+"use server";
+
+import { auth } from "@clerk/nextjs/server";
+import { InstagramGraphSDK } from "instagram-graph-sdk";
+import { connectToDatabase } from "@/lib/mongodb";
+import { ObjectId } from "mongodb";
+import type { InstagramPublishResult } from "@/types/instagram-upload";
+
+/**
+ * Initialize Instagram Graph SDK (server-side only)
+ */
+function getInstagramClient() {
+  return new InstagramGraphSDK({
+    accessToken: process.env.INSTAGRAM_ACCESS_TOKEN!,
+    instagramAccountId: process.env.INSTAGRAM_ACCOUNT_ID!,
+  });
+}
+
+/**
+ * Publish single image to Instagram
+ */
+export async function publishImageToInstagram(
+  postId: string,
+  imageUrl: string,
+  caption?: string
+): Promise<InstagramPublishResult> {
+  const { userId } = await auth();
+  
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  try {
+    const { db } = await connectToDatabase();
+    
+    // Verify post ownership
+    const post = await db.collection("instagram_posts").findOne({
+      _id: new ObjectId(postId),
+      userId,
+    });
+
+    if (!post) {
+      return {
+        success: false,
+        mediaId: "",
+        error: "Post not found or access denied",
+      };
+    }
+
+    const instagram = getInstagramClient();
+
+    // Create media container
+    const container = await instagram.createMediaContainer({
+      image_url: imageUrl,
+      caption,
+    });
+
+    // Publish media
+    const result = await instagram.publishMedia({
+      creation_id: container.id,
+    });
+
+    // Update database
+    await db.collection("instagram_posts").updateOne(
+      { _id: new ObjectId(postId) },
+      {
+        $set: {
+          publishedToInstagram: true,
+          instagramMediaId: result.id,
+          instagramPermalink: result.permalink,
+          publishedAt: new Date(),
+        },
+      }
+    );
+
+    return {
+      success: true,
+      mediaId: result.id,
+      permalink: result.permalink,
+    };
+  } catch (error) {
+    console.error("Failed to publish to Instagram:", error);
+    return {
+      success: false,
+      mediaId: "",
+      error: error instanceof Error ? error.message : "Failed to publish",
+    };
+  }
+}
+
+/**
+ * Publish carousel to Instagram
+ */
+export async function publishCarouselToInstagram(
+  postId: string,
+  mediaUrls: string[],
+  caption?: string
+): Promise<InstagramPublishResult> {
+  const { userId } = await auth();
+  
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  try {
+    const { db } = await connectToDatabase();
+    
+    // Verify post ownership
+    const post = await db.collection("instagram_posts").findOne({
+      _id: new ObjectId(postId),
+      userId,
+    });
+
+    if (!post) {
+      return {
+        success: false,
+        mediaId: "",
+        error: "Post not found or access denied",
+      };
+    }
+
+    const instagram = getInstagramClient();
+
+    // Create containers for each media item
+    const containerIds = await Promise.all(
+      mediaUrls.map((url) =>
+        instagram.createMediaContainer({
+          image_url: url,
+          is_carousel_item: true,
+        })
+      )
+    );
+
+    // Create carousel container
+    const carouselContainer = await instagram.createMediaContainer({
+      media_type: "CAROUSEL",
+      children: containerIds.map((c) => c.id),
+      caption,
+    });
+
+    // Publish carousel
+    const result = await instagram.publishMedia({
+      creation_id: carouselContainer.id,
+    });
+
+    // Update database
+    await db.collection("instagram_posts").updateOne(
+      { _id: new ObjectId(postId) },
+      {
+        $set: {
+          publishedToInstagram: true,
+          instagramMediaId: result.id,
+          instagramPermalink: result.permalink,
+          publishedAt: new Date(),
+        },
+      }
+    );
+
+    return {
+      success: true,
+      mediaId: result.id,
+      permalink: result.permalink,
+    };
+  } catch (error) {
+    console.error("Failed to publish carousel:", error);
+    return {
+      success: false,
+      mediaId: "",
+      error: error instanceof Error ? error.message : "Failed to publish carousel",
+    };
+  }
+}
+
+/**
+ * Publish video to Instagram
+ */
+export async function publishVideoToInstagram(
+  postId: string,
+  videoUrl: string,
+  caption?: string
+): Promise<InstagramPublishResult> {
+  const { userId } = await auth();
+  
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  try {
+    const { db } = await connectToDatabase();
+    
+    const post = await db.collection("instagram_posts").findOne({
+      _id: new ObjectId(postId),
+      userId,
+    });
+
+    if (!post) {
+      return {
+        success: false,
+        mediaId: "",
+        error: "Post not found or access denied",
+      };
+    }
+
+    const instagram = getInstagramClient();
+
+    // Create video container
+    const container = await instagram.createMediaContainer({
+      media_type: "VIDEO",
+      video_url: videoUrl,
+      caption,
+    });
+
+    // Publish video
+    const result = await instagram.publishMedia({
+      creation_id: container.id,
+    });
+
+    // Update database
+    await db.collection("instagram_posts").updateOne(
+      { _id: new ObjectId(postId) },
+      {
+        $set: {
+          publishedToInstagram: true,
+          instagramMediaId: result.id,
+          instagramPermalink: result.permalink,
+          publishedAt: new Date(),
+        },
+      }
+    );
+
+    return {
+      success: true,
+      mediaId: result.id,
+      permalink: result.permalink,
+    };
+  } catch (error) {
+    console.error("Failed to publish video:", error);
+    return {
+      success: false,
+      mediaId: "",
+      error: error instanceof Error ? error.message : "Failed to publish video",
+    };
+  }
+}
+```
+
+### 4. Main Instagram Uploader Component
+
+```typescript
+// src/components/upload/instagram-uploader.tsx
+"use client";
+
+import { useState, useCallback } from "react";
+import { FileUploaderRegular } from "@uploadcare/react-uploader";
+import "@uploadcare/react-uploader/core.css";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { 
+  uploadInstagramImage,
+  uploadInstagramVideo,
+  saveInstagramPost,
+  getInstagramFilters,
+  getInstagramAspectRatios,
+} from "@/lib/actions/instagram-upload";
+import {
+  publishImageToInstagram,
+  publishCarouselToInstagram,
+  publishVideoToInstagram,
+} from "@/lib/actions/instagram-publish";
+import type { InstagramUploadProgress, InstagramMedia, InstagramFilter } from "@/types/instagram-upload";
+
+export function InstagramUploader() {
+  const [postType, setPostType] = useState<"feed" | "carousel">("feed");
+  const [media, setMedia] = useState<InstagramMedia[]>([]);
+  const [caption, setCaption] = useState("");
+  const [selectedFilter, setSelectedFilter] = useState("normal");
+  const [filters, setFilters] = useState<InstagramFilter[]>([]);
+  const [progress, setProgress] = useState<InstagramUploadProgress>({
+    stage: "uploading",
+    percentage: 0,
+    currentItem: 0,
+    totalItems: 0,
+    message: "",
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [isPublishing, setIsPublishing] = useState(false);
+
+  // Load filters on mount
+  useState(() => {
+    getInstagramFilters().then(setFilters);
+  });
+
+  const handleFileUpload = async (files: FileList) => {
+    setError(null);
+    const fileArray = Array.from(files);
+
+    for (const file of fileArray) {
+      if (file.type.startsWith("image/")) {
+        await handleImageUpload(file);
+      } else if (file.type.startsWith("video/")) {
+        await handleVideoUpload(file);
+      }
+    }
+  };
+
+  const handleImageUpload = async (file: File) => {
+    const formData = new FormData();
+    formData.append("image", file);
+
+    const result = await uploadInstagramImage(formData, selectedFilter);
+
+    if (!result.success) {
+      setError(result.error!);
+      return;
+    }
+
+    const newMedia: InstagramMedia = {
+      id: Math.random().toString(36),
+      type: "image",
+      url: result.data.url,
+      width: result.data.width,
+      height: result.data.height,
+      aspectRatio: result.data.width / result.data.height,
+      size: result.data.size,
+      format: result.data.format,
+      filter: selectedFilter,
+    };
+
+    setMedia((prev) => [...prev, newMedia]);
+  };
+
+  const handleVideoUpload = async (file: File) => {
+    const formData = new FormData();
+    formData.append("video", file);
+
+    const result = await uploadInstagramVideo(formData);
+
+    if (!result.success) {
+      setError(result.error!);
+      return;
+    }
+
+    const newMedia: InstagramMedia = {
+      id: Math.random().toString(36),
+      type: "video",
+      url: result.data.url,
+      width: 1080,
+      height: 1080,
+      aspectRatio: 1,
+      size: result.data.size,
+      format: result.data.format,
+    };
+
+    setMedia((prev) => [...prev, newMedia]);
+  };
+
+  const handlePublish = async () => {
+    if (media.length === 0 || !caption) return;
+
+    setIsPublishing(true);
+    setError(null);
+
+    try {
+      setProgress({
+        stage: "uploading",
+        percentage: 33,
+        currentItem: 1,
+        totalItems: media.length,
+        message: "Preparing post...",
+      });
+
+      // Save post metadata
+      const saveResult = await saveInstagramPost({
+        postType: media.length > 1 ? "carousel" : postType,
+        media,
+        caption,
+        hashtags: extractHashtags(caption),
+        mentions: extractMentions(caption),
+        hideCommentsAndLikes: false,
+        disableComments: false,
+      });
+
+      if (!saveResult.success) {
+        throw new Error(saveResult.error);
+      }
+
+      const postId = saveResult.data.id;
+
+      setProgress({
+        stage: "publishing",
+        percentage: 66,
+        currentItem: 1,
+        totalItems: media.length,
+        message: "Publishing to Instagram...",
+      });
+
+      // Publish to Instagram
+      let publishResult;
+      
+      if (media.length === 1 && media[0].type === "image") {
+        publishResult = await publishImageToInstagram(postId, media[0].url, caption);
+      } else if (media.length === 1 && media[0].type === "video") {
+        publishResult = await publishVideoToInstagram(postId, media[0].url, caption);
+      } else if (media.length > 1) {
+        const imageUrls = media.map((m) => m.url);
+        publishResult = await publishCarouselToInstagram(postId, imageUrls, caption);
+      }
+
+      if (!publishResult?.success) {
+        throw new Error(publishResult?.error || "Failed to publish");
+      }
+
+      setProgress({
+        stage: "completed",
+        percentage: 100,
+        currentItem: media.length,
+        totalItems: media.length,
+        message: "Published successfully!",
+      });
+
+      // Reset form
+      setTimeout(() => {
+        setMedia([]);
+        setCaption("");
+        setProgress({
+          stage: "uploading",
+          percentage: 0,
+          currentItem: 0,
+          totalItems: 0,
+          message: "",
+        });
+      }, 2000);
+
+    } catch (err) {
+      console.error("Publish failed:", err);
+      setError(err instanceof Error ? err.message : "Failed to publish");
+      setProgress({
+        stage: "error",
+        percentage: 0,
+        currentItem: 0,
+        totalItems: 0,
+        message: "Publish failed",
+      });
+    } finally {
+      setIsPublishing(false);
+    }
+  };
+
+  const extractHashtags = (text: string): string[] => {
+    const matches = text.match(/#[\w]+/g);
+    return matches ? matches.map((tag) => tag.substring(1)) : [];
+  };
+
+  const extractMentions = (text: string): string[] => {
+    const matches = text.match(/@[\w]+/g);
+    return matches ? matches.map((mention) => mention.substring(1)) : [];
+  };
+
+  const canPublish = media.length > 0 && caption.length > 0 && !isPublishing;
+
+  return (
+    <Card className="w-full max-w-2xl mx-auto">
+      <CardHeader>
+        <CardTitle>Create Instagram Post</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <Tabs value={postType} onValueChange={(v) => setPostType(v as any)}>
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="feed">Feed Post</TabsTrigger>
+            <TabsTrigger value="carousel">Carousel</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value={postType} className="space-y-4">
+            {/* Filter Selection */}
+            {media.length === 0 && (
+              <div className="space-y-2">
+                <Label>Select Filter</Label>
+                <div className="grid grid-cols-4 gap-2">
+                  {filters.map((filter) => (
+                    <Button
+                      key={filter.name}
+                      variant={selectedFilter === filter.name ? "default" : "outline"}
+                      onClick={() => setSelectedFilter(filter.name)}
+                      className="h-16"
+                    >
+                      {filter.displayName}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Upload Area */}
+            {media.length < (postType === "carousel" ? 10 : 1) && (
+              <div className="border-2 border-dashed border-border rounded-lg p-8 text-center">
+                <FileUploaderRegular
+                  pubkey={process.env.NEXT_PUBLIC_UPLOADCARE_PUBLIC_KEY!}
+                  onChange={(files) => files && handleFileUpload(files as any)}
+                  multiple={postType === "carousel"}
+                  imgOnly={postType !== "carousel"}
+                />
+                <p className="mt-4 text-sm text-muted-foreground">
+                  {postType === "carousel"
+                    ? "Upload 2-10 images for carousel"
+                    : "Upload image or video (max 8MB / 100MB)"}
+                </p>
+              </div>
+            )}
+
+            {/* Media Preview */}
+            {media.length > 0 && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-3 gap-2">
+                  {media.map((item, index) => (
+                    <div
+                      key={item.id}
+                      className="relative aspect-square bg-muted rounded-lg overflow-hidden"
+                    >
+                      {item.type === "image" ? (
+                        <img
+                          src={item.url}
+                          alt={`Media ${index + 1}`}
+                          className="w-full h-full object-cover"
+                          style={{
+                            filter: filters.find((f) => f.name === item.filter)?.cssFilter,
+                          }}
+                        />
+                      ) : (
+                        <video
+                          src={item.url}
+                          className="w-full h-full object-cover"
+                        />
+                      )}
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        className="absolute top-2 right-2"
+                        onClick={() => setMedia((prev) => prev.filter((m) => m.id !== item.id))}
+                      >
+                        ×
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Caption */}
+                <div className="space-y-2">
+                  <Label htmlFor="caption">Caption *</Label>
+                  <Textarea
+                    id="caption"
+                    value={caption}
+                    onChange={(e) => setCaption(e.target.value)}
+                    placeholder="Write a caption... Use #hashtags and @mentions"
+                    maxLength={2200}
+                    rows={6}
+                    disabled={isPublishing}
+                  />
+                  <div className="flex justify-between text-xs text-muted-foreground">
+                    <span>{caption.length}/2200</span>
+                    <span>
+                      {extractHashtags(caption).length} hashtags •{" "}
+                      {extractMentions(caption).length} mentions
+                    </span>
+                  </div>
+                </div>
+
+                {/* Progress */}
+                {isPublishing && (
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span>{progress.message}</span>
+                      <span>{progress.percentage}%</span>
+                    </div>
+                    <Progress value={progress.percentage} />
+                  </div>
+                )}
+
+                {/* Error */}
+                {error && <div className="text-sm text-red-600">{error}</div>}
+
+                {/* Success */}
+                {progress.stage === "completed" && (
+                  <div className="text-sm text-green-600 text-center">
+                    {progress.message}
+                  </div>
+                )}
+
+                {/* Publish Button */}
+                <Button
+                  onClick={handlePublish}
+                  disabled={!canPublish}
+                  className="w-full"
+                  size="lg"
+                >
+                  {isPublishing ? "Publishing..." : "Share to Instagram"}
+                </Button>
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
+      </CardContent>
+    </Card>
+  );
+}
+```
+
+## Environment Variables
+
+Add to `.env.local`:
+```env
+# Uploadcare
+NEXT_PUBLIC_UPLOADCARE_PUBLIC_KEY=your_uploadcare_public_key
+
+# Instagram Graph API
+INSTAGRAM_ACCESS_TOKEN=your_instagram_access_token
+INSTAGRAM_ACCOUNT_ID=your_instagram_account_id
+
+# GCS for media storage (use existing)
+GCS_BUCKET_NAME=your_bucket_name
+GCS_PROJECT_ID=your_project_id
+```
+
+## MongoDB Schema
+
+```typescript
+// Add to MongoDB collections
+interface InstagramPost {
+  _id: ObjectId;
+  userId: string; // Clerk user ID
+  postType: "feed" | "story" | "reel" | "carousel";
+  media: Array<{
+    id: string;
+    type: "image" | "video";
+    url: string;
+    thumbnailUrl?: string;
+    width: number;
+    height: number;
+    aspectRatio: number;
+    size: number;
+    format: string;
+    filter?: string;
+    altText?: string;
+    order?: number;
+  }>;
+  caption?: string;
+  location?: {
+    id: string;
+    name: string;
+  };
+  userTags?: Array<{
+    username: string;
+    x: number;
+    y: number;
+  }>;
+  hashtags: string[];
+  mentions: string[];
+  hideCommentsAndLikes: boolean;
+  disableComments: boolean;
+  uploadedAt: Date;
+  publishedToInstagram: boolean;
+  instagramMediaId?: string;
+  instagramPermalink?: string;
+  publishedAt?: Date;
+  likes?: number;
+  comments?: number;
+  shares?: number;
+}
+```
+
+## Best Practices
+
+### Image Processing
+- Apply Instagram-style filters server-side with Sharp
+- Support standard Instagram aspect ratios (1:1, 4:5, 16:9)
+- Optimize images for Instagram (max 1440px width)
+- Provide cropping and editing tools
+
+### Multi-Media Support
+- Handle both images and videos
+- Support carousel posts (2-10 items)
+- Show appropriate UI for each post type
+- Validate file sizes and formats
+
+### Caption Features
+- Auto-detect and highlight hashtags
+- Auto-detect and highlight @mentions
+- Character counter (2200 max)
+- Support location tagging
+- Support user tagging
+
+### Publishing
+- Use Instagram Graph API properly
+- Handle media container creation
+- Support single image, video, and carousel
+- Track publish status and errors
+
+## Testing Checklist
+
+- [ ] Single image upload
+- [ ] Single video upload
+- [ ] Carousel post (2-10 images)
+- [ ] Image filter application
+- [ ] Aspect ratio validation
+- [ ] Caption with hashtags
+- [ ] Caption with mentions
+- [ ] Instagram publish success
+- [ ] Error handling
+- [ ] Mobile responsive
+- [ ] Image cropping
+- [ ] Filter preview
+
+## Forbidden Patterns
+
+- ❌ Exposing Instagram credentials on client
+- ❌ Skipping image optimization
+- ❌ Missing aspect ratio validation
+- ❌ No filter support
+- ❌ Missing caption features
+- ❌ No carousel support
+- ❌ Direct API calls from client
+- ❌ Unoptimized images
+- ❌ Missing hashtag/mention detection
+- ❌ No user authentication
+
+This implementation provides a complete Instagram-style upload experience with filters, carousels, and proper API integration.
+

@@ -1,0 +1,920 @@
+# YouTube-Style Video Uploader - Cursor Rules
+
+## Overview
+This rule defines the implementation patterns for YouTube-style video uploading in the video editor project using @api.video/video-uploader library with TypeScript support.
+
+## Library Information
+- **Primary Library**: `@api.video/video-uploader` (TypeScript video uploader)
+- **Purpose**: Professional video upload with chunking, resumable uploads, and progress tracking
+- **Use Case**: Long-form video content, high-quality uploads, background processing
+
+## Installation
+
+```bash
+npm install @api.video/video-uploader
+```
+
+## Core Principles
+
+### MANDATORY Rules
+- **ALWAYS** use @api.video/video-uploader for YouTube-style uploads
+- **ALWAYS** implement chunked upload for files larger than 10MB
+- **ALWAYS** provide resumable upload capability
+- **ALWAYS** show detailed progress with percentage and speed
+- **ALWAYS** validate video format and size before upload
+- **ALWAYS** use server actions for API key management
+- **ALWAYS** integrate with Clerk authentication
+- **ALWAYS** save uploaded video metadata to MongoDB
+- **NEVER** expose API keys on client side
+- **NEVER** allow uploads without user authentication
+- **NEVER** skip video validation
+
+## Architecture Pattern
+
+### File Structure
+```
+src/
+├── components/
+│   ├── upload/
+│   │   ├── youtube-uploader.tsx          # Main uploader component
+│   │   ├── youtube-upload-form.tsx       # Form with metadata
+│   │   ├── youtube-upload-progress.tsx   # Progress indicator
+│   │   └── youtube-upload-preview.tsx    # Video preview
+├── lib/
+│   ├── actions/
+│   │   ├── youtube-upload.ts             # Server actions
+│   │   └── youtube-video-metadata.ts     # Metadata management
+│   ├── validations/
+│   │   └── youtube-upload.ts             # Zod schemas
+│   └── utils/
+│       └── youtube-upload-utils.ts       # Upload utilities
+└── types/
+    └── youtube-upload.ts                 # TypeScript types
+```
+
+## Implementation Patterns
+
+### 1. Zod Validation Schema
+
+```typescript
+// src/lib/validations/youtube-upload.ts
+import { z } from "zod";
+
+export const youtubeUploadSchema = z.object({
+  title: z.string()
+    .min(1, "Title is required")
+    .max(100, "Title must be less than 100 characters"),
+  description: z.string()
+    .max(5000, "Description must be less than 5000 characters")
+    .optional(),
+  tags: z.array(z.string())
+    .max(500, "Maximum 500 tags")
+    .optional(),
+  category: z.enum([
+    "film_animation",
+    "autos_vehicles",
+    "music",
+    "pets_animals",
+    "sports",
+    "travel_events",
+    "gaming",
+    "people_blogs",
+    "comedy",
+    "entertainment",
+    "news_politics",
+    "howto_style",
+    "education",
+    "science_technology",
+    "nonprofits_activism"
+  ]).optional(),
+  visibility: z.enum(["public", "unlisted", "private"]).default("private"),
+  thumbnail: z.string().url().optional(),
+});
+
+export const youtubeVideoFileSchema = z.object({
+  file: z.instanceof(File),
+  size: z.number().max(256 * 1024 * 1024 * 1024, "File must be less than 256GB"),
+  type: z.enum([
+    "video/mp4",
+    "video/quicktime",
+    "video/x-msvideo",
+    "video/x-ms-wmv",
+    "video/x-flv",
+    "video/webm",
+    "video/x-matroska"
+  ], { errorMap: () => ({ message: "Invalid video format" }) }),
+});
+
+export type YoutubeUploadInput = z.infer<typeof youtubeUploadSchema>;
+export type YoutubeVideoFile = z.infer<typeof youtubeVideoFileSchema>;
+```
+
+### 2. TypeScript Types
+
+```typescript
+// src/types/youtube-upload.ts
+export interface YoutubeUploadProgress {
+  uploadedBytes: number;
+  totalBytes: number;
+  percentage: number;
+  speed: number; // bytes per second
+  estimatedTimeRemaining: number; // seconds
+  status: "idle" | "uploading" | "processing" | "completed" | "error" | "paused";
+}
+
+export interface YoutubeVideoMetadata {
+  id: string;
+  userId: string;
+  title: string;
+  description?: string;
+  tags?: string[];
+  category?: string;
+  visibility: "public" | "unlisted" | "private";
+  thumbnailUrl?: string;
+  videoUrl: string;
+  playbackId: string;
+  duration?: number;
+  resolution?: string;
+  size: number;
+  format: string;
+  uploadedAt: Date;
+  status: "processing" | "ready" | "failed";
+}
+
+export interface ApiVideoUploadToken {
+  token: string;
+  videoId: string;
+}
+```
+
+### 3. Server Actions
+
+```typescript
+// src/lib/actions/youtube-upload.ts
+"use server";
+
+import { auth } from "@clerk/nextjs/server";
+import { revalidatePath } from "next/navigation";
+import { ApiVideo } from "@api.video/nodejs-client";
+import { youtubeUploadSchema } from "@/lib/validations/youtube-upload";
+import type { YoutubeUploadInput, YoutubeVideoMetadata } from "@/types/youtube-upload";
+import { connectToDatabase } from "@/lib/mongodb";
+
+// Initialize api.video client (server-side only)
+const apiVideoClient = new ApiVideo({
+  apiKey: process.env.API_VIDEO_API_KEY!,
+});
+
+/**
+ * Create upload token for client-side upload
+ * This keeps the API key secure on the server
+ */
+export async function createYoutubeUploadToken() {
+  const { userId } = await auth();
+  
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  try {
+    // Create a delegated upload token
+    const uploadToken = await apiVideoClient.uploadTokens.createToken({
+      ttl: 3600, // Token valid for 1 hour
+    });
+
+    return {
+      success: true,
+      data: {
+        token: uploadToken.token,
+        videoId: uploadToken.videoId,
+      },
+    };
+  } catch (error) {
+    console.error("Failed to create upload token:", error);
+    return {
+      success: false,
+      error: "Failed to create upload token",
+    };
+  }
+}
+
+/**
+ * Save video metadata after successful upload
+ */
+export async function saveYoutubeVideoMetadata(input: YoutubeUploadInput & {
+  videoId: string;
+  videoUrl: string;
+  playbackId: string;
+  size: number;
+  format: string;
+  duration?: number;
+}) {
+  const { userId } = await auth();
+  
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  // Validate input
+  const validatedInput = youtubeUploadSchema.parse(input);
+
+  try {
+    const { db } = await connectToDatabase();
+    
+    const videoMetadata: Omit<YoutubeVideoMetadata, "id"> = {
+      userId,
+      title: validatedInput.title,
+      description: validatedInput.description,
+      tags: validatedInput.tags,
+      category: validatedInput.category,
+      visibility: validatedInput.visibility,
+      thumbnailUrl: validatedInput.thumbnail,
+      videoUrl: input.videoUrl,
+      playbackId: input.playbackId,
+      duration: input.duration,
+      size: input.size,
+      format: input.format,
+      uploadedAt: new Date(),
+      status: "processing",
+    };
+
+    const result = await db.collection("youtube_videos").insertOne(videoMetadata);
+
+    revalidatePath("/dashboard");
+    revalidatePath("/videos");
+
+    return {
+      success: true,
+      data: {
+        id: result.insertedId.toString(),
+        ...videoMetadata,
+      },
+    };
+  } catch (error) {
+    console.error("Failed to save video metadata:", error);
+    return {
+      success: false,
+      error: "Failed to save video metadata",
+    };
+  }
+}
+
+/**
+ * Get user's uploaded YouTube-style videos
+ */
+export async function getUserYoutubeVideos() {
+  const { userId } = await auth();
+  
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  try {
+    const { db } = await connectToDatabase();
+    
+    const videos = await db
+      .collection("youtube_videos")
+      .find({ userId })
+      .sort({ uploadedAt: -1 })
+      .toArray();
+
+    return {
+      success: true,
+      data: videos,
+    };
+  } catch (error) {
+    console.error("Failed to fetch videos:", error);
+    return {
+      success: false,
+      error: "Failed to fetch videos",
+    };
+  }
+}
+
+/**
+ * Delete YouTube video
+ */
+export async function deleteYoutubeVideo(videoId: string) {
+  const { userId } = await auth();
+  
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  try {
+    const { db } = await connectToDatabase();
+    
+    // Verify ownership
+    const video = await db.collection("youtube_videos").findOne({
+      _id: new ObjectId(videoId),
+      userId,
+    });
+
+    if (!video) {
+      return {
+        success: false,
+        error: "Video not found or access denied",
+      };
+    }
+
+    // Delete from api.video
+    await apiVideoClient.videos.delete(video.playbackId);
+
+    // Delete from database
+    await db.collection("youtube_videos").deleteOne({
+      _id: new ObjectId(videoId),
+    });
+
+    revalidatePath("/dashboard");
+    revalidatePath("/videos");
+
+    return { success: true };
+  } catch (error) {
+    console.error("Failed to delete video:", error);
+    return {
+      success: false,
+      error: "Failed to delete video",
+    };
+  }
+}
+```
+
+### 4. Upload Utilities
+
+```typescript
+// src/lib/utils/youtube-upload-utils.ts
+
+/**
+ * Format bytes to human-readable string
+ */
+export function formatBytes(bytes: number, decimals = 2): string {
+  if (bytes === 0) return "0 Bytes";
+
+  const k = 1024;
+  const dm = decimals < 0 ? 0 : decimals;
+  const sizes = ["Bytes", "KB", "MB", "GB", "TB"];
+
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + " " + sizes[i];
+}
+
+/**
+ * Format seconds to time string (HH:MM:SS)
+ */
+export function formatTime(seconds: number): string {
+  if (!isFinite(seconds) || seconds < 0) return "00:00";
+
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const secs = Math.floor(seconds % 60);
+
+  if (hours > 0) {
+    return `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  }
+
+  return `${minutes.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+}
+
+/**
+ * Calculate upload speed
+ */
+export function calculateSpeed(
+  uploadedBytes: number,
+  startTime: number
+): number {
+  const elapsedSeconds = (Date.now() - startTime) / 1000;
+  return elapsedSeconds > 0 ? uploadedBytes / elapsedSeconds : 0;
+}
+
+/**
+ * Estimate time remaining
+ */
+export function estimateTimeRemaining(
+  remainingBytes: number,
+  speed: number
+): number {
+  return speed > 0 ? remainingBytes / speed : 0;
+}
+
+/**
+ * Validate video file
+ */
+export function validateVideoFile(file: File): {
+  valid: boolean;
+  error?: string;
+} {
+  const maxSize = 256 * 1024 * 1024 * 1024; // 256GB
+  const validTypes = [
+    "video/mp4",
+    "video/quicktime",
+    "video/x-msvideo",
+    "video/x-ms-wmv",
+    "video/x-flv",
+    "video/webm",
+    "video/x-matroska",
+  ];
+
+  if (file.size > maxSize) {
+    return {
+      valid: false,
+      error: "File size exceeds 256GB limit",
+    };
+  }
+
+  if (!validTypes.includes(file.type)) {
+    return {
+      valid: false,
+      error: `Invalid file type. Supported formats: ${validTypes.join(", ")}`,
+    };
+  }
+
+  return { valid: true };
+}
+
+/**
+ * Extract video duration using HTML5 video element
+ */
+export async function extractVideoDuration(file: File): Promise<number | undefined> {
+  return new Promise((resolve) => {
+    const video = document.createElement("video");
+    video.preload = "metadata";
+
+    video.onloadedmetadata = () => {
+      window.URL.revokeObjectURL(video.src);
+      resolve(video.duration);
+    };
+
+    video.onerror = () => {
+      resolve(undefined);
+    };
+
+    video.src = URL.createObjectURL(file);
+  });
+}
+```
+
+### 5. Main Upload Component
+
+```typescript
+// src/components/upload/youtube-uploader.tsx
+"use client";
+
+import { useState, useRef } from "react";
+import { VideoUploader } from "@api.video/video-uploader";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Progress } from "@/components/ui/progress";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { createYoutubeUploadToken, saveYoutubeVideoMetadata } from "@/lib/actions/youtube-upload";
+import { validateVideoFile, extractVideoDuration, formatBytes, formatTime } from "@/lib/utils/youtube-upload-utils";
+import type { YoutubeUploadProgress, YoutubeUploadInput } from "@/types/youtube-upload";
+
+export function YouTubeUploader() {
+  const [file, setFile] = useState<File | null>(null);
+  const [progress, setProgress] = useState<YoutubeUploadProgress>({
+    uploadedBytes: 0,
+    totalBytes: 0,
+    percentage: 0,
+    speed: 0,
+    estimatedTimeRemaining: 0,
+    status: "idle",
+  });
+  const [metadata, setMetadata] = useState<Partial<YoutubeUploadInput>>({
+    title: "",
+    description: "",
+    visibility: "private",
+  });
+  const [error, setError] = useState<string | null>(null);
+  
+  const uploaderRef = useRef<VideoUploader | null>(null);
+  const startTimeRef = useRef<number>(0);
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFile = e.target.files?.[0];
+    if (!selectedFile) return;
+
+    const validation = validateVideoFile(selectedFile);
+    if (!validation.valid) {
+      setError(validation.error!);
+      return;
+    }
+
+    setFile(selectedFile);
+    setError(null);
+    
+    // Auto-populate title from filename
+    if (!metadata.title) {
+      const fileName = selectedFile.name.replace(/\.[^/.]+$/, "");
+      setMetadata((prev) => ({ ...prev, title: fileName }));
+    }
+  };
+
+  const handleUpload = async () => {
+    if (!file) return;
+
+    setError(null);
+    setProgress((prev) => ({ ...prev, status: "uploading" }));
+    startTimeRef.current = Date.now();
+
+    try {
+      // Get upload token from server
+      const tokenResult = await createYoutubeUploadToken();
+      
+      if (!tokenResult.success) {
+        throw new Error(tokenResult.error);
+      }
+
+      const { token, videoId } = tokenResult.data;
+
+      // Extract video duration
+      const duration = await extractVideoDuration(file);
+
+      // Initialize uploader
+      const uploader = new VideoUploader({
+        uploadToken: token,
+        file,
+        chunkSize: 1024 * 1024 * 5, // 5MB chunks
+      });
+
+      uploaderRef.current = uploader;
+
+      // Track progress
+      uploader.onProgress((event) => {
+        const uploadedBytes = event.uploadedBytes;
+        const totalBytes = event.totalBytes;
+        const percentage = Math.round((uploadedBytes / totalBytes) * 100);
+        
+        const elapsedSeconds = (Date.now() - startTimeRef.current) / 1000;
+        const speed = elapsedSeconds > 0 ? uploadedBytes / elapsedSeconds : 0;
+        const remainingBytes = totalBytes - uploadedBytes;
+        const estimatedTimeRemaining = speed > 0 ? remainingBytes / speed : 0;
+
+        setProgress({
+          uploadedBytes,
+          totalBytes,
+          percentage,
+          speed,
+          estimatedTimeRemaining,
+          status: "uploading",
+        });
+      });
+
+      // Upload the video
+      const result = await uploader.upload();
+
+      setProgress((prev) => ({ ...prev, status: "processing" }));
+
+      // Save metadata to database
+      const saveResult = await saveYoutubeVideoMetadata({
+        ...metadata as YoutubeUploadInput,
+        videoId,
+        videoUrl: result.assets.player,
+        playbackId: result.videoId,
+        size: file.size,
+        format: file.type,
+        duration,
+      });
+
+      if (!saveResult.success) {
+        throw new Error(saveResult.error);
+      }
+
+      setProgress((prev) => ({ ...prev, status: "completed" }));
+      
+      // Reset form
+      setTimeout(() => {
+        setFile(null);
+        setMetadata({ title: "", description: "", visibility: "private" });
+        setProgress({
+          uploadedBytes: 0,
+          totalBytes: 0,
+          percentage: 0,
+          speed: 0,
+          estimatedTimeRemaining: 0,
+          status: "idle",
+        });
+      }, 2000);
+
+    } catch (err) {
+      console.error("Upload failed:", err);
+      setError(err instanceof Error ? err.message : "Upload failed");
+      setProgress((prev) => ({ ...prev, status: "error" }));
+    }
+  };
+
+  const handleCancel = () => {
+    uploaderRef.current?.cancel();
+    setProgress({
+      uploadedBytes: 0,
+      totalBytes: 0,
+      percentage: 0,
+      speed: 0,
+      estimatedTimeRemaining: 0,
+      status: "idle",
+    });
+    setFile(null);
+  };
+
+  const isUploading = progress.status === "uploading" || progress.status === "processing";
+  const canUpload = file && metadata.title && !isUploading;
+
+  return (
+    <Card className="w-full max-w-2xl">
+      <CardHeader>
+        <CardTitle>Upload Video (YouTube Style)</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {/* File Selection */}
+        <div className="space-y-2">
+          <Label htmlFor="video-file">Video File</Label>
+          <Input
+            id="video-file"
+            type="file"
+            accept="video/*"
+            onChange={handleFileSelect}
+            disabled={isUploading}
+          />
+          {file && (
+            <p className="text-sm text-muted-foreground">
+              {file.name} ({formatBytes(file.size)})
+            </p>
+          )}
+        </div>
+
+        {file && (
+          <>
+            {/* Title */}
+            <div className="space-y-2">
+              <Label htmlFor="title">Title *</Label>
+              <Input
+                id="title"
+                value={metadata.title || ""}
+                onChange={(e) => setMetadata((prev) => ({ ...prev, title: e.target.value }))}
+                placeholder="Enter video title"
+                disabled={isUploading}
+                maxLength={100}
+              />
+            </div>
+
+            {/* Description */}
+            <div className="space-y-2">
+              <Label htmlFor="description">Description</Label>
+              <Textarea
+                id="description"
+                value={metadata.description || ""}
+                onChange={(e) => setMetadata((prev) => ({ ...prev, description: e.target.value }))}
+                placeholder="Enter video description"
+                disabled={isUploading}
+                maxLength={5000}
+                rows={4}
+              />
+            </div>
+
+            {/* Visibility */}
+            <div className="space-y-2">
+              <Label htmlFor="visibility">Visibility</Label>
+              <Select
+                value={metadata.visibility}
+                onValueChange={(value) => setMetadata((prev) => ({ ...prev, visibility: value as any }))}
+                disabled={isUploading}
+              >
+                <SelectTrigger id="visibility">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="private">Private</SelectItem>
+                  <SelectItem value="unlisted">Unlisted</SelectItem>
+                  <SelectItem value="public">Public</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Progress */}
+            {isUploading && (
+              <div className="space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span>
+                    {progress.status === "uploading" ? "Uploading" : "Processing"}...
+                  </span>
+                  <span>{progress.percentage}%</span>
+                </div>
+                <Progress value={progress.percentage} />
+                {progress.status === "uploading" && (
+                  <div className="flex justify-between text-xs text-muted-foreground">
+                    <span>
+                      {formatBytes(progress.uploadedBytes)} / {formatBytes(progress.totalBytes)}
+                    </span>
+                    <span>
+                      {formatBytes(progress.speed)}/s • {formatTime(progress.estimatedTimeRemaining)} remaining
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Error */}
+            {error && (
+              <div className="text-sm text-red-600">{error}</div>
+            )}
+
+            {/* Status Messages */}
+            {progress.status === "completed" && (
+              <div className="text-sm text-green-600">Upload completed successfully!</div>
+            )}
+
+            {/* Actions */}
+            <div className="flex gap-2">
+              {!isUploading ? (
+                <Button
+                  onClick={handleUpload}
+                  disabled={!canUpload}
+                  className="flex-1"
+                >
+                  Upload Video
+                </Button>
+              ) : (
+                <Button
+                  onClick={handleCancel}
+                  variant="destructive"
+                  className="flex-1"
+                >
+                  Cancel Upload
+                </Button>
+              )}
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+```
+
+## Environment Variables
+
+Add to `.env.local`:
+```env
+API_VIDEO_API_KEY=your_api_video_api_key_here
+```
+
+## MongoDB Schema
+
+```typescript
+// Add to src/db/schema.ts or create new collection
+interface YoutubeVideo {
+  _id: ObjectId;
+  userId: string; // Clerk user ID
+  title: string;
+  description?: string;
+  tags?: string[];
+  category?: string;
+  visibility: "public" | "unlisted" | "private";
+  thumbnailUrl?: string;
+  videoUrl: string;
+  playbackId: string;
+  duration?: number;
+  resolution?: string;
+  size: number;
+  format: string;
+  uploadedAt: Date;
+  updatedAt?: Date;
+  status: "processing" | "ready" | "failed";
+}
+```
+
+## Usage in Pages
+
+```typescript
+// src/app/upload/youtube/page.tsx
+import { YouTubeUploader } from "@/components/upload/youtube-uploader";
+
+export default function YouTubeUploadPage() {
+  return (
+    <div className="container mx-auto py-10">
+      <YouTubeUploader />
+    </div>
+  );
+}
+```
+
+## Best Practices
+
+### Performance
+- Use chunked uploads for files > 10MB
+- Implement resumable uploads for large files
+- Show detailed progress with speed and time remaining
+- Extract video metadata on client side before upload
+
+### Security
+- **NEVER** expose API keys on client side
+- Use upload tokens with expiration (1 hour recommended)
+- Verify user authentication before creating tokens
+- Filter all database queries by userId
+
+### UX
+- Show file size and format validation immediately
+- Auto-populate title from filename
+- Provide clear error messages
+- Show upload speed and estimated time
+- Allow cancellation during upload
+- Display success confirmation
+
+### Data Management
+- Save all video metadata to MongoDB
+- Link videos to user via Clerk userId
+- Track upload status (processing/ready/failed)
+- Implement proper error recovery
+- Use revalidatePath after successful upload
+
+## Error Handling
+
+```typescript
+// Common error scenarios and handling
+
+// 1. File too large
+if (file.size > MAX_FILE_SIZE) {
+  throw new Error("File exceeds maximum size of 256GB");
+}
+
+// 2. Invalid format
+if (!VALID_FORMATS.includes(file.type)) {
+  throw new Error("Invalid video format");
+}
+
+// 3. Upload token creation failed
+if (!tokenResult.success) {
+  throw new Error("Failed to initialize upload");
+}
+
+// 4. Network error during upload
+uploader.onError((error) => {
+  console.error("Upload error:", error);
+  setError("Upload failed. Please try again.");
+});
+
+// 5. Metadata save failed
+if (!saveResult.success) {
+  // Video uploaded but metadata not saved
+  // Consider cleanup or retry logic
+  throw new Error("Failed to save video information");
+}
+```
+
+## Testing Checklist
+
+- [ ] File size validation (small, medium, large files)
+- [ ] Format validation (valid and invalid formats)
+- [ ] Progress tracking accuracy
+- [ ] Upload cancellation
+- [ ] Network interruption handling
+- [ ] Metadata validation with Zod
+- [ ] User authentication enforcement
+- [ ] Database save verification
+- [ ] Multi-user upload isolation
+- [ ] Concurrent upload handling
+
+## Forbidden Patterns
+
+- ❌ Exposing API keys on client side
+- ❌ Uploading without user authentication
+- ❌ Skipping file validation
+- ❌ Missing progress indicators
+- ❌ No error handling
+- ❌ Direct API calls from client
+- ❌ Uploading without metadata
+- ❌ Missing database persistence
+- ❌ No upload cancellation
+- ❌ Unvalidated user input
+
+## Integration with Existing Features
+
+### With Video Editor
+```typescript
+// Use uploaded video in editor
+const videoUrl = uploadResult.data.videoUrl;
+// Pass to video editor component
+<VideoEditor videoUrl={videoUrl} />
+```
+
+### With Dashboard
+```typescript
+// Display uploaded videos in dashboard
+const videos = await getUserYoutubeVideos();
+// Render video cards with thumbnails
+```
+
+### With Video Lists
+```typescript
+// Add uploaded video to video list
+await addVideoToList({
+  videoListId,
+  videoId: uploadResult.data.id,
+});
+```
+
+This implementation provides a professional, YouTube-style upload experience with all the features expected in a modern video platform.
+
