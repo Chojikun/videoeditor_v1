@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { VideoIcon, SparklesIcon, ImageIcon, UploadIcon, BotIcon, UserIcon, FilmIcon, Share2Icon, ListIcon } from "lucide-react";
 import { db } from "@/db";
 import { Video } from "@/db/schema";
@@ -29,12 +30,28 @@ export default async function DashboardPage() {
     <div className="container mx-auto p-6 space-y-8">
       {/* Quick Navigation */}
       <div className="flex items-center gap-3">
-        <Link href="/video-lists">
-          <Button variant="outline" className="gap-2">
-            <ListIcon className="h-4 w-4" />
-            Video Lists
-          </Button>
-        </Link>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" className="gap-2">
+              <ListIcon className="h-4 w-4" />
+              Lists
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuItem asChild>
+              <Link href="/image-lists" className="cursor-pointer w-full flex items-center gap-2">
+                <ImageIcon className="h-4 w-4" />
+                Image Lists
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/video-lists" className="cursor-pointer w-full flex items-center gap-2">
+                <VideoIcon className="h-4 w-4" />
+                Video Lists
+              </Link>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       {/* Header */}

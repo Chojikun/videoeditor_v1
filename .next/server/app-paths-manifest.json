@@ -1,11 +1,6 @@
 {
-  "/create-video-story/page": "app/create-video-story/page.js",
   "/dashboard/page": "app/dashboard/page.js",
-  "/gen-image-to-video/page": "app/gen-image-to-video/page.js",
-  "/gen-image/page": "app/gen-image/page.js",
-  "/generate/page": "app/generate/page.js",
+  "/image-lists/page": "app/image-lists/page.js",
   "/page": "app/page.js",
-  "/text-to-image/page": "app/text-to-image/page.js",
-  "/video-lists/page": "app/video-lists/page.js",
-  "/videos/[videoId]/page": "app/videos/[videoId]/page.js"
+  "/text-to-image/page": "app/text-to-image/page.js"
 }
