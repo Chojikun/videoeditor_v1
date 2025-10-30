@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ArrowLeftIcon } from "lucide-react";
-import { VideoStoryCreator } from "@/components/video-story-creator";
+import { VideoStoryCreatorV2 } from "@/components/video-story-creator-v2";
 import { VideoGenerationErrorBoundary } from "@/components/video-error-boundary";
 
 export default async function CreateVideoStoryPage() {
@@ -35,7 +35,7 @@ export default async function CreateVideoStoryPage() {
 
       {/* Main Content */}
       <VideoGenerationErrorBoundary>
-        <VideoStoryCreator />
+        <VideoStoryCreatorV2 />
       </VideoGenerationErrorBoundary>
     </div>
   );

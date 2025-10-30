@@ -175,10 +175,10 @@ export const MultiVideoComposition: React.FC<MultiVideoCompositionProps> = ({
   let currentFrame = 0;
   const clipFrames = clips.map((clip, index) => {
     const startFrame = currentFrame;
-    // Default to 5 seconds per clip if not specified
+    // Default to 8 seconds per clip (standard for fal.ai Veo3 Fast) if not specified
     const clipDuration = clip.endTime && clip.startTime 
       ? clip.endTime - clip.startTime 
-      : 5;
+      : 8;
     const durationInFrames = Math.floor(clipDuration * fps);
     currentFrame += durationInFrames;
     

@@ -27,6 +27,18 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  // Exclude Remotion server-side packages from webpack bundling
+  webpack: (config, { isServer }) => {
+    if (isServer) {
+      // These packages should only be used server-side and not bundled
+      config.externals = config.externals || [];
+      config.externals.push({
+        '@remotion/bundler': 'commonjs @remotion/bundler',
+        '@remotion/renderer': 'commonjs @remotion/renderer',
+      });
+    }
+    return config;
+  },
 };
 
 export default withNextVideo(nextConfig);

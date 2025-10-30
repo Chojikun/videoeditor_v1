@@ -102,3 +102,22 @@ export const createVideoStorySchema = z.object({
 
 // Export TypeScript type for video story
 export type CreateVideoStoryInput = z.infer<typeof createVideoStorySchema>;
+
+// Video scene combination validation schema
+export const combineVideoScenesSchema = z.object({
+  videoTitle: z.string()
+    .min(1, "Video title is required")
+    .max(255, "Video title must be less than 255 characters"),
+  scenes: z.array(
+    z.object({
+      videoUrl: z.string().url("Must be a valid video URL"),
+      prompt: z.string().min(1, "Scene prompt is required"),
+      sceneNumber: z.number().positive("Scene number must be positive"),
+    })
+  ).min(1, "At least one scene is required"),
+  aspectRatio: z.enum(['16:9', '9:16', '1:1']).default('16:9'),
+  resolution: z.enum(['720p', '1080p']).default('720p'),
+});
+
+// Export TypeScript type for combining video scenes
+export type CombineVideoScenesInput = z.infer<typeof combineVideoScenesSchema>;
