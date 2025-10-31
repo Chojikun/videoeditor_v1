@@ -1,0 +1,1092 @@
+# Clerk Billing Integration for Video Editor
+
+## Overview
+This guide covers implementing Clerk billing for B2C SaaS in the video editor application. Clerk billing allows creating subscription plans and managing features for individual users.
+
+## Application Plans
+
+The following subscription plans are available in this application:
+
+- **`free_user_plan`** - Free tier for new users
+- **`basic_plan`** - Basic paid subscription
+- **`growth_plan`** - Mid-tier subscription
+- **`pro_plan`** - Premium subscription
+
+## Application Features
+
+The following features are available to gate functionality:
+
+- **`3_videos_limit`** - Limit to 3 videos (free tier)
+- **`400_credits`** - 400 AI generation credits
+- **`600_credits`** - 600 AI generation credits
+- **`800_credits`** - 800 AI generation credits
+- **`1000_credits`** - 1000 AI generation credits
+- **`ai_video_gen`** - Access to AI video generation
+- **`limited_video_editor`** - Basic video editor features
+- **`unlimited_video_editor`** - Full video editor features
+- **`upload_video`** - Video upload capability
+- **`schedule_upload`** - Scheduled upload capability
+
+## Core Billing Rules
+
+### CRITICAL BILLING RULES - NO EXCEPTIONS
+- **ALWAYS** use Clerk's `has()` method or `<Protect>` component for access control
+- **NEVER** implement custom billing or subscription logic
+- **ALWAYS** check feature/plan access before allowing operations
+- **NEVER** trust client-side checks alone - always verify server-side
+- **ALWAYS** provide clear upgrade paths when users hit plan limits
+- **ALWAYS** use plan and feature identifiers exactly as defined above
+
+## Installation & Setup
+
+Clerk billing is enabled through the Clerk Dashboard at [Billing Settings](https://dashboard.clerk.com/~/billing/settings).
+
+### Required Dependencies
+```bash
+# Clerk billing is included in the main Clerk package
+npm install @clerk/nextjs
+```
+
+### Environment Variables
+No additional environment variables needed beyond existing Clerk setup:
+```env
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=your_key_here
+CLERK_SECRET_KEY=your_secret_key_here
+```
+
+## Access Control Patterns
+
+### Server-Side Access Control - `has()` Method
+
+The `has()` method is available on the `auth` object and returns a boolean indicating if the user has access to a specific plan or feature.
+
+#### Required Imports
+```tsx
+import { auth } from "@clerk/nextjs/server"
+```
+
+#### Checking Plans
+```tsx
+// Check if user has a specific plan
+const { has } = await auth();
+const hasBasicPlan = has({ plan: 'basic_plan' });
+const hasProPlan = has({ plan: 'pro_plan' });
+```
+
+#### Checking Features
+```tsx
+// Check if user has a specific feature
+const { has } = await auth();
+const canGenerateAIVideo = has({ feature: 'ai_video_gen' });
+const hasUnlimitedEditor = has({ feature: 'unlimited_video_editor' });
+```
+
+### Client-Side Access Control - `<Protect>` Component
+
+The `<Protect>` component conditionally renders content based on plan or feature access.
+
+#### Required Imports
+```tsx
+import { Protect } from "@clerk/nextjs"
+```
+
+#### Protecting by Plan
+```tsx
+<Protect
+  plan="pro_plan"
+  fallback={<UpgradePrompt targetPlan="pro_plan" />}
+>
+  <ProFeatureContent />
+</Protect>
+```
+
+#### Protecting by Feature
+```tsx
+<Protect
+  feature="ai_video_gen"
+  fallback={<UpgradePrompt requiredFeature="ai_video_gen" />}
+>
+  <AIVideoGenerator />
+</Protect>
+```
+
+## Implementation Patterns
+
+### Pattern 1: Server Component with Plan/Feature Check
+
+```tsx
+// src/app/dashboard/page.tsx
+import { auth } from "@clerk/nextjs/server"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import Link from "next/link"
+
+export default async function DashboardPage() {
+  const { userId, has } = await auth();
+  
+  if (!userId) {
+    redirect("/");
+  }
+
+  // Check plan access
+  const isFreePlan = has({ plan: 'free_user_plan' });
+  const isBasicPlan = has({ plan: 'basic_plan' });
+  const isGrowthPlan = has({ plan: 'growth_plan' });
+  const isProPlan = has({ plan: 'pro_plan' });
+
+  // Check feature access
+  const canGenerateAIVideo = has({ feature: 'ai_video_gen' });
+  const canUploadVideo = has({ feature: 'upload_video' });
+  const canScheduleUpload = has({ feature: 'schedule_upload' });
+  const hasUnlimitedEditor = has({ feature: 'unlimited_video_editor' });
+
+  // Determine current plan for display
+  const currentPlan = isProPlan ? 'Pro' 
+    : isGrowthPlan ? 'Growth'
+    : isBasicPlan ? 'Basic'
+    : 'Free';
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold">Dashboard</h1>
+          <p className="text-muted-foreground">
+            Current Plan: <Badge variant="secondary">{currentPlan}</Badge>
+          </p>
+        </div>
+        {!isProPlan && (
+          <Link href="/pricing">
+            <Button>Upgrade Plan</Button>
+          </Link>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {/* AI Video Generation Card */}
+        <Card>
+          <CardHeader>
+            <CardTitle>AI Video Generation</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {canGenerateAIVideo ? (
+              <Link href="/generate">
+                <Button className="w-full">Generate Video</Button>
+              </Link>
+            ) : (
+              <div>
+                <p className="text-sm text-muted-foreground mb-2">
+                  Upgrade to access AI video generation
+                </p>
+                <Link href="/pricing">
+                  <Button variant="outline" className="w-full">Upgrade</Button>
+                </Link>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Video Upload Card */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Upload Video</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {canUploadVideo ? (
+              <Link href="/videos/upload">
+                <Button className="w-full">Upload</Button>
+              </Link>
+            ) : (
+              <div>
+                <p className="text-sm text-muted-foreground mb-2">
+                  Upgrade to upload videos
+                </p>
+                <Link href="/pricing">
+                  <Button variant="outline" className="w-full">Upgrade</Button>
+                </Link>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Video Editor Card */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Video Editor</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Link href="/editor">
+              <Button className="w-full">
+                {hasUnlimitedEditor ? 'Full Editor' : 'Basic Editor'}
+              </Button>
+            </Link>
+            {!hasUnlimitedEditor && (
+              <p className="text-xs text-muted-foreground mt-2">
+                Upgrade for unlimited features
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+```
+
+### Pattern 2: Server Action with Feature Validation
+
+```tsx
+// src/lib/actions/video-generation.ts
+"use server"
+
+import { auth } from "@clerk/nextjs/server"
+import { db } from "@/db"
+import { videosTable } from "@/db/schema"
+import { revalidatePath } from "next/navigation"
+
+export async function generateAIVideo(prompt: string) {
+  // 1. Authenticate user
+  const { userId, has } = await auth();
+  
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  // 2. Check feature access
+  const canGenerateAIVideo = has({ feature: 'ai_video_gen' });
+  
+  if (!canGenerateAIVideo) {
+    return {
+      success: false,
+      error: "AI video generation requires an upgraded plan",
+      upgradeRequired: true,
+      requiredFeature: 'ai_video_gen'
+    };
+  }
+
+  // 3. Check credit limit based on plan
+  const credits400 = has({ feature: '400_credits' });
+  const credits600 = has({ feature: '600_credits' });
+  const credits800 = has({ feature: '800_credits' });
+  const credits1000 = has({ feature: '1000_credits' });
+
+  // Determine user's credit limit
+  let creditLimit = 0;
+  if (credits1000) creditLimit = 1000;
+  else if (credits800) creditLimit = 800;
+  else if (credits600) creditLimit = 600;
+  else if (credits400) creditLimit = 400;
+
+  // 4. Check if user has credits remaining (implement your credit tracking logic)
+  const creditsUsed = await getUserCreditsUsed(userId);
+  
+  if (creditsUsed >= creditLimit) {
+    return {
+      success: false,
+      error: "You've reached your credit limit",
+      upgradeRequired: true,
+      currentCredits: creditsUsed,
+      creditLimit: creditLimit
+    };
+  }
+
+  // 5. Proceed with AI video generation
+  try {
+    // Your video generation logic here
+    const generatedVideo = await generateVideoWithAI(prompt);
+
+    // Save to database
+    const [newVideo] = await db
+      .insert(videosTable)
+      .values({
+        userId,
+        title: `AI Generated: ${prompt.slice(0, 50)}`,
+        videoUrl: generatedVideo.url,
+        // ... other fields
+      })
+      .returning();
+
+    // Update credit usage
+    await incrementUserCredits(userId);
+
+    revalidatePath("/dashboard");
+    
+    return {
+      success: true,
+      data: newVideo,
+      creditsRemaining: creditLimit - (creditsUsed + 1)
+    };
+  } catch (error) {
+    console.error("AI video generation failed:", error);
+    throw new Error("Failed to generate video");
+  }
+}
+
+export async function uploadVideo(videoData: any) {
+  const { userId, has } = await auth();
+  
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  // Check upload feature access
+  const canUpload = has({ feature: 'upload_video' });
+  
+  if (!canUpload) {
+    return {
+      success: false,
+      error: "Video upload requires an upgraded plan",
+      upgradeRequired: true,
+      requiredFeature: 'upload_video'
+    };
+  }
+
+  // Check video limit for free users
+  const hasVideoLimit = has({ feature: '3_videos_limit' });
+  
+  if (hasVideoLimit) {
+    const userVideoCount = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(videosTable)
+      .where(eq(videosTable.userId, userId));
+
+    if (userVideoCount[0].count >= 3) {
+      return {
+        success: false,
+        error: "Free plan limited to 3 videos. Upgrade for unlimited storage.",
+        upgradeRequired: true,
+        currentCount: userVideoCount[0].count,
+        limit: 3
+      };
+    }
+  }
+
+  // Proceed with upload
+  try {
+    // Your upload logic here
+    const uploadedVideo = await processVideoUpload(videoData);
+
+    const [newVideo] = await db
+      .insert(videosTable)
+      .values({
+        userId,
+        videoUrl: uploadedVideo.url,
+        // ... other fields
+      })
+      .returning();
+
+    revalidatePath("/videos");
+    
+    return {
+      success: true,
+      data: newVideo
+    };
+  } catch (error) {
+    console.error("Video upload failed:", error);
+    throw new Error("Failed to upload video");
+  }
+}
+
+// Helper functions (implement based on your needs)
+async function getUserCreditsUsed(userId: string): Promise<number> {
+  // Implement your credit tracking logic
+  // Could be stored in a separate credits table or tracked in user metadata
+  return 0;
+}
+
+async function incrementUserCredits(userId: string): Promise<void> {
+  // Implement credit increment logic
+}
+
+async function generateVideoWithAI(prompt: string) {
+  // Your AI generation implementation
+  return { url: '' };
+}
+
+async function processVideoUpload(videoData: any) {
+  // Your upload implementation
+  return { url: '' };
+}
+```
+
+### Pattern 3: Client Component with `<Protect>`
+
+```tsx
+// src/components/video/ai-video-generator.tsx
+"use client"
+
+import { useState, useTransition } from "react"
+import { Protect } from "@clerk/nextjs"
+import { Button } from "@/components/ui/button"
+import { Textarea } from "@/components/ui/textarea"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
+import Link from "next/link"
+import { generateAIVideo } from "@/lib/actions/video-generation"
+
+function UpgradePrompt({ requiredFeature }: { requiredFeature: string }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Upgrade Required</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <Alert>
+          <AlertDescription>
+            AI video generation is available on paid plans. Upgrade to unlock this feature.
+          </AlertDescription>
+        </Alert>
+        <Link href="/pricing">
+          <Button className="w-full">View Plans</Button>
+        </Link>
+      </CardContent>
+    </Card>
+  );
+}
+
+function AIVideoGeneratorContent() {
+  const [prompt, setPrompt] = useState("");
+  const [isPending, startTransition] = useTransition();
+  const [result, setResult] = useState<any>(null);
+
+  function handleGenerate() {
+    if (!prompt.trim()) return;
+
+    startTransition(async () => {
+      try {
+        const result = await generateAIVideo(prompt);
+        setResult(result);
+        
+        if (result.success) {
+          setPrompt(""); // Clear on success
+        }
+      } catch (error) {
+        setResult({
+          success: false,
+          error: "Failed to generate video"
+        });
+      }
+    });
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>AI Video Generator</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div>
+          <Textarea
+            placeholder="Describe the video you want to generate..."
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            disabled={isPending}
+            className="min-h-[120px]"
+          />
+        </div>
+
+        {result && !result.success && (
+          <Alert variant={result.upgradeRequired ? "default" : "destructive"}>
+            <AlertDescription>
+              {result.error}
+              {result.upgradeRequired && (
+                <Link href="/pricing" className="block mt-2">
+                  <Button variant="outline" size="sm">Upgrade Plan</Button>
+                </Link>
+              )}
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {result?.success && (
+          <Alert>
+            <AlertDescription>
+              Video generated successfully! 
+              {result.creditsRemaining !== undefined && (
+                <Badge variant="secondary" className="ml-2">
+                  {result.creditsRemaining} credits remaining
+                </Badge>
+              )}
+            </AlertDescription>
+          </Alert>
+        )}
+
+        <Button 
+          onClick={handleGenerate} 
+          disabled={isPending || !prompt.trim()}
+          className="w-full"
+        >
+          {isPending ? "Generating..." : "Generate Video"}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+export function AIVideoGenerator() {
+  return (
+    <Protect
+      feature="ai_video_gen"
+      fallback={<UpgradePrompt requiredFeature="ai_video_gen" />}
+    >
+      <AIVideoGeneratorContent />
+    </Protect>
+  );
+}
+```
+
+### Pattern 4: Pricing Page Component
+
+```tsx
+// src/app/pricing/page.tsx
+import { PricingTable } from '@clerk/nextjs'
+
+export default function PricingPage() {
+  return (
+    <div className="container mx-auto py-12">
+      <div className="max-w-6xl mx-auto space-y-8">
+        <div className="text-center space-y-4">
+          <h1 className="text-4xl font-bold">Choose Your Plan</h1>
+          <p className="text-xl text-muted-foreground">
+            Unlock powerful video editing and AI generation features
+          </p>
+        </div>
+
+        {/* Clerk's built-in pricing table */}
+        <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '0 1rem' }}>
+          <PricingTable />
+        </div>
+
+        {/* Optional: Custom feature comparison */}
+        <div className="mt-12">
+          <h2 className="text-2xl font-bold text-center mb-6">Feature Comparison</h2>
+          {/* Add your custom feature comparison table here */}
+        </div>
+      </div>
+    </div>
+  );
+}
+```
+
+### Pattern 5: Video Editor with Feature-Based UI
+
+```tsx
+// src/app/editor/page.tsx
+import { auth } from "@clerk/nextjs/server"
+import { Protect } from "@clerk/nextjs"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import Link from "next/link"
+
+export default async function VideoEditorPage() {
+  const { userId, has } = await auth();
+  
+  if (!userId) {
+    redirect("/");
+  }
+
+  const hasUnlimitedEditor = has({ feature: 'unlimited_video_editor' });
+  const hasLimitedEditor = has({ feature: 'limited_video_editor' });
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold">Video Editor</h1>
+          <p className="text-muted-foreground">
+            {hasUnlimitedEditor ? (
+              <Badge variant="default">Unlimited Features</Badge>
+            ) : hasLimitedEditor ? (
+              <Badge variant="secondary">Basic Features</Badge>
+            ) : (
+              <Badge variant="outline">Limited Access</Badge>
+            )}
+          </p>
+        </div>
+        {!hasUnlimitedEditor && (
+          <Link href="/pricing">
+            <Button>Unlock Full Editor</Button>
+          </Link>
+        )}
+      </div>
+
+      {/* Basic editor features - available to all */}
+      <div className="space-y-4">
+        <h2 className="text-xl font-semibold">Basic Features</h2>
+        {/* Basic editing tools */}
+      </div>
+
+      {/* Advanced features - requires unlimited_video_editor */}
+      <Protect
+        feature="unlimited_video_editor"
+        fallback={
+          <div className="border rounded-lg p-6 text-center space-y-4">
+            <h3 className="text-lg font-semibold">Advanced Features Locked</h3>
+            <p className="text-muted-foreground">
+              Upgrade to Pro plan to unlock advanced editing features
+            </p>
+            <Link href="/pricing">
+              <Button>Upgrade to Pro</Button>
+            </Link>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <h2 className="text-xl font-semibold">Advanced Features</h2>
+          {/* Advanced editing tools */}
+        </div>
+      </Protect>
+    </div>
+  );
+}
+```
+
+## Upgrade Prompt Components
+
+### Reusable Upgrade Prompt
+```tsx
+// src/components/billing/upgrade-prompt.tsx
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import Link from "next/link"
+
+interface UpgradePromptProps {
+  title?: string;
+  description?: string;
+  requiredFeature?: string;
+  targetPlan?: 'basic_plan' | 'growth_plan' | 'pro_plan';
+}
+
+export function UpgradePrompt({ 
+  title = "Upgrade Required",
+  description = "This feature is available on paid plans.",
+  requiredFeature,
+  targetPlan
+}: UpgradePromptProps) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <Alert>
+          <AlertDescription>{description}</AlertDescription>
+        </Alert>
+        
+        {requiredFeature && (
+          <p className="text-sm text-muted-foreground">
+            Required feature: <code className="text-xs bg-muted px-2 py-1 rounded">{requiredFeature}</code>
+          </p>
+        )}
+        
+        {targetPlan && (
+          <p className="text-sm text-muted-foreground">
+            Recommended plan: <strong>{targetPlan.replace('_', ' ').toUpperCase()}</strong>
+          </p>
+        )}
+
+        <Link href="/pricing">
+          <Button className="w-full">View Plans & Pricing</Button>
+        </Link>
+      </CardContent>
+    </Card>
+  );
+}
+```
+
+### Credit Usage Display
+```tsx
+// src/components/billing/credit-display.tsx
+"use client"
+
+import { Badge } from "@/components/ui/badge"
+import { Progress } from "@/components/ui/progress"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import Link from "next/link"
+import { Button } from "@/components/ui/button"
+
+interface CreditDisplayProps {
+  creditsUsed: number;
+  creditLimit: number;
+}
+
+export function CreditDisplay({ creditsUsed, creditLimit }: CreditDisplayProps) {
+  const percentage = (creditsUsed / creditLimit) * 100;
+  const isLow = percentage >= 80;
+  const isExhausted = creditsUsed >= creditLimit;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg">AI Generation Credits</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-muted-foreground">Usage</span>
+          <Badge variant={isExhausted ? "destructive" : isLow ? "secondary" : "default"}>
+            {creditsUsed} / {creditLimit}
+          </Badge>
+        </div>
+
+        <Progress value={percentage} className="h-2" />
+
+        {isLow && !isExhausted && (
+          <p className="text-sm text-amber-600">
+            You're running low on credits. Consider upgrading for more.
+          </p>
+        )}
+
+        {isExhausted && (
+          <div className="space-y-2">
+            <p className="text-sm text-destructive">
+              You've used all your credits for this billing period.
+            </p>
+            <Link href="/pricing">
+              <Button variant="outline" size="sm" className="w-full">
+                Upgrade for More Credits
+              </Button>
+            </Link>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+```
+
+## Best Practices
+
+### 1. Always Check Server-Side
+```tsx
+// ✅ CORRECT: Check access in server action
+export async function performAction() {
+  const { userId, has } = await auth();
+  
+  if (!userId) throw new Error("Unauthorized");
+  
+  if (!has({ feature: 'required_feature' })) {
+    return { success: false, error: "Upgrade required" };
+  }
+  
+  // Proceed with action
+}
+
+// ❌ WRONG: Trusting only client-side check
+"use client"
+export function ClientComponent() {
+  // Client check can be bypassed
+  if (!hasFeature) return <UpgradePrompt />;
+  
+  // Calling unprotected server action
+  await unsafeAction(); // This should check server-side!
+}
+```
+
+### 2. Provide Clear Upgrade Paths
+```tsx
+// ✅ CORRECT: Clear upgrade messaging with action
+<Alert>
+  <AlertDescription>
+    This feature requires the Pro plan.
+    <Link href="/pricing" className="block mt-2">
+      <Button size="sm">Upgrade to Pro</Button>
+    </Link>
+  </AlertDescription>
+</Alert>
+
+// ❌ WRONG: Vague error without guidance
+<Alert>
+  <AlertDescription>Access denied</AlertDescription>
+</Alert>
+```
+
+### 3. Handle Plan Limits Gracefully
+```tsx
+// ✅ CORRECT: Show progress and upgrade option
+if (videoCount >= limit) {
+  return {
+    success: false,
+    error: `You've reached your ${limit} video limit on the Free plan.`,
+    upgradeRequired: true,
+    currentCount: videoCount,
+    limit: limit
+  };
+}
+
+// ❌ WRONG: Hard error with no context
+if (videoCount >= limit) {
+  throw new Error("Limit reached");
+}
+```
+
+### 4. Feature Detection Pattern
+```tsx
+// ✅ CORRECT: Detect multiple feature tiers
+const { has } = await auth();
+
+// Check credit tiers in order
+let creditLimit = 0;
+if (has({ feature: '1000_credits' })) creditLimit = 1000;
+else if (has({ feature: '800_credits' })) creditLimit = 800;
+else if (has({ feature: '600_credits' })) creditLimit = 600;
+else if (has({ feature: '400_credits' })) creditLimit = 400;
+
+// ❌ WRONG: Checking only one feature
+const has400 = has({ feature: '400_credits' });
+const creditLimit = has400 ? 400 : 0; // Misses other tiers
+```
+
+## Middleware Protection (Optional)
+
+If you want to protect entire routes based on plans/features:
+
+```tsx
+// src/middleware.ts
+import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+
+const isProtectedRoute = createRouteMatcher([
+  "/dashboard(.*)",
+  "/editor(.*)",
+  "/generate(.*)",
+]);
+
+const isPremiumRoute = createRouteMatcher([
+  "/editor/advanced(.*)",
+  "/generate/ai(.*)",
+]);
+
+export default clerkMiddleware(async (auth, req) => {
+  // Basic authentication
+  if (isProtectedRoute(req)) {
+    await auth.protect();
+  }
+
+  // Feature-based protection
+  if (isPremiumRoute(req)) {
+    const { has } = await auth();
+    
+    // Check for premium features
+    if (!has({ feature: 'ai_video_gen' }) && req.nextUrl.pathname.startsWith('/generate/ai')) {
+      return Response.redirect(new URL('/pricing', req.url));
+    }
+    
+    if (!has({ feature: 'unlimited_video_editor' }) && req.nextUrl.pathname.startsWith('/editor/advanced')) {
+      return Response.redirect(new URL('/pricing', req.url));
+    }
+  }
+});
+
+export const config = {
+  matcher: ["/((?!.*\\..*|_next).*)", "/", "/(api|trpc)(.*)"],
+};
+```
+
+## Error Handling
+
+### Custom Billing Error Types
+```tsx
+// src/lib/errors/billing.ts
+export class BillingError extends Error {
+  constructor(
+    message: string,
+    public code: 
+      | 'PLAN_REQUIRED'
+      | 'FEATURE_REQUIRED'
+      | 'CREDIT_LIMIT'
+      | 'VIDEO_LIMIT'
+      | 'UPGRADE_REQUIRED'
+  ) {
+    super(message);
+    this.name = 'BillingError';
+  }
+}
+
+export function handleBillingError(error: unknown) {
+  if (error instanceof BillingError) {
+    return {
+      success: false,
+      error: error.message,
+      code: error.code,
+      upgradeRequired: true
+    };
+  }
+  
+  return {
+    success: false,
+    error: "An unexpected error occurred",
+    upgradeRequired: false
+  };
+}
+```
+
+## Testing Billing Features
+
+### Development Mode
+When using Clerk's development gateway:
+- Test all plans and features in development
+- Switch between plans to test access control
+- Verify upgrade prompts work correctly
+- Test credit limits and video limits
+
+### Production Considerations
+- Use separate Stripe account for production
+- Test upgrade flows thoroughly
+- Monitor billing webhook events
+- Implement proper error logging for billing issues
+
+## Forbidden Patterns
+
+### ❌ Never Trust Client-Side Checks Alone
+```tsx
+// ❌ WRONG: Only client-side check
+"use client"
+export function VideoUpload() {
+  const canUpload = useFeatureCheck('upload_video'); // Client-side only
+  
+  if (!canUpload) return <UpgradePrompt />;
+  
+  // User can bypass this and call server action directly
+  return <UploadForm />;
+}
+
+// ✅ CORRECT: Server-side validation
+export async function uploadVideo(data: any) {
+  const { has } = await auth();
+  
+  if (!has({ feature: 'upload_video' })) {
+    return { success: false, error: "Upgrade required" };
+  }
+  
+  // Safe to proceed
+}
+```
+
+### ❌ Never Hardcode Plan/Feature Names
+```tsx
+// ❌ WRONG: Magic strings
+if (has({ plan: 'pro' })) { } // Wrong plan name
+if (has({ feature: 'ai_gen' })) { } // Wrong feature name
+
+// ✅ CORRECT: Use exact identifiers
+if (has({ plan: 'pro_plan' })) { }
+if (has({ feature: 'ai_video_gen' })) { }
+
+// ✅ BETTER: Use constants
+const PLANS = {
+  FREE: 'free_user_plan',
+  BASIC: 'basic_plan',
+  GROWTH: 'growth_plan',
+  PRO: 'pro_plan',
+} as const;
+
+const FEATURES = {
+  AI_VIDEO_GEN: 'ai_video_gen',
+  UPLOAD_VIDEO: 'upload_video',
+  UNLIMITED_EDITOR: 'unlimited_video_editor',
+  // ... etc
+} as const;
+
+if (has({ plan: PLANS.PRO })) { }
+```
+
+### ❌ Never Bypass Billing Checks
+```tsx
+// ❌ WRONG: Admin override without proper checks
+export async function adminUpload(data: any) {
+  // Skipping billing checks entirely
+  return await processUpload(data);
+}
+
+// ✅ CORRECT: Even admins should have proper plan access
+export async function adminUpload(data: any) {
+  const { userId, has } = await auth();
+  
+  // Admins should have proper plans/features assigned
+  if (!has({ feature: 'upload_video' })) {
+    throw new Error("Invalid access - contact administrator");
+  }
+  
+  return await processUpload(data);
+}
+```
+
+## Integration with Existing Video Editor Features
+
+### Video List Creation with Plan Limits
+```tsx
+// src/lib/actions/video-lists.ts
+"use server"
+
+import { auth } from "@clerk/nextjs/server"
+import { db } from "@/db"
+import { videoListsTable } from "@/db/schema"
+import { eq, sql } from "drizzle-orm"
+
+export async function createVideoList(input: CreateVideoListInput) {
+  const { userId, has } = await auth();
+  
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  // Check if user has video limit (free plan)
+  const hasVideoLimit = has({ feature: '3_videos_limit' });
+  
+  if (hasVideoLimit) {
+    // Count existing video lists
+    const listCount = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(videoListsTable)
+      .where(eq(videoListsTable.userId, userId));
+
+    if (listCount[0].count >= 3) {
+      return {
+        success: false,
+        error: "Free plan is limited to 3 video lists. Upgrade for unlimited lists.",
+        upgradeRequired: true,
+        currentCount: listCount[0].count,
+        limit: 3
+      };
+    }
+  }
+
+  // Proceed with creation
+  const validatedInput = createVideoListSchema.parse(input);
+
+  const [newList] = await db
+    .insert(videoListsTable)
+    .values({
+      userId,
+      title: validatedInput.title,
+      description: validatedInput.description,
+    })
+    .returning();
+
+  revalidatePath("/dashboard");
+  
+  return { success: true, data: newList };
+}
+```
+
+## Required Dependencies
+
+All billing functionality is included in the main Clerk package:
+- `@clerk/nextjs` - Clerk Next.js SDK with billing support
+
+No additional packages required for billing features.
+
+## Summary
+
+This rule ensures:
+- ✅ Consistent billing checks across the application
+- ✅ Proper server-side validation of plans and features
+- ✅ Clear upgrade paths for users
+- ✅ Integration with existing video editor features
+- ✅ Type-safe plan and feature identifiers
+- ✅ Graceful handling of plan limits
+- ✅ Security through server-side enforcement
+
+By following these patterns, all billing implementations will be secure, user-friendly, and aligned with the application's architecture.

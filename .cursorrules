@@ -23,6 +23,13 @@ In addition to these core rules, the following feature-specific rules are availa
 
 **Note**: To access the fal.ai rules, use the `fetch_rules` tool with the rule names above.
 
+### Billing & Subscriptions Rules
+- **`clerk-billing`** - Clerk billing integration for B2C SaaS subscriptions
+  - Use when: Implementing subscription plans, payment flows, feature gating, or credit limits
+  - Key features: Plan management, feature access control, upgrade flows, credit tracking
+  - Plans: `free_user_plan`, `basic_plan`, `growth_plan`, `pro_plan`
+  - Features: Video limits, credit tiers, AI generation, editor access, upload capabilities
+
 ## UI Framework - shadcn/ui
 
 ### CRITICAL UI RULES - NO EXCEPTIONS
