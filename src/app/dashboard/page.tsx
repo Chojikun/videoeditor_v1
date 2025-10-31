@@ -52,6 +52,11 @@ export default async function DashboardPage() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <Link href="/pricing">
+          <Button variant="ghost" className="gap-2">
+            View Plans & Pricing
+          </Button>
+        </Link>
       </div>
 
       {/* Header */}
