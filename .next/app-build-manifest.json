@@ -16,6 +16,21 @@
       "static/chunks/main-app.js",
       "static/chunks/app/dashboard/page.js"
     ],
+    "/create-video-story/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/create-video-story/page.js"
+    ],
+    "/storytelling/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/storytelling/page.js"
+    ],
+    "/video-lists/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/video-lists/page.js"
+    ],
     "/image-lists/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",

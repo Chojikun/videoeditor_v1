@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { VideoIcon, SparklesIcon, ImageIcon, UploadIcon, BotIcon, UserIcon, FilmIcon, Share2Icon, ListIcon } from "lucide-react";
+import { VideoIcon, SparklesIcon, ImageIcon, UploadIcon, BotIcon, UserIcon, FilmIcon, Share2Icon, ListIcon, BookOpenIcon } from "lucide-react";
 import { db } from "@/db";
 import { Video } from "@/db/schema";
 import { VideoUploadForm } from "@/components/forms/video-upload-form";
@@ -139,6 +139,16 @@ export default async function DashboardPage() {
               <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-orange-400/20 via-amber-400/20 to-orange-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
             </Button>
           </Link>
+          <Link href="/storytelling">
+            <Button 
+              size="lg" 
+              className="gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-lg hover:shadow-emerald-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group"
+            >
+              <BookOpenIcon className="h-4 w-4 animate-pulse" />
+              + AI Generate Storytelling
+              <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-emerald-400/20 via-teal-400/20 to-emerald-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
+            </Button>
+          </Link>
         </div>
       </div>
 
@@ -207,6 +217,12 @@ export default async function DashboardPage() {
               <Button className="gap-2" variant="outline">
                 <FilmIcon className="h-4 w-4" />
                 Create Video Story
+              </Button>
+            </Link>
+            <Link href="/storytelling">
+              <Button className="gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white">
+                <BookOpenIcon className="h-4 w-4" />
+                AI Generate Storytelling
               </Button>
             </Link>
           </div>

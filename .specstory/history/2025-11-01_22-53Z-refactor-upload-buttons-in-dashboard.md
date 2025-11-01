@@ -120,7 +120,261 @@ Lines added: 30, lines removed: undefined
 
 ---
 
+<think><details><summary>Thought Process</summary>
+Good! Now I need to remove the separate Upload Image and Upload Video buttons from the header section (lines 72-135 in the original). Let me do that now.</details></think>
 
+---
+
+Now I'll remove the separate upload buttons from the header section:
+
+---
+
+<tool-use data-tool-type="write" data-tool-name="search_replace">
+
+<details><summary>Tool use: **code_edit** • Edit file: /Users/edwin/videoeditor_v1/src/app/dashboard/page.tsx</summary>
+
+**Chunk 1**
+Lines added: undefined, lines removed: 12
+
+```diff
+@@ -100,16 +100,4 @@
+          &lt;/div&gt;
+          &lt;div className=&quot;flex flex-col space-y-2 md:flex-row md:space-y-0 md:space-x-3&quot;&gt;
+-           &lt;ImageUploadForm 
+-             triggerButton={
+-               &lt;Button 
+-                 size=&quot;lg&quot; 
+-                 className=&quot;gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-lg hover:shadow-emerald-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group&quot;
+-               &gt;
+-                 &lt;ImagePlusIcon className=&quot;h-4 w-4 animate-pulse&quot; /&gt;
+-                 + Upload Image
+-                 &lt;div className=&quot;absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-emerald-400/20 via-teal-400/20 to-emerald-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl&quot; /&gt;
+-               &lt;/Button&gt;
+-             }
+-           /&gt;
+            &lt;Link href=&quot;/text-to-image&quot;&gt;
+              &lt;Button 
+```
+
+**Chunk 2**
+Lines added: undefined, lines removed: 12
+
+```diff
+@@ -152,16 +140,4 @@
+              &lt;/Button&gt;
+            &lt;/Link&gt;
+-           &lt;VideoUploadForm 
+-             triggerButton={
+-               &lt;Button 
+-                 size=&quot;lg&quot; 
+-                 className=&quot;gap-2 bg-green-600 hover:bg-green-700 text-white shadow-lg hover:shadow-green-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group&quot;
+-               &gt;
+-                 &lt;UploadIcon className=&quot;h-4 w-4 animate-pulse&quot; /&gt;
+-                 + Upload Video
+-                 &lt;div className=&quot;absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-green-400/20 via-emerald-400/20 to-green-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl&quot; /&gt;
+-               &lt;/Button&gt;
+-             }
+-           /&gt;
+          &lt;/div&gt;
+        &lt;/div&gt;
+```
+
+</details>
+
+</tool-use>
+
+---
+
+<think><details><summary>Thought Process</summary>
+Good! Now I also need to update the "Your Videos" section buttons (around line 182-221) to remove the duplicate Upload Image and Upload Video buttons there as well. Let me do that.</details></think>
+
+---
+
+Now I'll also remove the duplicate upload buttons from the "Your Videos" section:
+
+---
+
+<tool-use data-tool-type="write" data-tool-name="search_replace">
+
+<details><summary>Tool use: **code_edit** • Edit file: /Users/edwin/videoeditor_v1/src/app/dashboard/page.tsx</summary>
+
+**Chunk 1**
+Lines added: undefined, lines removed: 8
+
+```diff
+@@ -186,12 +186,4 @@
+            &lt;h2 className=&quot;text-2xl font-semibold tracking-tight&quot;&gt;Your Videos&lt;/h2&gt;
+            &lt;div className=&quot;flex gap-3&quot;&gt;
+-             &lt;ImageUploadForm 
+-               triggerButton={
+-                 &lt;Button className=&quot;gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white&quot;&gt;
+-                   &lt;ImagePlusIcon className=&quot;h-4 w-4&quot; /&gt;
+-                   Upload Image
+-                 &lt;/Button&gt;
+-               }
+-             /&gt;
+              &lt;Link href=&quot;/text-to-image&quot;&gt;
+                &lt;Button className=&quot;gap-2 bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-700 hover:to-purple-700 text-white&quot;&gt;
+```
+
+**Chunk 2**
+Lines added: undefined, lines removed: 8
+
+```diff
+@@ -218,12 +210,4 @@
+                &lt;/Button&gt;
+              &lt;/Link&gt;
+-             &lt;VideoUploadForm 
+-               triggerButton={
+-                 &lt;Button className=&quot;gap-2&quot; variant=&quot;outline&quot;&gt;
+-                   &lt;UploadIcon className=&quot;h-4 w-4&quot; /&gt;
+-                   Upload Video
+-                 &lt;/Button&gt;
+-               }
+-             /&gt;
+            &lt;/div&gt;
+          &lt;/div&gt;
+```
+
+</details>
+
+</tool-use>
+
+---
+
+<think><details><summary>Thought Process</summary>
+Perfect! Now I need to remove the `ImagePlusIcon` import since it's no longer used. Let me check if it's still being used anywhere in the file or if I should remove it from the imports.</details></think>
+
+---
+
+Now let me remove the unused `ImagePlusIcon` import:
+
+---
+
+<tool-use data-tool-type="write" data-tool-name="search_replace">
+
+<details><summary>Tool use: **code_edit** • Edit file: /Users/edwin/videoeditor_v1/src/app/dashboard/page.tsx</summary>
+
+**Chunk 1**
+Lines added: 1, lines removed: 1
+
+```diff
+@@ -6,5 +6,5 @@
+  import { Separator } from &quot;@/components/ui/separator&quot;;
+  import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from &quot;@/components/ui/dropdown-menu&quot;;
+- import { VideoIcon, SparklesIcon, ImageIcon, UploadIcon, BotIcon, UserIcon, FilmIcon, Share2Icon, ListIcon, ImagePlusIcon } from &quot;lucide-react&quot;;
++ import { VideoIcon, SparklesIcon, ImageIcon, UploadIcon, BotIcon, UserIcon, FilmIcon, Share2Icon, ListIcon } from &quot;lucide-react&quot;;
+  import { db } from &quot;@/db&quot;;
+  import { Video } from &quot;@/db/schema&quot;;
+```
+
+</details>
+
+</tool-use>
+
+---
+
+<think><details><summary>Thought Process</summary>
+Great! Now let me check for any linting errors in the file to make sure everything is correct.</details></think>
+
+---
+
+Now let me check for any linting errors:
+
+---
+
+<tool-use data-tool-type="generic" data-tool-name="read_lints">
+<details>
+          <summary>Tool use: **read_lints** • Read lints for 1 file</summary>
+      
+Lint paths:
+
+- `/Users/edwin/videoeditor_v1/src/app/dashboard/page.tsx`
+
+Lint results
+
+
+**No lint errors found**
+</details>
+</tool-use>
+
+---
+
+<think><details><summary>Thought Process</summary>
+Perfect! No linting errors. Let me verify that the refactored code is correct by reading the relevant section to make sure the Upload dropdown is properly implemented.</details></think>
+
+---
+
+Perfect! Let me verify the changes by reading the updated section:
+
+---
+
+<tool-use data-tool-type="read" data-tool-name="read_file">
+<details><summary>Tool use: **read_file** • Read file: /Users/edwin/videoeditor_v1/src/app/dashboard/page.tsx</summary>
+
+</details>
+</tool-use>
+
+---
+
+<think><details><summary>Thought Process</summary>
+
+
+
+
+Perfect! The refactoring is complete. Let me summarize what I did:
+
+1. Created a new "Upload" dropdown menu on the top left with a blue gradient button
+2. The dropdown has two menu items:
+   - "Image" - which triggers the ImageUploadForm
+   - "Video" - which triggers the VideoUploadForm
+3. Removed the separate "+Upload Image" button from the header
+4. Removed the separate "+Upload Video" button from the header
+5. Removed the duplicate upload buttons from the "Your Videos" section
+6. Removed the unused `ImagePlusIcon` import
+
+The implementation follows all the rules:
+- ✅ Uses shadcn/ui components only (DropdownMenu, Button)
+- ✅ No custom UI components created
+- ✅ Proper styling with Tailwind classes
+- ✅ Positioned on the top left as requested
+- ✅ Combines both upload functions into a single dropdown
+
+The refactoring is complete and there are no linting errors.</details></think>
+
+---
+
+Excellent! I've successfully refactored the Dashboard as requested. Here's what I did:
+
+## Changes Made:
+
+### 1. **Created a New "Upload" Dropdown Menu (Top Left)**
+- Added a new dropdown menu at the top left with an attractive blue gradient button
+- The button displays "Upload" with an upload icon
+- Contains two menu items:
+  - **Image** - Triggers the image upload form
+  - **Video** - Triggers the video upload form
+
+### 2. **Removed Separate Upload Buttons**
+- Removed the "+Upload Image" button from the header section
+- Removed the "+Upload Video" button from the header section
+- Removed duplicate upload buttons from the "Your Videos" section
+
+### 3. **Clean Code**
+- Removed unused `ImagePlusIcon` import
+- No linting errors
+
+## Key Features:
+
+✅ **Unified Upload Experience**: Both image and video uploads are now accessible from a single, prominent dropdown on the top left
+
+✅ **Clean UI**: Reduced clutter by removing duplicate upload buttons while maintaining all functionality
+
+✅ **shadcn/ui Components**: Uses only `DropdownMenu`, `DropdownMenuContent`, `DropdownMenuItem`, and `Button` from shadcn/ui
+
+✅ **Attractive Design**: The Upload button features a blue-to-cyan gradient with a shadow for visual prominence
+
+The refactoring is complete and all functionality is preserved! Users can now click the "Upload" button on the top left and choose between "Image" or "Video" from the dropdown menu.
 
 ---
 
