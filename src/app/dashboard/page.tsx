@@ -9,6 +9,7 @@ import { VideoIcon, SparklesIcon, ImageIcon, UploadIcon, BotIcon, UserIcon, Film
 import { db } from "@/db";
 import { Video } from "@/db/schema";
 import { VideoUploadForm } from "@/components/forms/video-upload-form";
+import { ImageUploadForm } from "@/components/forms/image-upload-form";
 
 export default async function DashboardPage() {
   const { userId } = await auth();
@@ -30,6 +31,36 @@ export default async function DashboardPage() {
     <div className="container mx-auto p-6 space-y-8">
       {/* Quick Navigation */}
       <div className="flex items-center gap-3">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="default" className="gap-2 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white shadow-lg">
+              <UploadIcon className="h-4 w-4" />
+              Upload
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuItem asChild>
+              <ImageUploadForm 
+                triggerButton={
+                  <button className="cursor-pointer w-full flex items-center gap-2 px-2 py-1.5 text-sm hover:bg-accent rounded-sm">
+                    <ImageIcon className="h-4 w-4" />
+                    Image
+                  </button>
+                }
+              />
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <VideoUploadForm 
+                triggerButton={
+                  <button className="cursor-pointer w-full flex items-center gap-2 px-2 py-1.5 text-sm hover:bg-accent rounded-sm">
+                    <VideoIcon className="h-4 w-4" />
+                    Video
+                  </button>
+                }
+              />
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" className="gap-2">
@@ -108,18 +139,6 @@ export default async function DashboardPage() {
               <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-orange-400/20 via-amber-400/20 to-orange-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
             </Button>
           </Link>
-          <VideoUploadForm 
-            triggerButton={
-              <Button 
-                size="lg" 
-                className="gap-2 bg-green-600 hover:bg-green-700 text-white shadow-lg hover:shadow-green-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group"
-              >
-                <UploadIcon className="h-4 w-4 animate-pulse" />
-                + Upload Video
-                <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-green-400/20 via-emerald-400/20 to-green-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
-              </Button>
-            }
-          />
         </div>
       </div>
 
@@ -190,14 +209,6 @@ export default async function DashboardPage() {
                 Create Video Story
               </Button>
             </Link>
-            <VideoUploadForm 
-              triggerButton={
-                <Button className="gap-2" variant="outline">
-                  <UploadIcon className="h-4 w-4" />
-                  Upload Video
-                </Button>
-              }
-            />
           </div>
         </div>
 

@@ -2,11 +2,13 @@ import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { ArrowLeft, ImageIcon, Trash2, Download } from "lucide-react";
+import { ImageIcon, ArrowLeftIcon, ImagePlusIcon } from "lucide-react";
 import { db } from "@/db";
-import { GeneratedImage } from "@/db/image-schema";
+import { Image } from "@/db/image-schema";
+import { ImageUploadForm } from "@/components/forms/image-upload-form";
+import { DeleteImageButton } from "@/components/delete-image-button";
 
 export default async function ImageListsPage() {
   const { userId } = await auth();
@@ -18,74 +20,62 @@ export default async function ImageListsPage() {
   // Connect to database
   await db();
 
-  // Fetch all generated images for the user from GCP
-  const userImages = await GeneratedImage.find({ userId })
-    .sort({ createdAt: -1 })
-    .lean()
+  // Fetch all user images using Mongoose
+  const userImages = await Image.find({ userId })
+    .sort({ createdAt: -1 }) // Sort by createdAt descending
+    .lean() // Convert to plain JavaScript objects for better performance
     .exec();
-
-  // Calculate total file size
-  const totalSize = userImages.reduce((acc, img) => acc + (img.fileSize || 0), 0);
-  const totalSizeMB = (totalSize / (1024 * 1024)).toFixed(2);
 
   return (
     <div className="container mx-auto p-6 space-y-8">
       {/* Header */}
-      <div className="flex flex-col space-y-4">
+      <div className="flex flex-col space-y-4 md:flex-row md:items-center md:justify-between md:space-y-0">
         <div className="flex items-center gap-4">
           <Link href="/dashboard">
-            <Button variant="ghost" size="sm" className="gap-2">
-              <ArrowLeft className="h-4 w-4" />
+            <Button variant="outline" size="sm">
+              <ArrowLeftIcon className="h-4 w-4 mr-2" />
               Back to Dashboard
             </Button>
           </Link>
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Your Images</h1>
+            <p className="text-muted-foreground">
+              Manage your uploaded images from GCP Storage.
+            </p>
+          </div>
         </div>
-        
-        <div className="flex flex-col space-y-2">
-          <h1 className="text-3xl font-bold tracking-tight">Image Lists</h1>
-          <p className="text-muted-foreground">
-            Manage your AI-generated images stored in Google Cloud Storage.
-          </p>
-        </div>
+        <ImageUploadForm 
+          triggerButton={
+            <Button size="lg" className="gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white">
+              <ImagePlusIcon className="h-4 w-4" />
+              Upload New Image
+            </Button>
+          }
+        />
       </div>
 
       <Separator />
 
       {/* Stats */}
-      <div className="grid gap-4 md:grid-cols-2 max-w-4xl">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Images</CardTitle>
-            <ImageIcon className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{userImages.length}</div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Storage Used</CardTitle>
-            <ImageIcon className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{totalSizeMB} MB</div>
-          </CardContent>
-        </Card>
-      </div>
+      <Card className="max-w-xs">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+          <CardTitle className="text-sm font-medium">Total Images</CardTitle>
+          <ImageIcon className="h-4 w-4 text-muted-foreground" />
+        </CardHeader>
+        <CardContent>
+          <div className="text-2xl font-bold">
+            {userImages.length}
+          </div>
+          <p className="text-xs text-muted-foreground mt-1">
+            Stored in GCP: {userImages[0]?.gcpFolderPath || `images/${userId}`}
+          </p>
+        </CardContent>
+      </Card>
 
       {/* Images Grid */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-semibold tracking-tight">Your Generated Images</h2>
-          <Link href="/text-to-image">
-            <Button className="gap-2">
-              <ImageIcon className="h-4 w-4" />
-              Generate New Image
-            </Button>
-          </Link>
-        </div>
-
+        <h2 className="text-2xl font-semibold tracking-tight">Image Gallery</h2>
+        
         {userImages.length === 0 ? (
           <Card className="flex flex-col items-center justify-center py-12">
             <CardContent className="text-center space-y-4">
@@ -93,87 +83,82 @@ export default async function ImageListsPage() {
               <div>
                 <h3 className="text-lg font-semibold">No images yet</h3>
                 <p className="text-muted-foreground">
-                  Generate your first AI image to get started.
+                  Upload your first image to get started.
                 </p>
               </div>
-              <Link href="/text-to-image">
-                <Button className="mt-4">Generate Image</Button>
-              </Link>
+              <ImageUploadForm 
+                triggerButton={
+                  <Button className="gap-2">
+                    <ImagePlusIcon className="h-4 w-4" />
+                    Upload Image
+                  </Button>
+                }
+              />
             </CardContent>
           </Card>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {userImages.map((image) => (
-              <Card key={image._id.toString()} className="overflow-hidden group hover:shadow-lg transition-shadow">
-                <div className="relative aspect-square">
-                  <img
-                    src={image.imageUrl || ''}
-                    alt={image.prompt}
-                    className="w-full h-full object-cover"
+              <Card key={image._id.toString()} className="hover:shadow-lg transition-shadow overflow-hidden group">
+                <div className="relative aspect-video overflow-hidden bg-muted">
+                  <img 
+                    src={image.imageUrl} 
+                    alt={image.title || image.originalFileName}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
-                  <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                    <a
-                      href={image.imageUrl || ''}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      download
-                    >
-                      <Button size="sm" variant="secondary" className="gap-2">
-                        <Download className="h-4 w-4" />
-                        Download
-                      </Button>
-                    </a>
+                  <div className="absolute top-2 right-2">
+                    <DeleteImageButton imageId={image._id.toString()} />
                   </div>
                 </div>
                 <CardHeader>
-                  <CardTitle className="text-sm line-clamp-2">
-                    {image.prompt}
+                  <CardTitle className="line-clamp-1">
+                    {image.title || image.originalFileName}
                   </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-                    {image.width && image.height && (
-                      <span className="px-2 py-1 bg-gray-100 rounded">
-                        {image.width}x{image.height}
-                      </span>
-                    )}
-                    {image.imageSize && (
-                      <span className="px-2 py-1 bg-gray-100 rounded">
-                        {image.imageSize}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span>
-                      {new Date(image.createdAt).toLocaleDateString()}
-                    </span>
-                    {image.fileSize && (
-                      <span>
-                        {(image.fileSize / (1024 * 1024)).toFixed(2)} MB
-                      </span>
-                    )}
-                  </div>
-                  {image.seed && (
-                    <div className="text-xs text-muted-foreground">
-                      Seed: {image.seed}
-                    </div>
+                  {image.description && (
+                    <CardDescription className="line-clamp-2">
+                      {image.description}
+                    </CardDescription>
                   )}
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2 text-sm text-muted-foreground">
+                    <div className="flex justify-between">
+                      <span>Size:</span>
+                      <span className="font-medium">{(image.fileSize / 1024).toFixed(2)} KB</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Type:</span>
+                      <span className="font-medium">{image.contentType.split('/')[1].toUpperCase()}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Uploaded:</span>
+                      <span className="font-medium">
+                        {new Date(image.createdAt).toLocaleDateString()}
+                      </span>
+                    </div>
+                  </div>
+                  <Separator className="my-4" />
+                  <div className="space-y-2">
+                    <p className="text-xs text-muted-foreground truncate">
+                      <span className="font-medium">GCP Path:</span> {image.gcpFileName}
+                    </p>
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="w-full"
+                      asChild
+                    >
+                      <a href={image.imageUrl} target="_blank" rel="noopener noreferrer">
+                        View Full Size
+                      </a>
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
             ))}
           </div>
         )}
       </div>
-
-      {/* Info Card */}
-      <Card className="border-blue-200 bg-blue-50">
-        <CardContent className="pt-6">
-          <p className="text-sm text-blue-900">
-            <strong>Note:</strong> All images are stored securely in Google Cloud Storage and are accessible only to you. 
-            You can download any image by hovering over it and clicking the Download button.
-          </p>
-        </CardContent>
-      </Card>
     </div>
   );
 }

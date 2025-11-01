@@ -1,134 +1,75 @@
 import mongoose, { Document, Schema, Model } from "mongoose";
 
-// TypeScript interface for Generated Image document
-export interface IGeneratedImage extends Document {
+// TypeScript interface for Image document
+export interface IImage extends Document {
   userId: string; // Clerk user ID
-  prompt: string; // Original prompt used for generation
+  originalFileName: string; // Original uploaded file name
+  imageUrl: string; // GCP public URL
+  gcpFileName: string; // GCP storage file path (e.g., "images/userId/timestamp-filename.jpg")
+  gcpFolderPath: string; // GCP folder path (e.g., "images/userId")
+  fileSize: number; // File size in bytes
+  contentType: string; // MIME type (image/jpeg, image/png, etc.)
   
-  // GCP Storage fields
-  imageUrl?: string; // GCP public URL
-  gcpFileName?: string; // GCP storage file path (e.g., "images/userId/timestamp-filename.jpg")
-  gcpFolderPath?: string; // GCP folder path (e.g., "images/userId")
-  originalFileName?: string; // Generated file name
-  fileSize?: number; // File size in bytes
-  contentType?: string; // MIME type (image/jpeg, image/png, etc.)
-  
-  // Image metadata
-  width?: number; // Image width in pixels
-  height?: number; // Image height in pixels
-  
-  // Generation metadata
-  imageSize?: string; // Image size preset used (e.g., 'landscape_16_9', 'square_hd')
-  numInferenceSteps?: number; // Number of inference steps used
-  guidanceScale?: number; // Guidance scale used
-  seed?: number; // Seed used for generation
-  outputFormat?: string; // Output format (jpeg, png)
-  requestId?: string; // fal.ai request ID for tracking
-  
-  // AI Generation flags
-  hasNsfwConcepts?: boolean; // Whether NSFW content was detected
-  inferenceTime?: number; // Time taken for inference in ms
+  // Metadata
+  title?: string; // User-provided title
+  description?: string; // User-provided description
   
   createdAt: Date;
   updatedAt: Date;
 }
 
-// Mongoose schema for generated images
-const generatedImageSchema = new Schema<IGeneratedImage>(
+// Mongoose schema for images
+const imageSchema = new Schema<IImage>(
   {
     userId: {
       type: String,
       required: true,
       index: true, // Index for efficient queries by userId
     },
-    prompt: {
+    originalFileName: {
       type: String,
       required: true,
     },
-    
-    // GCP Storage fields
     imageUrl: {
       type: String,
-      default: null,
+      required: true,
     },
     gcpFileName: {
       type: String,
-      default: null,
+      required: true,
+      unique: true, // Ensure unique filenames in GCP
     },
     gcpFolderPath: {
       type: String,
-      default: null,
-    },
-    originalFileName: {
-      type: String,
-      default: null,
+      required: true,
     },
     fileSize: {
       type: Number,
-      default: null,
+      required: true,
     },
     contentType: {
       type: String,
-      default: null,
+      required: true,
     },
-    
-    // Image metadata
-    width: {
-      type: Number,
-      default: null,
-    },
-    height: {
-      type: Number,
-      default: null,
-    },
-    
-    // Generation metadata
-    imageSize: {
+    title: {
       type: String,
       default: null,
     },
-    numInferenceSteps: {
-      type: Number,
-      default: 28,
-    },
-    guidanceScale: {
-      type: Number,
-      default: 3.5,
-    },
-    seed: {
-      type: Number,
-      default: null,
-    },
-    outputFormat: {
+    description: {
       type: String,
-      enum: ['jpeg', 'png'],
-      default: 'jpeg',
-    },
-    requestId: {
-      type: String,
-      default: null,
-    },
-    
-    // AI Generation flags
-    hasNsfwConcepts: {
-      type: Boolean,
-      default: false,
-    },
-    inferenceTime: {
-      type: Number,
       default: null,
     },
   },
   {
     timestamps: true, // Automatically manages createdAt and updatedAt
-    collection: "generated_images", // Explicit collection name
+    collection: "images", // Explicit collection name
   }
 );
 
-// Create index for efficient queries
-generatedImageSchema.index({ userId: 1, createdAt: -1 });
+// Create compound index for efficient queries
+imageSchema.index({ userId: 1, createdAt: -1 });
 
 // Export the model - use existing model if already compiled (for Next.js hot reload)
-export const GeneratedImage: Model<IGeneratedImage> = 
-  mongoose.models.GeneratedImage || mongoose.model<IGeneratedImage>("GeneratedImage", generatedImageSchema);
+export const Image: Model<IImage> = 
+  mongoose.models.Image || mongoose.model<IImage>("Image", imageSchema);
 
