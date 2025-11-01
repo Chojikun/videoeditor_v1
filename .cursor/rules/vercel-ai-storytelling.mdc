@@ -1,0 +1,1085 @@
+---
+alwaysApply: true
+---
+# Vercel AI SDK - Storytelling & Structured Text Generation Guide
+
+## Overview
+This guide covers integrating Vercel AI SDK with OpenAI for AI-powered storytelling generation, scene descriptions, and structured text output for the video editor project.
+
+## Installation & Setup
+
+### 1. Install Vercel AI SDK
+```bash
+npm install ai @ai-sdk/openai
+```
+
+### 2. Environment Variables
+Add to `.env.local`:
+```env
+OPENAI_API_KEY=your_openai_api_key_here
+```
+
+**CRITICAL**: Never expose `OPENAI_API_KEY` on the client-side. Always use server-side integration with Server Actions.
+
+## TypeScript Types
+
+### Required Types Definition
+```tsx
+// src/types/story-generation.ts
+export interface StoryScene {
+  sceneNumber: number;
+  title: string;
+  description: string;
+  prompt: string; // Visual prompt for video generation
+  duration?: number;
+  cameraMovement?: string;
+  mood?: string;
+}
+
+export interface StoryGenerationInput {
+  idea: string;
+  genre?: 'action' | 'drama' | 'comedy' | 'horror' | 'scifi' | 'fantasy' | 'documentary';
+  tone?: 'serious' | 'lighthearted' | 'dark' | 'inspirational' | 'mysterious';
+  numberOfScenes?: number;
+  targetAudience?: string;
+  additionalContext?: string;
+}
+
+export interface StoryGenerationResult {
+  title: string;
+  logline: string;
+  synopsis: string;
+  scenes: StoryScene[];
+  totalDuration: number;
+  genre: string;
+  mood: string;
+}
+
+export interface SceneEnhancementInput {
+  sceneDescription: string;
+  targetStyle?: 'cinematic' | 'realistic' | 'animated' | 'artistic';
+  includeCamera?: boolean;
+  includeLighting?: boolean;
+}
+
+export interface SceneEnhancementResult {
+  enhancedPrompt: string;
+  visualElements: string[];
+  cameraInstructions?: string;
+  lightingNotes?: string;
+  mood: string;
+}
+```
+
+## Server Action Integration Pattern
+
+### Zod Validation Schema
+```tsx
+// src/lib/validations/story-generation.ts
+import { z } from "zod"
+
+export const generateStorySchema = z.object({
+  idea: z.string()
+    .min(10, "Story idea must be at least 10 characters")
+    .max(2000, "Story idea must be less than 2000 characters"),
+  genre: z.enum(['action', 'drama', 'comedy', 'horror', 'scifi', 'fantasy', 'documentary'])
+    .default('drama'),
+  tone: z.enum(['serious', 'lighthearted', 'dark', 'inspirational', 'mysterious'])
+    .default('serious'),
+  numberOfScenes: z.number()
+    .min(3, "Must have at least 3 scenes")
+    .max(10, "Maximum 10 scenes")
+    .default(5),
+  targetAudience: z.string().max(100).optional(),
+  additionalContext: z.string().max(500).optional(),
+});
+
+export const enhanceSceneSchema = z.object({
+  sceneDescription: z.string()
+    .min(10, "Scene description must be at least 10 characters")
+    .max(1000, "Scene description too long"),
+  targetStyle: z.enum(['cinematic', 'realistic', 'animated', 'artistic'])
+    .default('cinematic'),
+  includeCamera: z.boolean().default(true),
+  includeLighting: z.boolean().default(true),
+});
+
+export const generateVideoScriptSchema = z.object({
+  topic: z.string()
+    .min(5, "Topic must be at least 5 characters")
+    .max(500, "Topic must be less than 500 characters"),
+  duration: z.number()
+    .min(15, "Minimum duration is 15 seconds")
+    .max(300, "Maximum duration is 5 minutes")
+    .default(60),
+  style: z.enum(['educational', 'promotional', 'storytelling', 'documentary'])
+    .default('storytelling'),
+});
+
+export type GenerateStoryInput = z.infer<typeof generateStorySchema>;
+export type EnhanceSceneInput = z.infer<typeof enhanceSceneSchema>;
+export type GenerateVideoScriptInput = z.infer<typeof generateVideoScriptSchema>;
+```
+
+### Server Action Implementation with generateObject
+
+```tsx
+// src/lib/actions/story-generation.ts
+"use server"
+
+import { generateObject, generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { z } from 'zod';
+import { auth } from "@clerk/nextjs/server"
+import { revalidatePath } from "next/navigation"
+import { 
+  generateStorySchema, 
+  type GenerateStoryInput 
+} from "@/lib/validations/story-generation"
+import type { StoryGenerationResult } from "@/types/story-generation"
+
+// Configure OpenAI model
+const storyModel = openai('gpt-4o'); // GPT-4o for best storytelling quality
+
+/**
+ * Generate a complete video story from a single idea
+ * Uses Vercel AI SDK's generateObject for structured output
+ */
+export async function generateVideoStory(input: GenerateStoryInput) {
+  // 1. Authentication
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  // 2. Validate input
+  const validatedInput = generateStorySchema.parse(input);
+
+  // 3. Validate environment variables
+  if (!process.env.OPENAI_API_KEY) {
+    throw new Error("OpenAI API key is not configured");
+  }
+
+  console.log("🎬 Generating AI Video Story:", {
+    userId,
+    idea: validatedInput.idea,
+    genre: validatedInput.genre,
+    numberOfScenes: validatedInput.numberOfScenes,
+  });
+
+  try {
+    // 4. Generate structured story using Vercel AI SDK
+    const { object } = await generateObject({
+      model: storyModel,
+      schema: z.object({
+        story: z.object({
+          title: z.string().describe("A compelling title for the video story"),
+          logline: z.string().describe("A one-sentence summary of the story"),
+          synopsis: z.string().describe("A 2-3 paragraph synopsis of the complete story"),
+          genre: z.string().describe("The primary genre of the story"),
+          mood: z.string().describe("The overall mood and atmosphere"),
+          scenes: z.array(z.object({
+            sceneNumber: z.number().describe("The scene number in sequence"),
+            title: z.string().describe("A descriptive title for the scene"),
+            description: z.string().describe("Detailed description of what happens in the scene"),
+            prompt: z.string().describe("Visual prompt optimized for AI video generation (detailed, vivid, cinematic)"),
+            duration: z.number().describe("Estimated duration in seconds (usually 8 seconds)"),
+            cameraMovement: z.string().describe("Camera movement instructions (pan, zoom, static, etc.)"),
+            mood: z.string().describe("The emotional tone of this specific scene"),
+          })).min(3).max(10).describe("Array of scenes that make up the story"),
+        }),
+      }),
+      prompt: `Generate a compelling ${validatedInput.genre} video story based on this idea: "${validatedInput.idea}"
+
+Requirements:
+- Create exactly ${validatedInput.numberOfScenes} scenes
+- Tone should be ${validatedInput.tone}
+${validatedInput.targetAudience ? `- Target audience: ${validatedInput.targetAudience}` : ''}
+${validatedInput.additionalContext ? `- Additional context: ${validatedInput.additionalContext}` : ''}
+- Each scene should have a detailed visual prompt optimized for AI video generation
+- Include specific details about lighting, composition, camera angles, and atmosphere
+- Each scene should be approximately 8 seconds (standard for video generation)
+- Ensure visual continuity between scenes
+- Focus on vivid, cinematic descriptions that translate well to video
+
+Make the story engaging, visually rich, and suitable for AI video generation. Each scene's prompt should be detailed enough for a text-to-video AI model to generate compelling visuals.`,
+    });
+
+    // 5. Process and enhance the result
+    const storyResult: StoryGenerationResult = {
+      title: object.story.title,
+      logline: object.story.logline,
+      synopsis: object.story.synopsis,
+      genre: object.story.genre,
+      mood: object.story.mood,
+      scenes: object.story.scenes,
+      totalDuration: object.story.scenes.reduce((sum, scene) => sum + scene.duration, 0),
+    };
+
+    console.log("✅ Story generated successfully:", {
+      title: storyResult.title,
+      sceneCount: storyResult.scenes.length,
+      totalDuration: storyResult.totalDuration,
+    });
+
+    return {
+      success: true,
+      data: storyResult,
+    };
+
+  } catch (error) {
+    console.error("Story generation failed:", error);
+    throw new Error("Failed to generate story. Please try again.");
+  }
+}
+
+/**
+ * Enhance a scene description into a detailed video generation prompt
+ * Uses generateObject for structured scene enhancement
+ */
+export async function enhanceScenePrompt(input: EnhanceSceneInput) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  const validatedInput = enhanceSceneSchema.parse(input);
+
+  try {
+    const { object } = await generateObject({
+      model: storyModel,
+      schema: z.object({
+        sceneEnhancement: z.object({
+          enhancedPrompt: z.string().describe("Detailed, vivid prompt optimized for video generation"),
+          visualElements: z.array(z.string()).describe("Key visual elements to include"),
+          cameraInstructions: z.string().describe("Camera movement and angle instructions"),
+          lightingNotes: z.string().describe("Lighting setup and atmosphere"),
+          mood: z.string().describe("Emotional mood and tone"),
+        }),
+      }),
+      prompt: `Enhance this scene description into a detailed video generation prompt:
+
+Scene: ${validatedInput.sceneDescription}
+
+Target Style: ${validatedInput.targetStyle}
+${validatedInput.includeCamera ? '- Include detailed camera instructions' : ''}
+${validatedInput.includeLighting ? '- Include lighting and atmosphere details' : ''}
+
+Requirements:
+- Create a vivid, detailed prompt that an AI video generator can understand
+- Include specific visual details (colors, textures, composition)
+- Describe the action, mood, and atmosphere
+- Make it cinematic and engaging
+- Keep it under 500 characters but pack in maximum detail
+- Focus on visual storytelling elements`,
+    });
+
+    return {
+      success: true,
+      data: object.sceneEnhancement,
+    };
+
+  } catch (error) {
+    console.error("Scene enhancement failed:", error);
+    throw new Error("Failed to enhance scene prompt");
+  }
+}
+
+/**
+ * Generate a complete video script with narration
+ * Uses generateText for long-form content
+ */
+export async function generateVideoScript(input: GenerateVideoScriptInput) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  const validatedInput = generateVideoScriptSchema.parse(input);
+
+  try {
+    const { text } = await generateText({
+      model: storyModel,
+      prompt: `Generate a complete video script about: "${validatedInput.topic}"
+
+Duration: ${validatedInput.duration} seconds
+Style: ${validatedInput.style}
+
+Requirements:
+- Write narration text that can be read in ${validatedInput.duration} seconds
+- Include visual scene descriptions in [brackets]
+- Mark timing cues
+- Make it engaging and appropriate for ${validatedInput.style} style
+- Include a strong opening hook and clear conclusion
+
+Format:
+[00:00 - Scene description]
+Narration text...
+
+[00:10 - Next scene description]
+Next narration...`,
+    });
+
+    return {
+      success: true,
+      data: {
+        script: text,
+        estimatedDuration: validatedInput.duration,
+        topic: validatedInput.topic,
+        style: validatedInput.style,
+      },
+    };
+
+  } catch (error) {
+    console.error("Script generation failed:", error);
+    throw new Error("Failed to generate video script");
+  }
+}
+
+/**
+ * Generate multiple scene variations for A/B testing
+ */
+export async function generateSceneVariations(sceneDescription: string, count: number = 3) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  try {
+    const { object } = await generateObject({
+      model: storyModel,
+      schema: z.object({
+        variations: z.array(z.object({
+          prompt: z.string().describe("Detailed video generation prompt"),
+          style: z.string().describe("Visual style of this variation"),
+          mood: z.string().describe("Emotional mood"),
+        })).length(count),
+      }),
+      prompt: `Generate ${count} different creative variations of this scene for video generation:
+
+"${sceneDescription}"
+
+Requirements:
+- Each variation should have a distinct visual style or approach
+- All should capture the essence of the original scene
+- Make them diverse and interesting
+- Optimize each for AI video generation
+- Include specific visual details`,
+    });
+
+    return {
+      success: true,
+      data: object.variations,
+    };
+
+  } catch (error) {
+    console.error("Variation generation failed:", error);
+    throw new Error("Failed to generate scene variations");
+  }
+}
+
+/**
+ * Generate story ideas based on keywords or themes
+ */
+export async function generateStoryIdeas(keywords: string[], count: number = 5) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  try {
+    const { object } = await generateObject({
+      model: storyModel,
+      schema: z.object({
+        ideas: z.array(z.object({
+          title: z.string().describe("Catchy story title"),
+          concept: z.string().describe("One-paragraph story concept"),
+          hook: z.string().describe("The compelling hook that makes this story interesting"),
+          visualPotential: z.string().describe("Why this story would work well as a video"),
+        })).length(count),
+      }),
+      prompt: `Generate ${count} creative video story ideas based on these keywords: ${keywords.join(', ')}
+
+Requirements:
+- Each idea should be unique and compelling
+- Focus on concepts with strong visual potential
+- Include a hook that grabs attention
+- Make them suitable for short-form video content (under 1 minute)
+- Be creative and think outside the box`,
+    });
+
+    return {
+      success: true,
+      data: object.ideas,
+    };
+
+  } catch (error) {
+    console.error("Idea generation failed:", error);
+    throw new Error("Failed to generate story ideas");
+  }
+}
+```
+
+### Advanced: Streaming Story Generation
+
+```tsx
+// src/lib/actions/story-generation-streaming.ts
+"use server"
+
+import { streamObject } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { createStreamableValue } from 'ai/rsc';
+import { z } from 'zod';
+import { auth } from "@clerk/nextjs/server"
+
+/**
+ * Generate story with streaming for real-time updates
+ * Useful for showing progress to users as scenes are generated
+ */
+export async function generateVideoStoryStreaming(input: GenerateStoryInput) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  const validatedInput = generateStorySchema.parse(input);
+
+  const stream = createStreamableValue();
+
+  (async () => {
+    const { partialObjectStream } = await streamObject({
+      model: openai('gpt-4o'),
+      schema: z.object({
+        story: z.object({
+          title: z.string(),
+          logline: z.string(),
+          synopsis: z.string(),
+          genre: z.string(),
+          mood: z.string(),
+          scenes: z.array(z.object({
+            sceneNumber: z.number(),
+            title: z.string(),
+            description: z.string(),
+            prompt: z.string(),
+            duration: z.number(),
+            cameraMovement: z.string(),
+            mood: z.string(),
+          })),
+        }),
+      }),
+      prompt: `Generate a ${validatedInput.genre} story with ${validatedInput.numberOfScenes} scenes based on: "${validatedInput.idea}"`,
+    });
+
+    for await (const partialObject of partialObjectStream) {
+      stream.update(partialObject);
+    }
+
+    stream.done();
+  })();
+
+  return { object: stream.value };
+}
+```
+
+## Client Component Integration
+
+### Story Generation Form
+```tsx
+// src/components/forms/generate-story-form.tsx
+"use client"
+
+import { useState, useTransition } from "react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Slider } from "@/components/ui/slider"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { generateVideoStory } from "@/lib/actions/story-generation"
+import type { GenerateStoryInput } from "@/lib/validations/story-generation"
+import type { StoryGenerationResult } from "@/types/story-generation"
+
+export function GenerateStoryForm() {
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [story, setStory] = useState<StoryGenerationResult | null>(null);
+  const [numberOfScenes, setNumberOfScenes] = useState(5);
+
+  function handleSubmit(formData: FormData) {
+    setError(null);
+    setStory(null);
+
+    const input: GenerateStoryInput = {
+      idea: formData.get("idea") as string,
+      genre: formData.get("genre") as any || 'drama',
+      tone: formData.get("tone") as any || 'serious',
+      numberOfScenes,
+      targetAudience: formData.get("targetAudience") as string || undefined,
+      additionalContext: formData.get("additionalContext") as string || undefined,
+    };
+
+    startTransition(async () => {
+      try {
+        const result = await generateVideoStory(input);
+        if (result.success) {
+          setStory(result.data);
+        }
+      } catch (error) {
+        setError("Failed to generate story. Please try again.");
+      }
+    });
+  }
+
+  return (
+    <div className="space-y-6">
+      <form action={handleSubmit} className="space-y-6">
+        {/* Story Idea Input */}
+        <div>
+          <Label htmlFor="idea">Story Idea</Label>
+          <Textarea
+            id="idea"
+            name="idea"
+            placeholder="Describe your story idea in detail. What's the concept? Who are the characters? What happens?"
+            required
+            disabled={isPending}
+            className="min-h-[120px]"
+          />
+          <p className="text-xs text-muted-foreground mt-1">
+            Example: "A young astronaut discovers a mysterious signal from a distant planet that could change humanity's future"
+          </p>
+        </div>
+
+        {/* Genre Selection */}
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <Label htmlFor="genre">Genre</Label>
+            <Select name="genre" defaultValue="drama" disabled={isPending}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="action">Action</SelectItem>
+                <SelectItem value="drama">Drama</SelectItem>
+                <SelectItem value="comedy">Comedy</SelectItem>
+                <SelectItem value="horror">Horror</SelectItem>
+                <SelectItem value="scifi">Sci-Fi</SelectItem>
+                <SelectItem value="fantasy">Fantasy</SelectItem>
+                <SelectItem value="documentary">Documentary</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div>
+            <Label htmlFor="tone">Tone</Label>
+            <Select name="tone" defaultValue="serious" disabled={isPending}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="serious">Serious</SelectItem>
+                <SelectItem value="lighthearted">Lighthearted</SelectItem>
+                <SelectItem value="dark">Dark</SelectItem>
+                <SelectItem value="inspirational">Inspirational</SelectItem>
+                <SelectItem value="mysterious">Mysterious</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        {/* Number of Scenes */}
+        <div>
+          <Label htmlFor="numberOfScenes">
+            Number of Scenes: {numberOfScenes}
+          </Label>
+          <Slider
+            id="numberOfScenes"
+            min={3}
+            max={10}
+            step={1}
+            value={[numberOfScenes]}
+            onValueChange={([value]) => setNumberOfScenes(value)}
+            disabled={isPending}
+            className="mt-2"
+          />
+          <p className="text-xs text-muted-foreground mt-1">
+            Total duration will be approximately {numberOfScenes * 8} seconds
+          </p>
+        </div>
+
+        {/* Optional Fields */}
+        <div>
+          <Label htmlFor="targetAudience">Target Audience (Optional)</Label>
+          <Input
+            id="targetAudience"
+            name="targetAudience"
+            placeholder="e.g., Young adults, families, professionals"
+            disabled={isPending}
+          />
+        </div>
+
+        <div>
+          <Label htmlFor="additionalContext">Additional Context (Optional)</Label>
+          <Textarea
+            id="additionalContext"
+            name="additionalContext"
+            placeholder="Any specific requirements, themes, or elements you want included"
+            disabled={isPending}
+            className="min-h-[80px]"
+          />
+        </div>
+
+        {error && (
+          <div className="text-red-600 text-sm bg-red-50 p-3 rounded-md">
+            {error}
+          </div>
+        )}
+
+        <Button type="submit" disabled={isPending} className="w-full">
+          {isPending ? "Generating Story..." : "Generate Video Story"}
+        </Button>
+      </form>
+
+      {/* Display Generated Story */}
+      {story && (
+        <div className="space-y-6 mt-8">
+          <Card>
+            <CardHeader>
+              <CardTitle>{story.title}</CardTitle>
+              <p className="text-sm text-muted-foreground">{story.logline}</p>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <h3 className="font-semibold mb-2">Synopsis</h3>
+                <p className="text-sm">{story.synopsis}</p>
+              </div>
+              <div className="flex gap-4 text-sm text-muted-foreground">
+                <span>Genre: {story.genre}</span>
+                <span>Mood: {story.mood}</span>
+                <span>Duration: {story.totalDuration}s</span>
+              </div>
+            </CardContent>
+          </Card>
+
+          <div className="space-y-4">
+            <h3 className="font-semibold">Scenes ({story.scenes.length})</h3>
+            {story.scenes.map((scene) => (
+              <Card key={scene.sceneNumber}>
+                <CardHeader>
+                  <CardTitle className="text-base">
+                    Scene {scene.sceneNumber}: {scene.title}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div>
+                    <p className="text-sm font-medium mb-1">Description:</p>
+                    <p className="text-sm text-muted-foreground">{scene.description}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium mb-1">Video Prompt:</p>
+                    <p className="text-sm bg-muted p-2 rounded">{scene.prompt}</p>
+                  </div>
+                  <div className="flex gap-4 text-xs text-muted-foreground">
+                    <span>Duration: {scene.duration}s</span>
+                    <span>Camera: {scene.cameraMovement}</span>
+                    <span>Mood: {scene.mood}</span>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+```
+
+### Scene Enhancement Component
+```tsx
+// src/components/forms/enhance-scene-form.tsx
+"use client"
+
+import { useState, useTransition } from "react"
+import { Button } from "@/components/ui/button"
+import { Textarea } from "@/components/ui/textarea"
+import { Label } from "@/components/ui/label"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { enhanceScenePrompt } from "@/lib/actions/story-generation"
+import type { EnhanceSceneInput } from "@/lib/validations/story-generation"
+
+export function EnhanceSceneForm() {
+  const [isPending, startTransition] = useTransition();
+  const [result, setResult] = useState<any>(null);
+
+  function handleSubmit(formData: FormData) {
+    const input: EnhanceSceneInput = {
+      sceneDescription: formData.get("sceneDescription") as string,
+      targetStyle: formData.get("targetStyle") as any || 'cinematic',
+      includeCamera: true,
+      includeLighting: true,
+    };
+
+    startTransition(async () => {
+      const res = await enhanceScenePrompt(input);
+      if (res.success) {
+        setResult(res.data);
+      }
+    });
+  }
+
+  return (
+    <div className="space-y-6">
+      <form action={handleSubmit} className="space-y-4">
+        <div>
+          <Label htmlFor="sceneDescription">Scene Description</Label>
+          <Textarea
+            id="sceneDescription"
+            name="sceneDescription"
+            placeholder="Describe the scene you want to enhance..."
+            required
+            disabled={isPending}
+            className="min-h-[100px]"
+          />
+        </div>
+        
+        <Button type="submit" disabled={isPending} className="w-full">
+          {isPending ? "Enhancing..." : "Enhance Scene"}
+        </Button>
+      </form>
+
+      {result && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Enhanced Prompt</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div>
+              <p className="text-sm font-medium mb-2">Optimized for Video Generation:</p>
+              <p className="text-sm bg-muted p-3 rounded">{result.enhancedPrompt}</p>
+            </div>
+            <div>
+              <p className="text-sm font-medium mb-2">Visual Elements:</p>
+              <ul className="list-disc list-inside text-sm text-muted-foreground">
+                {result.visualElements.map((element: string, i: number) => (
+                  <li key={i}>{element}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <p className="font-medium">Camera:</p>
+                <p className="text-muted-foreground">{result.cameraInstructions}</p>
+              </div>
+              <div>
+                <p className="font-medium">Lighting:</p>
+                <p className="text-muted-foreground">{result.lightingNotes}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
+```
+
+## Integration with Existing Video Generation
+
+### Combining Story Generation with Video Generation
+```tsx
+// src/lib/actions/complete-story-workflow.ts
+"use server"
+
+import { generateVideoStory } from "./story-generation"
+import { generateVideoFromPrompt } from "./video-generation"
+import type { GenerateStoryInput } from "@/lib/validations/story-generation"
+
+/**
+ * Complete workflow: Generate story → Generate videos → Upload to GCP
+ */
+export async function generateCompleteVideoStory(input: GenerateStoryInput) {
+  // 1. Generate AI story with scenes
+  const storyResult = await generateVideoStory(input);
+  
+  if (!storyResult.success) {
+    throw new Error("Failed to generate story");
+  }
+
+  const story = storyResult.data;
+  
+  // 2. Generate video for each scene
+  const videoResults = [];
+  
+  for (const scene of story.scenes) {
+    try {
+      const videoResult = await generateVideoFromPrompt({
+        prompt: scene.prompt,
+        aspectRatio: '16:9',
+        resolution: '720p',
+        generateAudio: true,
+      });
+      
+      videoResults.push({
+        sceneNumber: scene.sceneNumber,
+        sceneTitle: scene.title,
+        videoUrl: videoResult.data.video.url,
+        success: true,
+      });
+    } catch (error) {
+      videoResults.push({
+        sceneNumber: scene.sceneNumber,
+        sceneTitle: scene.title,
+        error: error.message,
+        success: false,
+      });
+    }
+  }
+  
+  return {
+    success: true,
+    data: {
+      story,
+      videos: videoResults,
+      successCount: videoResults.filter(v => v.success).length,
+      totalScenes: story.scenes.length,
+    },
+  };
+}
+```
+
+## Best Practices & Security
+
+### 1. Environment Variables
+- **NEVER** expose `OPENAI_API_KEY` to client-side code
+- Always use server actions for AI generation
+- Set up proper environment variable validation
+
+### 2. Error Handling
+```tsx
+// src/lib/errors/ai-generation.ts
+export class AIGenerationError extends Error {
+  constructor(
+    message: string,
+    public code: 
+      | 'API_KEY_MISSING' 
+      | 'RATE_LIMIT_EXCEEDED' 
+      | 'INVALID_PROMPT' 
+      | 'GENERATION_FAILED' 
+      | 'UNKNOWN'
+  ) {
+    super(message);
+    this.name = 'AIGenerationError';
+  }
+}
+
+export function handleAIGenerationError(error: unknown): AIGenerationError {
+  if (error instanceof AIGenerationError) {
+    return error;
+  }
+  
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    const message = (error as any).message || 'Unknown error';
+    
+    if (message.includes('API key')) {
+      return new AIGenerationError('OpenAI API key is invalid or missing', 'API_KEY_MISSING');
+    }
+    
+    if (message.includes('rate limit') || message.includes('quota')) {
+      return new AIGenerationError('Rate limit exceeded. Please try again later', 'RATE_LIMIT_EXCEEDED');
+    }
+
+    if (message.includes('prompt')) {
+      return new AIGenerationError('Invalid prompt provided', 'INVALID_PROMPT');
+    }
+  }
+  
+  return new AIGenerationError('AI generation failed', 'GENERATION_FAILED');
+}
+```
+
+### 3. Rate Limiting & Cost Management
+- Implement user-based rate limiting for story generation
+- Track token usage per user
+- Set reasonable limits on story length and scene count
+- Consider caching generated stories to avoid regeneration
+- Monitor OpenAI usage and costs
+
+### 4. Prompt Engineering Best Practices
+- Be specific and detailed in prompts
+- Include clear structure requirements
+- Specify output format expectations
+- Use examples when helpful
+- Test prompts iteratively for best results
+
+## Integration Points
+
+### 1. Add to Video Editor Workflow
+- Include "Generate Story" as first step in video creation
+- Allow users to edit generated scenes before video generation
+- Save generated stories for later use
+- Enable regeneration of individual scenes
+
+### 2. Database Schema Updates
+Consider adding fields to track:
+```typescript
+// src/db/schema.ts additions
+export const generatedStoriesTable = pgTable('generated_stories', {
+  id: serial('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  title: text('title').notNull(),
+  logline: text('logline'),
+  synopsis: text('synopsis'),
+  genre: text('genre').notNull(),
+  mood: text('mood'),
+  scenes: jsonb('scenes').notNull(), // Array of StoryScene objects
+  tokensUsed: integer('tokens_used'),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+```
+
+### 3. UI/UX Considerations
+- Show clear progress indicators during generation
+- Provide helpful examples and templates
+- Display estimated generation time and token usage
+- Handle failures gracefully with retry options
+- Allow editing of generated content before video creation
+- Show cost estimates before generation
+
+## Example Usage in Video Editor
+
+```tsx
+// In video story creation page
+import { GenerateStoryForm } from "@/components/forms/generate-story-form"
+import { Dialog, DialogContent, DialogTrigger, DialogTitle } from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+
+export function StoryGenerationSection() {
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <h2 className="text-2xl font-bold">Create Your Video Story</h2>
+        <Dialog>
+          <DialogTrigger asChild>
+            <Button variant="outline">Generate with AI</Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+            <DialogTitle>AI Story Generator</DialogTitle>
+            <GenerateStoryForm />
+          </DialogContent>
+        </Dialog>
+      </div>
+    </div>
+  );
+}
+```
+
+## Advanced Features
+
+### Batch Story Generation
+```tsx
+// Generate multiple story variations
+export async function generateStoryVariations(idea: string, count: number = 3) {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  const results = await Promise.all(
+    Array.from({ length: count }, (_, i) => 
+      generateVideoStory({
+        idea,
+        genre: ['drama', 'action', 'comedy'][i % 3] as any,
+        tone: 'serious',
+        numberOfScenes: 5,
+      })
+    )
+  );
+
+  return {
+    success: true,
+    data: {
+      variations: results.filter(r => r.success).map(r => r.data),
+      count,
+    }
+  };
+}
+```
+
+### Story Templates
+```tsx
+// Pre-defined story templates
+export const storyTemplates = {
+  heroJourney: {
+    numberOfScenes: 7,
+    sceneStructure: [
+      "Ordinary world - Introduce the protagonist",
+      "Call to adventure - Challenge appears",
+      "Refusal of the call - Initial hesitation",
+      "Meeting the mentor - Gaining confidence",
+      "Crossing the threshold - Committing to the journey",
+      "Tests and allies - Facing challenges",
+      "Return with the elixir - Victory and transformation"
+    ],
+  },
+  threeAct: {
+    numberOfScenes: 6,
+    sceneStructure: [
+      "Setup - Establish the world and characters",
+      "Inciting incident - Something changes",
+      "Rising action - Building tension",
+      "Climax - The big confrontation",
+      "Falling action - Consequences",
+      "Resolution - New normal"
+    ],
+  },
+};
+```
+
+## Common Parameters Reference
+
+### Model Selection
+- **GPT-4o**: Best for creative storytelling, most capable
+- **GPT-4o-mini**: Faster and cheaper, good for scene enhancement
+- **GPT-3.5-turbo**: Budget option, basic story generation
+
+### Token Estimates
+- **Short Story (5 scenes)**: ~2,000-3,000 tokens
+- **Medium Story (7 scenes)**: ~3,000-5,000 tokens
+- **Long Story (10 scenes)**: ~5,000-8,000 tokens
+- **Scene Enhancement**: ~500-1,000 tokens
+
+### Genre-Specific Tips
+- **Action**: Focus on dynamic visuals, fast pacing, clear conflicts
+- **Drama**: Emphasize character emotions, subtle details, meaningful moments
+- **Comedy**: Highlight timing, expressions, unexpected juxtapositions
+- **Horror**: Describe atmosphere, shadows, tension-building elements
+- **Sci-Fi**: Detail futuristic/technological elements, otherworldly settings
+- **Fantasy**: Rich world-building, magical elements, epic scale
+- **Documentary**: Realistic details, factual accuracy, informative focus
+
+## Performance Optimization
+- Cache commonly generated story structures
+- Implement progressive enhancement (generate basic first, enhance later)
+- Use streaming for better UX on long generations
+- Batch scene enhancements when possible
+- Consider client-side preview before actual generation
+
+## Forbidden Patterns
+- ❌ Never expose OpenAI API key on client side
+- ❌ Never skip input validation
+- ❌ Never generate without user authentication
+- ❌ Never ignore rate limits
+- ❌ Never store API keys in database
+- ❌ Never bypass cost tracking
+- ❌ Never generate extremely long content without warning users
+
+## Required Dependencies
+Ensure these are installed and properly configured:
+- `ai` - Vercel AI SDK core
+- `@ai-sdk/openai` - OpenAI provider for Vercel AI SDK
+- `zod` - Schema validation
+- `@clerk/nextjs` - Authentication
+
+This integration follows the project's patterns for Server Actions, Zod validation, authentication, and shadcn/ui components while providing a complete solution for AI storytelling using the Vercel AI SDK with OpenAI.

@@ -23,6 +23,13 @@ In addition to these core rules, the following feature-specific rules are availa
 
 **Note**: To access the fal.ai rules, use the `fetch_rules` tool with the rule names above.
 
+### AI Storytelling Rules
+- **`vercel-ai-storytelling`** - Vercel AI SDK with OpenAI for storytelling generation
+  - Use when: Generating video stories, scene descriptions, scripts, or structured text content
+  - Key features: Story generation, scene enhancement, script writing, idea generation
+  - Models: GPT-4o, GPT-4o-mini for creative storytelling
+  - Patterns: `generateObject` for structured output, `generateText` for long-form, streaming support
+
 ### Billing & Subscriptions Rules
 - **`clerk-billing`** - Clerk billing integration for B2C SaaS subscriptions
   - Use when: Implementing subscription plans, payment flows, feature gating, or credit limits
