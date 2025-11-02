@@ -16,25 +16,10 @@
       "static/chunks/main-app.js",
       "static/chunks/app/dashboard/page.js"
     ],
-    "/create-video-story/page": [
+    "/schedule-upload/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/create-video-story/page.js"
-    ],
-    "/storytelling/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/storytelling/page.js"
-    ],
-    "/video-lists/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/video-lists/page.js"
-    ],
-    "/image-lists/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/image-lists/page.js"
+      "static/chunks/app/schedule-upload/page.js"
     ]
   }
 }

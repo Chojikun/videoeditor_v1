@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { CheckCircle2, XCircle, ArrowLeft } from "lucide-react";
+import { CheckCircle2, XCircle, ArrowLeft, Calendar } from "lucide-react";
 import { db } from "@/db";
 import { Video } from "@/db/schema";
 import { connectToDatabase } from "@/lib/mongodb";
@@ -65,6 +65,10 @@ export default async function VideoListsPage() {
     youtube: socialMediaAccounts.some(acc => acc.platform === "youtube"),
     instagram: socialMediaAccounts.some(acc => acc.platform === "instagram"),
   };
+
+  // Check if at least one social media account is connected
+  const hasAnySocialMediaConnected = 
+    oauthStatus.tiktok || oauthStatus.youtube || oauthStatus.instagram;
 
   return (
     <div className="container mx-auto p-6 space-y-8">
@@ -133,10 +137,21 @@ export default async function VideoListsPage() {
             </div>
           </div>
           
-          <div className="mt-4">
+          <div className="mt-4 flex gap-3">
             <Link href="/dashboard/social-media">
               <Button variant="outline" size="sm">
                 Manage Social Media Accounts
+              </Button>
+            </Link>
+            <Link href="/schedule-upload">
+              <Button 
+                variant="default" 
+                size="sm" 
+                className="gap-2"
+                disabled={!hasAnySocialMediaConnected}
+              >
+                <Calendar className="h-4 w-4" />
+                Schedule Uploads
               </Button>
             </Link>
           </div>

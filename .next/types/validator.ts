@@ -164,6 +164,15 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
   type __Unused = __Check
 }
 
+// Validate ../../src/app/schedule-upload/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/schedule-upload">> = Specific
+  const handler = {} as typeof import("../../src/app/schedule-upload/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
 // Validate ../../src/app/storytelling/page.tsx
 {
   type __IsExpected<Specific extends AppPageConfig<"/storytelling">> = Specific
@@ -213,6 +222,24 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
 {
   type __IsExpected<Specific extends RouteHandlerConfig<"/api/auth/callback/[platform]">> = Specific
   const handler = {} as typeof import("../../src/app/api/auth/callback/[platform]/route.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../src/app/api/scheduler/process-uploads/route.ts
+{
+  type __IsExpected<Specific extends RouteHandlerConfig<"/api/scheduler/process-uploads">> = Specific
+  const handler = {} as typeof import("../../src/app/api/scheduler/process-uploads/route.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../src/app/api/scheduler/route.ts
+{
+  type __IsExpected<Specific extends RouteHandlerConfig<"/api/scheduler">> = Specific
+  const handler = {} as typeof import("../../src/app/api/scheduler/route.js")
   type __Check = __IsExpected<typeof handler>
   // @ts-ignore
   type __Unused = __Check

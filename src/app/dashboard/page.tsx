@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { VideoIcon, SparklesIcon, ImageIcon, UploadIcon, BotIcon, UserIcon, FilmIcon, Share2Icon, ListIcon, BookOpenIcon } from "lucide-react";
+import { VideoIcon, SparklesIcon, ImageIcon, UploadIcon, BotIcon, UserIcon, FilmIcon, Share2Icon, ListIcon, BookOpenIcon, Calendar } from "lucide-react";
 import { db } from "@/db";
 import { Video } from "@/db/schema";
 import { VideoUploadForm } from "@/components/forms/video-upload-form";
@@ -79,6 +79,12 @@ export default async function DashboardPage() {
               <Link href="/video-lists" className="cursor-pointer w-full flex items-center gap-2">
                 <VideoIcon className="h-4 w-4" />
                 Video Lists
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/schedule-upload" className="cursor-pointer w-full flex items-center gap-2">
+                <Calendar className="h-4 w-4" />
+                Schedule Uploads
               </Link>
             </DropdownMenuItem>
           </DropdownMenuContent>
