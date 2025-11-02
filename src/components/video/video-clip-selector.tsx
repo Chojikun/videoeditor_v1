@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { getUserVideos } from '@/lib/actions/video-actions';
 import type { VideoClip } from '@/remotion/compositions/MultiVideoComposition';
-import type { IVideo } from '@/db/schema';
+import type { SerializedVideo } from '@/types/video';
 
 interface VideoClipSelectorProps {
   currentVideoId: string;
@@ -26,7 +26,7 @@ export function VideoClipSelector({
   selectedClipIds,
   onAddClip,
 }: VideoClipSelectorProps) {
-  const [videos, setVideos] = useState<IVideo[]>([]);
+  const [videos, setVideos] = useState<SerializedVideo[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -37,11 +37,9 @@ export function VideoClipSelector({
         setLoading(true);
         const userVideos = await getUserVideos();
         // Filter out videos without URLs and the current video
-        // @ts-expect-error - MongoDB FlattenMaps type incompatibility
         const validVideos = userVideos.filter(
-          v => v.videoUrl && v._id.toString() !== currentVideoId
+          v => v.videoUrl && v.id !== currentVideoId
         );
-        // @ts-expect-error - MongoDB FlattenMaps type incompatibility
         setVideos(validVideos);
       } catch (err) {
         setError('Failed to load videos');
@@ -59,11 +57,11 @@ export function VideoClipSelector({
     video.listTitle.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const handleAddClip = (video: IVideo) => {
+  const handleAddClip = (video: SerializedVideo) => {
     if (!video.videoUrl) return;
 
     const clip: VideoClip = {
-      id: video._id.toString(),
+      id: video.id,
       videoUrl: video.videoUrl,
       title: video.title,
       transition: 'fade',
@@ -72,9 +70,8 @@ export function VideoClipSelector({
     onAddClip(clip);
   };
 
-  const isClipSelected = (videoId: unknown) => {
-    // @ts-expect-error - MongoDB ObjectId type
-    return selectedClipIds.includes(videoId.toString());
+  const isClipSelected = (videoId: string) => {
+    return selectedClipIds.includes(videoId);
   };
 
   if (loading) {
@@ -134,13 +131,11 @@ export function VideoClipSelector({
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {filteredVideos.map((video) => {
-              // @ts-expect-error - MongoDB ObjectId type
-              const videoId = video._id.toString();
-              const isSelected = isClipSelected(video._id);
+              const isSelected = isClipSelected(video.id);
               
               return (
                 <Card 
-                  key={videoId} 
+                  key={video.id} 
                   className={isSelected ? 'border-primary' : ''}
                 >
                   <CardHeader className="pb-3">

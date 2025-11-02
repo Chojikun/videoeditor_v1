@@ -30,6 +30,7 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
     redirect("/");
   }
 
+  // getVideoById now returns serialized data (SerializedVideo type)
   let video;
   try {
     video = await getVideoById(params.videoId);
@@ -203,7 +204,6 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
       <Separator />
 
       {/* Video Editor */}
-      {/* @ts-expect-error - MongoDB FlattenMaps type incompatibility */}
       <VideoEditorClient video={video} />
     </div>
   );

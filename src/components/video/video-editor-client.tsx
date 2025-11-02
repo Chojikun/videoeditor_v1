@@ -14,11 +14,12 @@ import {
 } from 'lucide-react';
 import { MultiVideoPlayer } from './multi-video-player';
 import { VideoClipSelector } from './video-clip-selector';
+import { RenderVideoDialog } from './render-video-dialog';
 import type { VideoClip } from '@/remotion/compositions/MultiVideoComposition';
-import type { IVideo } from '@/db/schema';
+import type { SerializedVideo } from '@/types/video';
 
 interface VideoEditorClientProps {
-  video: IVideo;
+  video: SerializedVideo;
 }
 
 export function VideoEditorClient({ video }: VideoEditorClientProps) {
@@ -29,8 +30,7 @@ export function VideoEditorClient({ video }: VideoEditorClientProps) {
   useMemo(() => {
     if (video.videoUrl) {
       setSelectedClips([{
-        // @ts-expect-error - MongoDB ObjectId type
-        id: video._id.toString(),
+        id: video.id,
         videoUrl: video.videoUrl,
         title: video.title,
         transition: 'fade',
@@ -126,9 +126,8 @@ export function VideoEditorClient({ video }: VideoEditorClientProps) {
 
         {/* Add Clips Tab */}
         <TabsContent value="clips" className="space-y-4">
-          {/* @ts-expect-error - MongoDB ObjectId type */}
           <VideoClipSelector
-            currentVideoId={video._id.toString()}
+            currentVideoId={video.id}
             selectedClipIds={selectedClips.map(c => c.id)}
             onAddClip={addClip}
           />
@@ -212,9 +211,7 @@ export function VideoEditorClient({ video }: VideoEditorClientProps) {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <Button className="w-full" size="lg">
-                  Render Video
-                </Button>
+                <RenderVideoDialog clips={selectedClips} />
                 <p className="text-xs text-muted-foreground text-center mt-2">
                   This will create a new video with all your edits applied
                 </p>

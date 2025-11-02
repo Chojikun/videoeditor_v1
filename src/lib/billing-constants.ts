@@ -195,20 +195,20 @@ export function getPlanDescription(plan: Plan): string {
  * Check if a feature is a credit tier feature
  */
 export function isCreditFeature(feature: string): feature is CreditFeature {
-  return FEATURE_GROUPS.CREDIT_TIERS.includes(feature as any);
+  return (FEATURE_GROUPS.CREDIT_TIERS as readonly string[]).includes(feature);
 }
 
 /**
  * Check if a feature is an editor feature
  */
 export function isEditorFeature(feature: string): boolean {
-  return FEATURE_GROUPS.EDITOR_FEATURES.includes(feature as any);
+  return (FEATURE_GROUPS.EDITOR_FEATURES as readonly string[]).includes(feature);
 }
 
 /**
  * Check if a feature is an upload feature
  */
 export function isUploadFeature(feature: string): boolean {
-  return FEATURE_GROUPS.UPLOAD_FEATURES.includes(feature as any);
+  return (FEATURE_GROUPS.UPLOAD_FEATURES as readonly string[]).includes(feature);
 }
 
