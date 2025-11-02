@@ -40,9 +40,9 @@ export default async function PricingPage() {
                 What are AI credits?
               </h3>
               <p className="text-muted-foreground">
-                AI credits are used for AI-powered features like text-to-video generation 
-                and image-to-video conversion. Each generation typically uses 1 credit. 
-                Credits reset monthly. Free plan includes 20 credits for trial AI video generation.
+                AI credits are used for AI-powered features like storytelling generation, 
+                text-to-image, video generation, and image-to-video conversion. Each generation 
+                typically uses 10 credit. Credits reset monthly and don't roll over to the next month.
               </p>
             </div>
 
@@ -59,12 +59,12 @@ export default async function PricingPage() {
 
             <div className="border rounded-lg p-6">
               <h3 className="text-lg font-semibold mb-2">
-                What happens if I exceed my video limit on the Free plan?
+                What&apos;s included in the Free plan?
               </h3>
               <p className="text-muted-foreground">
-                On the Free plan, you can create up to 3 video lists and have 20 AI credits 
-                with trial AI video generation enabled. To create more videos and get unlimited 
-                features, you&apos;ll need to upgrade to a paid plan.
+                The Free plan includes 20 AI credits per month for trial AI generation, 
+                AI storytelling, text-to-image, and basic AI video generation. To unlock 
+                image-to-video, uploads, and social media features, upgrade to a paid plan.
               </p>
             </div>
 
