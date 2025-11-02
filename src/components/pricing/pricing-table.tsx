@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -47,10 +46,10 @@ export function PricingTable({ userId }: PricingTableProps) {
       icon: <Sparkles className="w-5 h-5" />,
       features: [
         { text: "3 video lists maximum", included: true },
-        { text: "400 AI credits/month", included: true },
+        { text: "20 AI credits/month", included: true },
+        { text: "Trial AI video generation", included: true, highlight: true },
         { text: "Limited video editor", included: true },
         { text: "Community support", included: true },
-        { text: "AI video generation", included: false },
         { text: "Video upload", included: false },
         { text: "Schedule upload", included: false },
         { text: "Unlimited video editor", included: false },

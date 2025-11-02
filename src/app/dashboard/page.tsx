@@ -105,6 +105,16 @@ export default async function DashboardPage() {
           </p>
         </div>
         <div className="flex flex-col space-y-2 md:flex-row md:space-y-0 md:space-x-3">
+          <Link href="/storytelling">
+            <Button 
+              size="lg" 
+              className="gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-lg hover:shadow-emerald-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group"
+            >
+              <BookOpenIcon className="h-4 w-4 animate-pulse" />
+              + AI Generate Storytelling
+              <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-emerald-400/20 via-teal-400/20 to-emerald-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
+            </Button>
+          </Link>
           <Link href="/text-to-image">
             <Button 
               size="lg" 
@@ -143,16 +153,6 @@ export default async function DashboardPage() {
               <FilmIcon className="h-4 w-4 animate-pulse" />
               + Create Video Story
               <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-orange-400/20 via-amber-400/20 to-orange-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
-            </Button>
-          </Link>
-          <Link href="/storytelling">
-            <Button 
-              size="lg" 
-              className="gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-lg hover:shadow-emerald-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group"
-            >
-              <BookOpenIcon className="h-4 w-4 animate-pulse" />
-              + AI Generate Storytelling
-              <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-emerald-400/20 via-teal-400/20 to-emerald-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
             </Button>
           </Link>
         </div>
@@ -201,6 +201,12 @@ export default async function DashboardPage() {
         <div className="flex flex-col items-center space-y-4">
           <h2 className="text-2xl font-semibold tracking-tight">Your Videos</h2>
           <div className="flex gap-3">
+            <Link href="/storytelling">
+              <Button className="gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white">
+                <BookOpenIcon className="h-4 w-4" />
+                AI Generate Storytelling
+              </Button>
+            </Link>
             <Link href="/text-to-image">
               <Button className="gap-2 bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-700 hover:to-purple-700 text-white">
                 <ImageIcon className="h-4 w-4" />
@@ -223,12 +229,6 @@ export default async function DashboardPage() {
               <Button className="gap-2" variant="outline">
                 <FilmIcon className="h-4 w-4" />
                 Create Video Story
-              </Button>
-            </Link>
-            <Link href="/storytelling">
-              <Button className="gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white">
-                <BookOpenIcon className="h-4 w-4" />
-                AI Generate Storytelling
               </Button>
             </Link>
           </div>

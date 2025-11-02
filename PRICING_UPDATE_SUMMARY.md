@@ -2,7 +2,7 @@
 
 ## Overview
 
-Updated all pricing information across the application to reflect the correct Clerk billing prices.
+Updated all pricing information across the application to reflect the correct Clerk billing prices and free plan features (20 credits with trial AI video generation).
 
 ## Price Changes
 
@@ -13,10 +13,10 @@ Updated all pricing information across the application to reflect the correct Cl
 - **Pro Plan**: $79.99/month → **UPDATED**
 
 ### Current Prices ✅
-- **Free Plan**: $0/month
-- **Basic Plan**: $40/month
-- **Growth Plan**: $90/month
-- **Pro Plan**: $120/month
+- **Free Plan**: $0/month (20 credits with trial AI video generation)
+- **Basic Plan**: $40/month (600 credits)
+- **Growth Plan**: $90/month (800 credits)
+- **Pro Plan**: $120/month (1000 credits)
 
 ## Files Updated
 
@@ -71,19 +71,26 @@ Pro Plan:    $120/month   ✓
 
 The updated pricing structure provides:
 
-1. **Basic Plan ($40/month)**
+1. **Free Plan ($0/month)**
+   - Entry point with limited features
+   - 20 AI credits/month for trial
+   - Trial AI video generation enabled
+   - 3 video lists maximum
+   - Community support
+
+2. **Basic Plan ($40/month)**
    - Entry point for paid features
    - Includes AI generation and video upload
    - Suitable for individual creators
    - 600 AI credits/month
 
-2. **Growth Plan ($90/month)**
+3. **Growth Plan ($90/month)**
    - For growing channels/businesses
    - Additional features (scheduling, unlimited editor)
    - More credits (800/month)
    - Priority support
 
-3. **Pro Plan ($120/month)**
+4. **Pro Plan ($120/month)**
    - Maximum features and credits
    - Custom branding and API access
    - 24/7 priority support
@@ -93,14 +100,16 @@ The updated pricing structure provides:
 ## Value Comparison
 
 ### Credits Per Dollar
+- **Free**: 20 credits for $0 (trial access)
 - **Basic**: 600 credits ÷ $40 = 15 credits per dollar
 - **Growth**: 800 credits ÷ $90 = 8.9 credits per dollar
 - **Pro**: 1000 credits ÷ $120 = 8.3 credits per dollar
 
 ### Feature Tiers
-- **Free → Basic** (+$40): Unlocks AI generation, upload, unlimited videos
-- **Basic → Growth** (+$50): Unlocks scheduling, unlimited editor, priority support
-- **Growth → Pro** (+$30): Unlocks custom branding, API access, 24/7 support
+- **Free**: 20 credits/month, trial AI video generation, 3 video lists max
+- **Free → Basic** (+$40): Unlocks unlimited lists, 600 credits, full AI generation, upload
+- **Basic → Growth** (+$50): Unlocks scheduling, unlimited editor, priority support, 800 credits
+- **Growth → Pro** (+$30): Unlocks custom branding, API access, 24/7 support, 1000 credits
 
 ## User Impact
 
@@ -137,15 +146,19 @@ The updated pricing structure provides:
 ### For Clerk Dashboard Setup
 When setting up plans in Clerk Dashboard, use these prices:
 
-1. **Basic Plan** (`basic_plan`)
-   - Price: $40/month
-   - Features: Unlimited videos, 600 credits, AI generation, upload
+1. **Free Plan** (`free_user_plan`)
+   - Price: $0/month
+   - Features: 3 video lists, 20 credits, trial AI generation, limited editor
 
-2. **Growth Plan** (`growth_plan`)
+2. **Basic Plan** (`basic_plan`)
+   - Price: $40/month
+   - Features: Unlimited videos, 600 credits, full AI generation, upload
+
+3. **Growth Plan** (`growth_plan`)
    - Price: $90/month
    - Features: All Basic + scheduling, unlimited editor, 800 credits
 
-3. **Pro Plan** (`pro_plan`)
+4. **Pro Plan** (`pro_plan`)
    - Price: $120/month
    - Features: All Growth + custom branding, API, 1000 credits, 24/7 support
 
@@ -187,8 +200,22 @@ Related documentation:
 
 ---
 
-**Update Date**: October 31, 2025  
+**Update Date**: November 2, 2025  
 **Status**: ✅ Complete  
 **Verified By**: Automated testing + code review  
 **Next Action**: Configure prices in Clerk Dashboard
+
+---
+
+## Complete Documentation
+
+For comprehensive implementation details, see: **[PRICING_UPDATE_COMPLETE.md](./PRICING_UPDATE_COMPLETE.md)**
+
+This complete guide includes:
+- Detailed feature comparison tables
+- Clerk Dashboard configuration instructions
+- Migration notes and deployment checklist
+- Marketing messaging suggestions
+- Success metrics to track
+
 

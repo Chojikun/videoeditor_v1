@@ -16,10 +16,10 @@
       "static/chunks/main-app.js",
       "static/chunks/app/dashboard/page.js"
     ],
-    "/schedule-upload/page": [
+    "/pricing/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/schedule-upload/page.js"
+      "static/chunks/app/pricing/page.js"
     ]
   }
 }

@@ -1,5 +1,4 @@
 {
-  "/page": "app/page.js",
   "/dashboard/page": "app/dashboard/page.js",
-  "/schedule-upload/page": "app/schedule-upload/page.js"
+  "/pricing/page": "app/pricing/page.js"
 }

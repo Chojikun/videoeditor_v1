@@ -40,8 +40,8 @@ Successfully created a comprehensive `/pricing` page that displays all Clerk bil
 
 | Plan | Price | Key Features | Badge |
 |------|-------|--------------|-------|
-| **Free** | $0/month | 3 video lists, 400 credits, Limited editor | - |
-| **Basic** | $40/month | Unlimited lists, 600 credits, AI generation, Upload | Popular |
+| **Free** | $0/month | 3 video lists, 20 credits, Trial AI generation | - |
+| **Basic** | $40/month | Unlimited lists, 600 credits, Full AI generation, Upload | Popular |
 | **Growth** | $90/month | 800 credits, Schedule upload, Unlimited editor | - |
 | **Pro** | $120/month | 1000 credits, Priority support, Analytics | Best Value |
 

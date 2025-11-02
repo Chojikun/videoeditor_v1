@@ -39,10 +39,10 @@ A client component that renders the pricing cards with all plan details.
 #### Free Plan ($0/month)
 - **Features**:
   - ✅ 3 video lists maximum
-  - ✅ 400 AI credits/month
+  - ✅ 20 AI credits/month
+  - ✅ Trial AI video generation (enabled)
   - ✅ Limited video editor
   - ✅ Community support
-  - ❌ AI video generation (locked)
   - ❌ Video upload (locked)
   - ❌ Schedule upload (locked)
   - ❌ Unlimited video editor (locked)
