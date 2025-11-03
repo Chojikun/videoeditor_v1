@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeftIcon } from "lucide-react";
 import { ImageToVideoGenerator } from "@/components/image-to-video-generator";
 import { VideoGenerationErrorBoundary } from "@/components/video-error-boundary";
+import { ProtectedRoute } from "@/components/billing/protected-route";
 
 export default async function GenImageToVideoPage() {
   const { userId } = await auth();
@@ -14,7 +15,12 @@ export default async function GenImageToVideoPage() {
   }
 
   return (
-    <div className="container mx-auto p-6 space-y-8">
+    <ProtectedRoute
+      route="/gen-image-to-video"
+      featureName="AI Image-to-Video Generation"
+      featureDescription="Animate your images into stunning videos using AI. Available on Basic plan and above."
+    >
+      <div className="container mx-auto p-6 space-y-8">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
@@ -38,5 +44,6 @@ export default async function GenImageToVideoPage() {
         <ImageToVideoGenerator />
       </VideoGenerationErrorBoundary>
     </div>
+    </ProtectedRoute>
   );
 }

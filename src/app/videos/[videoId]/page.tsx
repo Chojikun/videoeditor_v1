@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { getVideoById } from "@/lib/actions/video-actions";
 import { VideoEditorClient } from "@/components/video/video-editor-client";
+import { canAccessFullVideoEditor } from "@/lib/feature-access";
 
 interface VideoDetailPageProps {
   params: {
@@ -29,6 +30,9 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
   if (!userId) {
     redirect("/");
   }
+
+  // Check if user has full video editor access (Growth+ plans)
+  const hasFullEditorAccess = await canAccessFullVideoEditor();
 
   // getVideoById now returns serialized data (SerializedVideo type)
   let video;
@@ -204,7 +208,7 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
       <Separator />
 
       {/* Video Editor */}
-      <VideoEditorClient video={video} />
+      <VideoEditorClient video={video} hasFullEditorAccess={hasFullEditorAccess} />
     </div>
   );
 }

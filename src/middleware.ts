@@ -1,4 +1,5 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { NextResponse } from "next/server";
 
 const isProtectedRoute = createRouteMatcher([
   "/dashboard(.*)",
@@ -6,9 +7,15 @@ const isProtectedRoute = createRouteMatcher([
   "/api/videos(.*)",
 ]);
 
-export default clerkMiddleware((auth, req) => {
+export default clerkMiddleware(async (auth, req) => {
   if (isProtectedRoute(req)) {
-    auth.protect();
+    const { userId } = await auth();
+    
+    // If not authenticated, redirect to home page (which has sign-in)
+    if (!userId) {
+      const signInUrl = new URL("/", req.url);
+      return NextResponse.redirect(signInUrl);
+    }
   }
 });
 

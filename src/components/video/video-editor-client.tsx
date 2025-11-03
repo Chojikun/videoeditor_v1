@@ -11,7 +11,9 @@ import {
   ScissorsIcon,
   LayersIcon,
   SparklesIcon,
+  LockIcon,
 } from 'lucide-react';
+import Link from 'next/link';
 import { MultiVideoPlayer } from './multi-video-player';
 import { VideoClipSelector } from './video-clip-selector';
 import { RenderVideoDialog } from './render-video-dialog';
@@ -20,9 +22,10 @@ import type { SerializedVideo } from '@/types/video';
 
 interface VideoEditorClientProps {
   video: SerializedVideo;
+  hasFullEditorAccess?: boolean;
 }
 
-export function VideoEditorClient({ video }: VideoEditorClientProps) {
+export function VideoEditorClient({ video, hasFullEditorAccess = false }: VideoEditorClientProps) {
   const [selectedClips, setSelectedClips] = useState<VideoClip[]>([]);
   const [activeTab, setActiveTab] = useState('preview');
 
@@ -74,9 +77,17 @@ export function VideoEditorClient({ video }: VideoEditorClientProps) {
               <CardTitle className="flex items-center gap-2">
                 <LayersIcon className="h-5 w-5" />
                 Video Editor
+                {!hasFullEditorAccess && (
+                  <Badge variant="outline" className="gap-1 ml-2 text-amber-700 border-amber-300 bg-amber-50">
+                    <LockIcon className="h-3 w-3" />
+                    View Only
+                  </Badge>
+                )}
               </CardTitle>
               <CardDescription>
-                Edit and combine videos with Remotion
+                {hasFullEditorAccess 
+                  ? "Edit and combine videos with Remotion" 
+                  : "Upgrade to Growth plan to unlock full video editing"}
               </CardDescription>
             </div>
             <Badge variant="secondary" className="gap-1">
@@ -87,21 +98,60 @@ export function VideoEditorClient({ video }: VideoEditorClientProps) {
         </CardHeader>
       </Card>
 
+      {/* Upgrade Prompt for FREE/BASIC Plans */}
+      {!hasFullEditorAccess && (
+        <Card className="bg-gradient-to-br from-violet-50 to-purple-50 border-violet-200">
+          <CardContent className="pt-6">
+            <div className="flex items-start gap-4">
+              <div className="flex-shrink-0">
+                <div className="h-10 w-10 rounded-full bg-violet-100 flex items-center justify-center">
+                  <LockIcon className="h-5 w-5 text-violet-600" />
+                </div>
+              </div>
+              <div className="flex-1">
+                <h3 className="font-semibold text-gray-900 mb-1">Full Video Editor Locked</h3>
+                <p className="text-sm text-gray-600 mb-3">
+                  You&apos;re currently on {hasFullEditorAccess ? 'Growth' : 'Free/Basic'} plan. 
+                  Upgrade to Growth plan to unlock:
+                </p>
+                <ul className="text-sm text-gray-600 space-y-1 mb-4 ml-4">
+                  <li>• Add and combine multiple video clips</li>
+                  <li>• Reorder and trim clips</li>
+                  <li>• Add transitions and effects</li>
+                  <li>• Export edited videos</li>
+                  <li>• Upload your own videos</li>
+                </ul>
+                <Link href="/pricing">
+                  <Button size="sm" className="gap-2">
+                    <SparklesIcon className="h-4 w-4" />
+                    Upgrade to Growth Plan
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Editor Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className={`grid w-full ${hasFullEditorAccess ? 'grid-cols-3' : 'grid-cols-1'}`}>
           <TabsTrigger value="preview" className="gap-2">
             <PlayIcon className="h-4 w-4" />
             Preview
           </TabsTrigger>
-          <TabsTrigger value="clips" className="gap-2">
-            <PlusIcon className="h-4 w-4" />
-            Add Clips
-          </TabsTrigger>
-          <TabsTrigger value="edit" className="gap-2">
-            <ScissorsIcon className="h-4 w-4" />
-            Edit
-          </TabsTrigger>
+          {hasFullEditorAccess && (
+            <>
+              <TabsTrigger value="clips" className="gap-2">
+                <PlusIcon className="h-4 w-4" />
+                Add Clips
+              </TabsTrigger>
+              <TabsTrigger value="edit" className="gap-2">
+                <ScissorsIcon className="h-4 w-4" />
+                Edit
+              </TabsTrigger>
+            </>
+          )}
         </TabsList>
 
         {/* Preview Tab */}
