@@ -4,13 +4,10 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
-import { VideoIcon, SparklesIcon, ImageIcon, UploadIcon, BotIcon, UserIcon, FilmIcon, Share2Icon, ListIcon, BookOpenIcon, Calendar, LockIcon, ZapIcon } from "lucide-react";
+import { VideoIcon, BotIcon, UserIcon, Share2Icon, LockIcon } from "lucide-react";
 import { db } from "@/db";
 import { Video } from "@/db/schema";
-import { VideoUploadForm } from "@/components/forms/video-upload-form";
-import { ImageUploadForm } from "@/components/forms/image-upload-form";
 import { getFeatureAccessSummary, getUserPlan } from "@/lib/feature-access";
 import { LockedFeatureOverlay, UpgradePromptCard } from "@/components/billing/locked-feature";
 import { PLANS, getPlanName } from "@/lib/billing-constants";
@@ -39,102 +36,10 @@ export default async function DashboardPage() {
   return (
     <div className="flex min-h-screen">
       {/* Left Navigation Sidebar */}
-      <DashboardSidebar featureAccess={featureAccess} />
+      <DashboardSidebar featureAccess={featureAccess} userPlan={userPlan} />
       
       {/* Main Content */}
       <div className="flex-1 container mx-auto p-6 space-y-8">
-        {/* Quick Navigation */}
-        <div className="flex items-center gap-3 flex-wrap">
-
-        {/* Upload Button - Only for Growth & Pro plans */}
-        {featureAccess.features.uploadVideo ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="default" className="gap-2 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white shadow-lg">
-                <UploadIcon className="h-4 w-4" />
-                Upload
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              <DropdownMenuItem asChild>
-                <ImageUploadForm 
-                  triggerButton={
-                    <button className="cursor-pointer w-full flex items-center gap-2 px-2 py-1.5 text-sm hover:bg-accent rounded-sm">
-                      <ImageIcon className="h-4 w-4" />
-                      Image
-                    </button>
-                  }
-                />
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <VideoUploadForm 
-                  triggerButton={
-                    <button className="cursor-pointer w-full flex items-center gap-2 px-2 py-1.5 text-sm hover:bg-accent rounded-sm">
-                      <VideoIcon className="h-4 w-4" />
-                      Video
-                    </button>
-                  }
-                />
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : (
-          <LockedFeatureOverlay requiredPlan={PLANS.GROWTH}>
-            <Button variant="default" className="gap-2 bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-lg">
-              <UploadIcon className="h-4 w-4" />
-              Upload
-            </Button>
-          </LockedFeatureOverlay>
-        )}
-
-        {/* Lists Button - Only for Pro plan */}
-        {userPlan === PLANS.PRO ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="gap-2">
-                <ListIcon className="h-4 w-4" />
-                Lists
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              <DropdownMenuItem asChild>
-                <Link href="/image-lists" className="cursor-pointer w-full flex items-center gap-2">
-                  <ImageIcon className="h-4 w-4" />
-                  Image Lists
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link href="/video-lists" className="cursor-pointer w-full flex items-center gap-2">
-                  <VideoIcon className="h-4 w-4" />
-                  Video Lists
-                </Link>
-              </DropdownMenuItem>
-              {featureAccess.features.scheduleUpload && (
-                <DropdownMenuItem asChild>
-                  <Link href="/schedule-upload" className="cursor-pointer w-full flex items-center gap-2">
-                    <Calendar className="h-4 w-4" />
-                    Schedule Uploads
-                  </Link>
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : (
-          <LockedFeatureOverlay requiredPlan={PLANS.PRO}>
-            <Button variant="outline" className="gap-2">
-              <ListIcon className="h-4 w-4" />
-              Lists
-            </Button>
-          </LockedFeatureOverlay>
-        )}
-
-        <Link href="/pricing">
-          <Button variant="ghost" className="gap-2">
-            <ZapIcon className="h-4 w-4" />
-            {userPlan === PLANS.FREE ? "Upgrade Plan" : "View Plans"}
-          </Button>
-        </Link>
-      </div>
 
         {/* Header */}
         <div className="flex flex-col space-y-4 md:flex-row md:items-center md:justify-between md:space-y-0">

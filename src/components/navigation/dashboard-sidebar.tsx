@@ -4,20 +4,27 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Separator } from "@/components/ui/separator";
+import { Button } from "@/components/ui/button";
 import { 
   LayoutDashboard, 
   BookOpen, 
   ImageIcon, 
   Sparkles, 
   ImagePlus, 
-  FilmIcon 
+  FilmIcon,
+  VideoIcon,
+  Calendar,
+  ZapIcon
 } from "lucide-react";
 import { LockedFeatureOverlay } from "@/components/billing/locked-feature";
 import { PLANS } from "@/lib/billing-constants";
+import { VideoUploadForm } from "@/components/forms/video-upload-form";
+import { ImageUploadForm } from "@/components/forms/image-upload-form";
 import type { FeatureAccessSummary } from "@/lib/feature-access";
 
 interface DashboardSidebarProps {
   featureAccess: FeatureAccessSummary;
+  userPlan: string;
 }
 
 const navItems = [
@@ -71,7 +78,7 @@ const navItems = [
   },
 ];
 
-export function DashboardSidebar({ featureAccess }: DashboardSidebarProps) {
+export function DashboardSidebar({ featureAccess, userPlan }: DashboardSidebarProps) {
   const pathname = usePathname();
 
   const mainItems = navItems.filter(item => item.group === "main");
@@ -143,6 +150,170 @@ export function DashboardSidebar({ featureAccess }: DashboardSidebarProps) {
             </span>
           </div>
           {generateItems.map(renderNavItem)}
+        </div>
+
+        {/* Separator */}
+        <Separator className="bg-gray-200" />
+
+        {/* Upload Section */}
+        <div className="space-y-1">
+          <div className="px-3 py-1.5 mb-1">
+            <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+              Upload
+            </span>
+          </div>
+          
+          {/* Upload Image */}
+          {featureAccess.features.uploadVideo ? (
+            <ImageUploadForm 
+              triggerButton={
+                <Button 
+                  variant="ghost" 
+                  className="w-full justify-start gap-3 px-3 py-2.5 h-auto text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+                >
+                  <ImageIcon className="h-5 w-5 text-gray-500" />
+                  Upload Image
+                </Button>
+              }
+            />
+          ) : (
+            <LockedFeatureOverlay requiredPlan={PLANS.GROWTH}>
+              <Button 
+                variant="ghost" 
+                className="w-full justify-start gap-3 px-3 py-2.5 h-auto text-sm font-medium text-gray-600 opacity-60"
+                disabled
+              >
+                <ImageIcon className="h-5 w-5 text-gray-500" />
+                Upload Image
+              </Button>
+            </LockedFeatureOverlay>
+          )}
+
+          {/* Upload Video */}
+          {featureAccess.features.uploadVideo ? (
+            <VideoUploadForm 
+              triggerButton={
+                <Button 
+                  variant="ghost" 
+                  className="w-full justify-start gap-3 px-3 py-2.5 h-auto text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+                >
+                  <VideoIcon className="h-5 w-5 text-gray-500" />
+                  Upload Video
+                </Button>
+              }
+            />
+          ) : (
+            <LockedFeatureOverlay requiredPlan={PLANS.GROWTH}>
+              <Button 
+                variant="ghost" 
+                className="w-full justify-start gap-3 px-3 py-2.5 h-auto text-sm font-medium text-gray-600 opacity-60"
+                disabled
+              >
+                <VideoIcon className="h-5 w-5 text-gray-500" />
+                Upload Video
+              </Button>
+            </LockedFeatureOverlay>
+          )}
+        </div>
+
+        {/* Separator */}
+        <Separator className="bg-gray-200" />
+
+        {/* Lists Section */}
+        <div className="space-y-1">
+          <div className="px-3 py-1.5 mb-1">
+            <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+              Lists
+            </span>
+          </div>
+          
+          {/* Image Lists */}
+          {userPlan === PLANS.PRO ? (
+            <Link href="/image-lists">
+              <Button 
+                variant="ghost" 
+                className="w-full justify-start gap-3 px-3 py-2.5 h-auto text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+              >
+                <ImageIcon className="h-5 w-5 text-gray-500" />
+                Image Lists
+              </Button>
+            </Link>
+          ) : (
+            <LockedFeatureOverlay requiredPlan={PLANS.PRO}>
+              <Button 
+                variant="ghost" 
+                className="w-full justify-start gap-3 px-3 py-2.5 h-auto text-sm font-medium text-gray-600 opacity-60"
+                disabled
+              >
+                <ImageIcon className="h-5 w-5 text-gray-500" />
+                Image Lists
+              </Button>
+            </LockedFeatureOverlay>
+          )}
+
+          {/* Video Lists */}
+          {userPlan === PLANS.PRO ? (
+            <Link href="/video-lists">
+              <Button 
+                variant="ghost" 
+                className="w-full justify-start gap-3 px-3 py-2.5 h-auto text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+              >
+                <VideoIcon className="h-5 w-5 text-gray-500" />
+                Video Lists
+              </Button>
+            </Link>
+          ) : (
+            <LockedFeatureOverlay requiredPlan={PLANS.PRO}>
+              <Button 
+                variant="ghost" 
+                className="w-full justify-start gap-3 px-3 py-2.5 h-auto text-sm font-medium text-gray-600 opacity-60"
+                disabled
+              >
+                <VideoIcon className="h-5 w-5 text-gray-500" />
+                Video Lists
+              </Button>
+            </LockedFeatureOverlay>
+          )}
+
+          {/* Schedule Upload Lists */}
+          {userPlan === PLANS.PRO && featureAccess.features.scheduleUpload ? (
+            <Link href="/schedule-upload">
+              <Button 
+                variant="ghost" 
+                className="w-full justify-start gap-3 px-3 py-2.5 h-auto text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+              >
+                <Calendar className="h-5 w-5 text-gray-500" />
+                Schedule Upload Lists
+              </Button>
+            </Link>
+          ) : (
+            <LockedFeatureOverlay requiredPlan={PLANS.PRO}>
+              <Button 
+                variant="ghost" 
+                className="w-full justify-start gap-3 px-3 py-2.5 h-auto text-sm font-medium text-gray-600 opacity-60"
+                disabled
+              >
+                <Calendar className="h-5 w-5 text-gray-500" />
+                Schedule Upload Lists
+              </Button>
+            </LockedFeatureOverlay>
+          )}
+        </div>
+
+        {/* Separator */}
+        <Separator className="bg-gray-200" />
+
+        {/* View Plans Section */}
+        <div className="space-y-1">
+          <Link href="/pricing">
+            <Button 
+              variant="ghost" 
+              className="w-full justify-start gap-3 px-3 py-2.5 h-auto text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+            >
+              <ZapIcon className="h-5 w-5 text-gray-500" />
+              {userPlan === PLANS.FREE ? "Upgrade Plan" : "View Plans"}
+            </Button>
+          </Link>
         </div>
       </nav>
     </aside>
