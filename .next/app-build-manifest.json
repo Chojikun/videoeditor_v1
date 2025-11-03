@@ -21,55 +21,10 @@
       "static/chunks/main-app.js",
       "static/chunks/app/pricing/page.js"
     ],
-    "/videos/[videoId]/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/videos/[videoId]/page.js"
-    ],
-    "/storytelling/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/storytelling/page.js"
-    ],
-    "/text-to-image/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/text-to-image/page.js"
-    ],
-    "/generate/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/generate/page.js"
-    ],
-    "/gen-image-to-video/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/gen-image-to-video/page.js"
-    ],
     "/create-video-story/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/create-video-story/page.js"
-    ],
-    "/video-lists/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/video-lists/page.js"
-    ],
-    "/schedule-upload/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/schedule-upload/page.js"
-    ],
-    "/social-media/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/social-media/page.js"
-    ],
-    "/dashboard/social-media/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/social-media/page.js"
     ]
   }
 }

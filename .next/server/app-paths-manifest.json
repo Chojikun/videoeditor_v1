@@ -1,8 +1,5 @@
 {
   "/dashboard/page": "app/dashboard/page.js",
-  "/video-lists/page": "app/video-lists/page.js",
-  "/social-media/page": "app/social-media/page.js",
-  "/page": "app/page.js",
-  "/dashboard/social-media/page": "app/dashboard/social-media/page.js",
-  "/pricing/page": "app/pricing/page.js"
+  "/pricing/page": "app/pricing/page.js",
+  "/create-video-story/page": "app/create-video-story/page.js"
 }

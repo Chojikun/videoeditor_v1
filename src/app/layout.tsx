@@ -9,6 +9,7 @@ import {
 } from "@clerk/nextjs";
 import { dark } from "@clerk/themes";
 import { HeaderAuthButtons } from "@/components/auth-buttons";
+import { HeaderPlanStatus } from "@/components/navigation/header-plan-status";
 import "./globals.css";
 
 const poppins = Poppins({
@@ -56,28 +57,13 @@ export default function RootLayout({
                 <Link href="/" className="text-lg font-semibold hover:text-primary transition-colors">
                   Video Editor
                 </Link>
-                <SignedIn>
-                  <nav className="hidden md:flex items-center space-x-4">
-                    <Link 
-                      href="/dashboard" 
-                      className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-                    >
-                      Dashboard
-                    </Link>
-                    <Link 
-                      href="/generate" 
-                      className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-                    >
-                      AI Video Generator
-                    </Link>
-                  </nav>
-                </SignedIn>
               </div>
               <div className="flex items-center space-x-4">
                 <SignedOut>
                   <HeaderAuthButtons />
                 </SignedOut>
                 <SignedIn>
+                  <HeaderPlanStatus />
                   <UserButton 
                     afterSignOutUrl="/"
                     appearance={{
