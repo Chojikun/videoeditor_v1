@@ -4,14 +4,15 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Badge } from "@/components/ui/badge";
-import { VideoIcon, BotIcon, UserIcon, Share2Icon, LockIcon } from "lucide-react";
+import { VideoIcon, BotIcon, UserIcon, Share2Icon, LockIcon, Sparkles } from "lucide-react";
 import { db } from "@/db";
 import { Video } from "@/db/schema";
 import { getFeatureAccessSummary, getUserPlan } from "@/lib/feature-access";
-import { LockedFeatureOverlay, UpgradePromptCard } from "@/components/billing/locked-feature";
-import { PLANS, getPlanName } from "@/lib/billing-constants";
+import { UpgradePromptCard } from "@/components/billing/locked-feature";
+import { PLANS } from "@/lib/billing-constants";
 import { DashboardSidebar } from "@/components/navigation/dashboard-sidebar";
+import { getUserCredits } from "@/lib/actions/credits";
+import { formatCredits } from "@/lib/constants/credit-costs";
 
 export default async function DashboardPage() {
   const { userId } = await auth();
@@ -32,6 +33,16 @@ export default async function DashboardPage() {
   // Get user's feature access
   const featureAccess = await getFeatureAccessSummary();
   const userPlan = await getUserPlan();
+
+  // Get user's credit balance
+  let userCredits = null;
+  try {
+    const creditsResult = await getUserCredits();
+    userCredits = creditsResult.success ? creditsResult.data : null;
+  } catch (error) {
+    console.error("Failed to fetch user credits:", error);
+    // Continue without credits - will show 0 as fallback
+  }
 
   return (
     <div className="flex min-h-screen">
@@ -54,7 +65,8 @@ export default async function DashboardPage() {
       <Separator />
 
       {/* Stats */}
-      <div className="grid gap-4 md:grid-cols-2 max-w-4xl">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 max-w-6xl">
+        {/* Total Videos Widget */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Videos</CardTitle>
@@ -65,6 +77,42 @@ export default async function DashboardPage() {
               {userVideos.length}
             </div>
           </CardContent>
+        </Card>
+
+        {/* Credit Balance Widget */}
+        <Card className="hover:shadow-md transition-shadow cursor-pointer border-violet-200 bg-gradient-to-br from-violet-50 to-white">
+          <Link href="/pricing">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">AI Credits</CardTitle>
+              <Sparkles className="h-4 w-4 text-violet-600" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-violet-600 mb-2">
+                {formatCredits(userCredits?.credits)}
+              </div>
+              <div className="space-y-1">
+                {userCredits ? (
+                  <>
+                    <p className="text-xs text-muted-foreground">
+                      Plan: {formatCredits(userCredits.planCredits)}/month
+                    </p>
+                    {(userCredits.purchasedCredits ?? 0) > 0 && (
+                      <p className="text-xs text-green-600 font-medium">
+                        +{formatCredits(userCredits.purchasedCredits)} purchased
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Loading credit balance...
+                  </p>
+                )}
+              </div>
+              <Button variant="outline" size="sm" className="mt-4 w-full">
+                Buy More Credits →
+              </Button>
+            </CardContent>
+          </Link>
         </Card>
 
         {/* Social Media Card - Only for Pro plan */}

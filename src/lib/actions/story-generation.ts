@@ -4,6 +4,11 @@ import { generateText } from 'ai';
 import { openai } from '@ai-sdk/openai';
 import { auth } from "@clerk/nextjs/server"
 import { simpleStorySchema, type SimpleStoryInput } from "@/lib/validations/story-generation"
+import { 
+  startCreditOperation, 
+  completeCreditOperation, 
+  failCreditOperation 
+} from "@/lib/utils/credit-operations"
 
 // Configure OpenAI model
 const storyModel = openai('gpt-4o-mini'); // GPT-4o-mini for cost-effective story generation
@@ -11,6 +16,7 @@ const storyModel = openai('gpt-4o-mini'); // GPT-4o-mini for cost-effective stor
 /**
  * Generate a simple story from a text prompt
  * Uses Vercel AI SDK's generateText for free-form output
+ * Integrates with credit system - deducts 2 credits on successful generation
  */
 export async function generateSimpleStory(input: SimpleStoryInput) {
   // 1. Authentication
@@ -32,8 +38,28 @@ export async function generateSimpleStory(input: SimpleStoryInput) {
     prompt: validatedInput.prompt,
   });
 
+  // 4. Start credit operation (creates pending record, checks balance)
+  const operationResult = await startCreditOperation(
+    'storytelling',
+    '/storytelling',
+    1,
+    {
+      promptLength: validatedInput.prompt.length,
+      resourceType: 'story',
+    }
+  );
+
+  if (!operationResult.success) {
+    return {
+      success: false,
+      error: operationResult.error || "Insufficient credits",
+    };
+  }
+
+  const operationId = operationResult.operationId!;
+
   try {
-    // 4. Generate story using Vercel AI SDK
+    // 5. Generate story using Vercel AI SDK
     const { text } = await generateText({
       model: storyModel,
       prompt: `Generate an engaging, creative story based on this prompt: "${validatedInput.prompt}"
@@ -53,16 +79,41 @@ Generate the story now:`,
       characterCount: text.length,
     });
 
+    // 6. Complete credit operation (deduct credits on success)
+    const completionResult = await completeCreditOperation(
+      operationId,
+      `story_${Date.now()}`, // resourceId
+      undefined, // resourceUrl (stories don't have URLs)
+      'story'
+    );
+
+    if (!completionResult.success) {
+      console.error("Failed to complete credit operation:", completionResult.error);
+      // Story was generated but credits weren't deducted - log for manual review
+    }
+
     return {
       success: true,
       data: {
         story: text,
+        creditsDeducted: completionResult.creditsDeducted,
+        remainingCredits: completionResult.remainingCredits,
       },
     };
 
   } catch (error) {
     console.error("Story generation failed:", error);
-    throw new Error("Failed to generate story. Please try again.");
+    
+    // 7. Mark operation as failed (NO credit deduction)
+    await failCreditOperation(
+      operationId,
+      error instanceof Error ? error.message : "Generation failed"
+    );
+
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Failed to generate story. Please try again.",
+    };
   }
 }
 

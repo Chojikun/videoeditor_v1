@@ -1,24 +1,47 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useState, useTransition, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
-import { Copy, Check } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Copy, Check, Sparkles } from "lucide-react"
 import { generateSimpleStory } from "@/lib/actions/story-generation"
 import type { SimpleStoryInput } from "@/lib/validations/story-generation"
+import { useCreditCheck } from "@/lib/hooks/use-credit-check"
+import { InsufficientCreditsAlert } from "@/components/credits/insufficient-credits-alert"
+import { PurchaseCreditsDialog } from "@/components/credits/purchase-credits-dialog"
+import { CREDIT_COSTS } from "@/lib/constants/credit-costs"
 
 export function SimpleStoryForm() {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [story, setStory] = useState<string | null>(null);
   const [isCopied, setIsCopied] = useState(false);
+  const [showPurchaseDialog, setShowPurchaseDialog] = useState(false);
+  
+  // Credit checking
+  const creditCheck = useCreditCheck('storytelling');
 
-  function handleSubmit(formData: FormData) {
+  // Check credits on component mount
+  useEffect(() => {
+    creditCheck.check();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function handleSubmit(formData: FormData) {
     setError(null);
     setStory(null);
     setIsCopied(false);
+
+    // Check credits before proceeding
+    const hasEnough = await creditCheck.check();
+    
+    if (!hasEnough) {
+      setError(`Insufficient credits. This operation requires ${creditCheck.required} credits, but you only have ${creditCheck.available}.`);
+      return;
+    }
 
     const input: SimpleStoryInput = {
       prompt: formData.get("prompt") as string,
@@ -29,6 +52,8 @@ export function SimpleStoryForm() {
         const result = await generateSimpleStory(input);
         if (result.success) {
           setStory(result.data.story);
+          // Re-check credits after successful generation to update UI
+          await creditCheck.check();
         }
       } catch (error) {
         setError("Failed to generate story. Please try again.");
@@ -55,6 +80,29 @@ export function SimpleStoryForm() {
   return (
     <div className="space-y-6">
       <form action={handleSubmit} className="space-y-6">
+        {/* Credit Cost Display */}
+        <Card className="bg-muted/50">
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-primary" />
+                <span className="text-sm font-medium">Operation Cost:</span>
+              </div>
+              <Badge variant="secondary">
+                {CREDIT_COSTS.STORYTELLING} credits
+              </Badge>
+            </div>
+            {creditCheck.loading && (
+              <p className="text-xs text-muted-foreground mt-2">Checking your balance...</p>
+            )}
+            {!creditCheck.loading && creditCheck.available > 0 && (
+              <p className="text-xs text-muted-foreground mt-2">
+                You have {creditCheck.available} credits available
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
         <div>
           <Label htmlFor="prompt" className="text-lg font-medium">
             What kind of story would you like to generate?
@@ -64,7 +112,7 @@ export function SimpleStoryForm() {
             name="prompt"
             placeholder="Example: A brave knight embarks on a quest to save a mystical kingdom from an ancient curse..."
             required
-            disabled={isPending}
+            disabled={isPending || creditCheck.loading}
             className="min-h-[120px] mt-2"
           />
           <p className="text-xs text-muted-foreground mt-2">
@@ -72,14 +120,28 @@ export function SimpleStoryForm() {
           </p>
         </div>
 
+        {/* Insufficient Credits Alert */}
+        {!creditCheck.hasEnough && !creditCheck.loading && (
+          <InsufficientCreditsAlert
+            required={creditCheck.required}
+            available={creditCheck.available}
+            operationName="AI Storytelling"
+            onPurchaseClick={() => setShowPurchaseDialog(true)}
+          />
+        )}
+
         {error && (
           <div className="text-red-600 text-sm bg-red-50 p-3 rounded-md">
             {error}
           </div>
         )}
 
-        <Button type="submit" disabled={isPending} className="w-full">
-          {isPending ? "Generating..." : "Ask OpenAI"}
+        <Button 
+          type="submit" 
+          disabled={isPending || creditCheck.loading || !creditCheck.hasEnough} 
+          className="w-full"
+        >
+          {isPending ? "Generating..." : "Generate Story"}
         </Button>
       </form>
 
@@ -148,6 +210,12 @@ export function SimpleStoryForm() {
           </CardContent>
         </Card>
       )}
+
+      {/* Purchase Credits Dialog */}
+      <PurchaseCreditsDialog
+        open={showPurchaseDialog}
+        onOpenChange={setShowPurchaseDialog}
+      />
     </div>
   );
 }

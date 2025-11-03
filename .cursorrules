@@ -408,194 +408,403 @@ Essential components you'll likely need:
 
 Remember: Always check if a component is installed before using it, and install with `npx shadcn@latest add [component-name]` if needed.
 
-## Database Interactions - Drizzle ORM
+## Database Interactions - MongoDB with Mongoose
 
 ### Core Database Rules
-- **ALWAYS** use Drizzle ORM for all database interactions
-- **NEVER** write raw SQL queries directly
-- **NEVER** use other database libraries (Prisma, Sequelize, etc.)
-- **ALWAYS** import database connection from `@/db`
-- **ALWAYS** import table schemas from `@/db/schema`
+- **ALWAYS** use Mongoose for all database interactions
+- **NEVER** write raw MongoDB queries directly
+- **NEVER** use other database libraries (Drizzle, Prisma, Sequelize, etc.)
+- **ALWAYS** import models from `@/db/schema`
+- **ALWAYS** use proper TypeScript interfaces for documents
+- **ALWAYS** ensure database connection before operations
 
 ### Database Connection
 ```tsx
-import { db } from "@/db"
+// Connection is managed in src/db/mongoose.ts
+import dbConnect from "@/db/mongoose"
+
+// Use in server components/actions
+await dbConnect();
 ```
 
-### Schema Usage
+### Model Usage
 ```tsx
-import { videoListsTable, videosTable } from "@/db/schema"
+import { Video, type IVideo } from "@/db/schema"
+import { Credit, type ICredit } from "@/db/schema"
 ```
 
 ### Query Patterns
 
 #### Selecting Data
 ```tsx
-// Select all records
-const videoLists = await db.select().from(videoListsTable);
+// Find all documents
+const videos = await Video.find();
 
-// Select with conditions
-const userVideoLists = await db
-  .select()
-  .from(videoListsTable)
-  .where(eq(videoListsTable.userId, userId));
+// Find with conditions
+const userVideos = await Video.find({ userId });
 
-// Select with joins
-const videosWithLists = await db
-  .select({
-    videoId: videosTable.id,
-    videoTitle: videosTable.title,
-    listTitle: videoListsTable.title,
-  })
-  .from(videosTable)
-  .innerJoin(videoListsTable, eq(videosTable.videoListId, videoListsTable.id));
+// Find with filters and sorting
+const recentVideos = await Video.find({ userId })
+  .sort({ createdAt: -1 })
+  .limit(10);
+
+// Find one document
+const video = await Video.findById(videoId);
+
+// Find one with conditions
+const userVideo = await Video.findOne({ 
+  _id: videoId, 
+  userId 
+});
+
+// Select specific fields
+const videoTitles = await Video.find({ userId })
+  .select('title thumbnailUrl createdAt')
+  .lean(); // Use lean() for plain JavaScript objects
+
+// Aggregation for complex queries
+const videoStats = await Video.aggregate([
+  { $match: { userId } },
+  { $group: { 
+    _id: '$listTitle', 
+    count: { $sum: 1 },
+    totalDuration: { $sum: '$duration' }
+  }}
+]);
 ```
 
 #### Inserting Data
 ```tsx
-// Insert single record
-const newVideoList = await db
-  .insert(videoListsTable)
-  .values({
-    userId: "user_123",
-    title: "My Video List",
-    description: "A collection of videos",
-  })
-  .returning();
+// Create single document
+const newVideo = await Video.create({
+  userId: "user_123",
+  listTitle: "My Video List",
+  title: "My Video",
+  position: 0,
+});
 
-// Insert multiple records
-const newVideos = await db
-  .insert(videosTable)
-  .values([
-    {
-      videoListId: 1,
-      title: "Video 1",
-      position: 0,
-    },
-    {
-      videoListId: 1,
-      title: "Video 2", 
-      position: 1,
-    },
-  ])
-  .returning();
+// Create multiple documents
+const newVideos = await Video.insertMany([
+  {
+    userId: "user_123",
+    listTitle: "My List",
+    title: "Video 1",
+    position: 0,
+  },
+  {
+    userId: "user_123",
+    listTitle: "My List",
+    title: "Video 2",
+    position: 1,
+  },
+]);
+
+// Create with validation
+const video = new Video({
+  userId,
+  listTitle,
+  title,
+  position,
+});
+await video.save(); // Triggers validation
 ```
 
 #### Updating Data
 ```tsx
-// Update with conditions
-const updatedList = await db
-  .update(videoListsTable)
-  .set({
+// Update single document
+const updatedVideo = await Video.findByIdAndUpdate(
+  videoId,
+  { 
     title: "Updated Title",
-    updatedAt: new Date(),
-  })
-  .where(eq(videoListsTable.id, listId))
-  .returning();
+    updatedAt: new Date()
+  },
+  { new: true, runValidators: true } // Return updated document
+);
+
+// Update many documents
+await Video.updateMany(
+  { listTitle: "Old List" },
+  { listTitle: "New List" }
+);
+
+// Update with operators
+await Video.findByIdAndUpdate(
+  videoId,
+  { 
+    $inc: { views: 1 }, // Increment views
+    $set: { updatedAt: new Date() }
+  }
+);
 ```
 
 #### Deleting Data
 ```tsx
-// Delete with conditions
-const deletedVideos = await db
-  .delete(videosTable)
-  .where(eq(videosTable.videoListId, listId))
-  .returning();
-```
+// Delete single document
+await Video.findByIdAndDelete(videoId);
 
-### Required Imports for Queries
-```tsx
-import { eq, and, or, like, gte, lte, desc, asc } from "drizzle-orm"
+// Delete with conditions
+await Video.deleteMany({ 
+  userId, 
+  listTitle: "Old List" 
+});
+
+// Delete one
+await Video.findOneAndDelete({ 
+  _id: videoId, 
+  userId 
+});
 ```
 
 ### Error Handling with Database Operations
 ```tsx
-async function getUserVideoLists(userId: string) {
+async function getUserVideos(userId: string) {
   try {
-    const videoLists = await db
-      .select()
-      .from(videoListsTable)
-      .where(eq(videoListsTable.userId, userId))
-      .orderBy(desc(videoListsTable.createdAt));
+    await dbConnect();
     
-    return { success: true, data: videoLists };
+    const videos = await Video.find({ userId })
+      .sort({ createdAt: -1 })
+      .lean();
+    
+    return { success: true, data: videos };
   } catch (error) {
-    console.error("Failed to fetch video lists:", error);
-    return { success: false, error: "Failed to fetch video lists" };
+    console.error("Failed to fetch videos:", error);
+    return { success: false, error: "Failed to fetch videos" };
   }
 }
 ```
 
 ### Database Schema Guidelines
-- **ALWAYS** define tables in `src/db/schema.ts`
-- Use proper TypeScript types for table definitions
-- Include proper relationships with foreign keys
-- Use `createdAt` and `updatedAt` timestamps for audit trails
-- Use descriptive column names with snake_case for database columns
+- **ALWAYS** define schemas in `src/db/schema.ts`
+- Use proper TypeScript interfaces extending `Document`
+- Include proper indexes for frequently queried fields
+- Use `timestamps: true` for automatic `createdAt` and `updatedAt`
+- Use descriptive field names with camelCase
 
-### Schema Migration Workflow
-1. Modify schema in `src/db/schema.ts`
-2. Generate migration: `npm run db:generate`
-3. Apply migration: `npm run db:migrate`
-4. Update TypeScript types automatically via Drizzle
+### Schema Definition Pattern
+```tsx
+// src/db/schema.ts
+import mongoose, { Document, Schema, Model } from "mongoose";
+
+// TypeScript interface
+export interface IVideo extends Document {
+  userId: string;
+  listTitle: string;
+  title: string;
+  videoUrl?: string;
+  thumbnailUrl?: string;
+  position: number;
+  duration?: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// Mongoose schema
+const videoSchema = new Schema<IVideo>(
+  {
+    userId: {
+      type: String,
+      required: true,
+      index: true,
+    },
+    listTitle: {
+      type: String,
+      required: true,
+      index: true,
+    },
+    title: {
+      type: String,
+      required: true,
+    },
+    videoUrl: String,
+    thumbnailUrl: String,
+    position: {
+      type: Number,
+      required: true,
+      default: 0,
+    },
+    duration: Number,
+  },
+  { 
+    timestamps: true,
+    collection: 'videos',
+  }
+);
+
+// Compound indexes
+videoSchema.index({ userId: 1, listTitle: 1 });
+videoSchema.index({ userId: 1, position: 1 });
+
+// Export model (handle Next.js hot reload)
+export const Video: Model<IVideo> = 
+  mongoose.models.Video || mongoose.model<IVideo>("Video", videoSchema);
+```
 
 ### Performance Best Practices
-- Use selective columns in queries instead of `select()`
-- Implement proper indexing for frequently queried columns
-- Use transactions for multi-table operations
-- Consider using `db.query` API for complex relational queries
+- Use `.lean()` for read-only queries (returns plain objects)
+- Implement proper indexing for frequently queried fields
+- Use `.select()` to retrieve only needed fields
+- Use aggregation pipeline for complex queries
+- Limit query results with `.limit()`
+- Use `.skip()` and `.limit()` for pagination
 
 ### Example: Video Editor Database Operations
 ```tsx
-// Get all videos for a specific video list with metadata
-export async function getVideoListWithVideos(listId: number) {
-  const result = await db
-    .select({
-      listId: videoListsTable.id,
-      listTitle: videoListsTable.title,
-      listDescription: videoListsTable.description,
-      videoId: videosTable.id,
-      videoTitle: videosTable.title,
-      videoUrl: videosTable.videoUrl,
-      thumbnailUrl: videosTable.thumbnailUrl,
-      position: videosTable.position,
-      duration: videosTable.duration,
-    })
-    .from(videoListsTable)
-    .leftJoin(videosTable, eq(videoListsTable.id, videosTable.videoListId))
-    .where(eq(videoListsTable.id, listId))
-    .orderBy(videosTable.position);
+// Get all videos grouped by list title
+export async function getVideosByLists(userId: string) {
+  await dbConnect();
   
-  return result;
+  const videosByList = await Video.aggregate([
+    { $match: { userId } },
+    { $sort: { position: 1 } },
+    { $group: {
+      _id: '$listTitle',
+      videos: { 
+        $push: {
+          id: '$_id',
+          title: '$title',
+          videoUrl: '$videoUrl',
+          thumbnailUrl: '$thumbnailUrl',
+          position: '$position',
+          duration: '$duration',
+        }
+      },
+      count: { $sum: 1 },
+    }},
+    { $sort: { _id: 1 } }
+  ]);
+  
+  return videosByList;
 }
 
-// Reorder videos in a list
-export async function reorderVideos(updates: { id: number; position: number }[]) {
-  return await db.transaction(async (tx) => {
+// Reorder videos in a list (using session for transaction)
+export async function reorderVideos(
+  userId: string,
+  listTitle: string,
+  updates: { id: string; position: number }[]
+) {
+  await dbConnect();
+  
+  const session = await mongoose.startSession();
+  session.startTransaction();
+  
+  try {
     for (const update of updates) {
-      await tx
-        .update(videosTable)
-        .set({ position: update.position, updatedAt: new Date() })
-        .where(eq(videosTable.id, update.id));
+      await Video.findOneAndUpdate(
+        { _id: update.id, userId, listTitle },
+        { position: update.position },
+        { session }
+      );
     }
-  });
+    
+    await session.commitTransaction();
+    return { success: true };
+  } catch (error) {
+    await session.abortTransaction();
+    throw error;
+  } finally {
+    session.endSession();
+  }
+}
+
+// Pagination example
+export async function getVideosPaginated(
+  userId: string,
+  page: number = 1,
+  limit: number = 20
+) {
+  await dbConnect();
+  
+  const skip = (page - 1) * limit;
+  
+  const [videos, total] = await Promise.all([
+    Video.find({ userId })
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Video.countDocuments({ userId })
+  ]);
+  
+  return {
+    videos,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    }
+  };
 }
 ```
 
 ### Forbidden Database Patterns
-- ❌ Raw SQL strings
-- ❌ String concatenation for queries  
-- ❌ Direct database connection without Drizzle
-- ❌ Untyped database results
+- ❌ Raw MongoDB queries without Mongoose
+- ❌ String concatenation for queries
+- ❌ Direct MongoDB connection without connection manager
+- ❌ Untyped document results (always use TypeScript interfaces)
 - ❌ Missing error handling for database operations
 - ❌ Database operations without proper TypeScript types
+- ❌ Forgetting to call `await dbConnect()` before queries
+- ❌ Not using lean() for read-only operations
 
 ### Required Database Dependencies
 Ensure these are installed and properly configured:
-- `drizzle-orm` - Core ORM functionality
-- `drizzle-kit` - Migration and schema management
-- `@neondatabase/serverless` - Neon database driver (if using Neon)
-- `dotenv` - Environment variable management for database URLs
+- `mongoose` - MongoDB ODM
+- `mongodb` - MongoDB driver (peer dependency)
+- `@types/mongoose` - TypeScript types for Mongoose
+- Environment variables: `MONGODB_URI` in `.env.local`
+
+### Connection Management
+```tsx
+// src/db/mongoose.ts
+import mongoose from 'mongoose';
+
+const MONGODB_URI = process.env.MONGODB_URI!;
+
+if (!MONGODB_URI) {
+  throw new Error('Please define MONGODB_URI in .env.local');
+}
+
+interface MongooseCache {
+  conn: typeof mongoose | null;
+  promise: Promise<typeof mongoose> | null;
+}
+
+declare global {
+  var mongoose: MongooseCache | undefined;
+}
+
+let cached: MongooseCache = global.mongoose || { conn: null, promise: null };
+
+if (!global.mongoose) {
+  global.mongoose = cached;
+}
+
+async function dbConnect(): Promise<typeof mongoose> {
+  if (cached.conn) {
+    return cached.conn;
+  }
+
+  if (!cached.promise) {
+    const opts = {
+      bufferCommands: false,
+    };
+
+    cached.promise = mongoose.connect(MONGODB_URI, opts);
+  }
+
+  try {
+    cached.conn = await cached.promise;
+  } catch (e) {
+    cached.promise = null;
+    throw e;
+  }
+
+  return cached.conn;
+}
+
+export default dbConnect;
+```
 
 ## Authentication & Security - Clerk
 
@@ -623,9 +832,8 @@ import { auth } from "@clerk/nextjs/server"
 #### Server Components - Data Fetching
 ```tsx
 import { auth } from "@clerk/nextjs/server"
-import { db } from "@/db"
-import { videoListsTable } from "@/db/schema"
-import { eq } from "drizzle-orm"
+import dbConnect from "@/db/mongoose"
+import { Video } from "@/db/schema"
 
 export async function VideoListsPage() {
   const { userId } = await auth();
@@ -634,11 +842,12 @@ export async function VideoListsPage() {
     redirect("/");
   }
 
+  await dbConnect();
+
   // ALWAYS filter by userId - NEVER fetch data without user verification
-  const userVideoLists = await db
-    .select()
-    .from(videoListsTable)
-    .where(eq(videoListsTable.userId, userId));
+  const userVideos = await Video.find({ userId })
+    .sort({ createdAt: -1 })
+    .lean();
 
   return <div>{/* Render user's video lists */}</div>;
 }
@@ -670,9 +879,8 @@ export function VideoEditor() {
 #### API Routes - Request Verification
 ```tsx
 import { auth } from "@clerk/nextjs/server"
-import { db } from "@/db"
-import { videoListsTable, videosTable } from "@/db/schema"
-import { eq, and } from "drizzle-orm"
+import dbConnect from "@/db/mongoose"
+import { Video } from "@/db/schema"
 
 export async function POST(request: Request) {
   const { userId } = await auth();
@@ -681,24 +889,25 @@ export async function POST(request: Request) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { title, description } = await request.json();
+  await dbConnect();
+
+  const { title, listTitle, description } = await request.json();
 
   // ALWAYS include userId when creating data
-  const newVideoList = await db
-    .insert(videoListsTable)
-    .values({
-      userId, // CRITICAL: Always set the authenticated user's ID
-      title,
-      description,
-    })
-    .returning();
+  const newVideo = await Video.create({
+    userId, // CRITICAL: Always set the authenticated user's ID
+    listTitle,
+    title,
+    description,
+    position: 0,
+  });
 
-  return Response.json(newVideoList);
+  return Response.json(newVideo);
 }
 
 export async function GET(
   request: Request,
-  { params }: { params: { listId: string } }
+  { params }: { params: { videoId: string } }
 ) {
   const { userId } = await auth();
   
@@ -706,48 +915,40 @@ export async function GET(
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const listId = parseInt(params.listId);
+  await dbConnect();
 
   // CRITICAL: Verify ownership before returning data
-  const videoList = await db
-    .select()
-    .from(videoListsTable)
-    .where(
-      and(
-        eq(videoListsTable.id, listId),
-        eq(videoListsTable.userId, userId) // NEVER omit this check
-      )
-    );
+  const video = await Video.findOne({ 
+    _id: params.videoId,
+    userId // NEVER omit this check
+  }).lean();
 
-  if (videoList.length === 0) {
-    return Response.json({ error: "Video list not found" }, { status: 404 });
+  if (!video) {
+    return Response.json({ error: "Video not found" }, { status: 404 });
   }
 
-  return Response.json(videoList[0]);
+  return Response.json(video);
 }
 ```
 
 #### Data Ownership Verification
 ```tsx
 // Utility function for verifying data ownership
-export async function verifyVideoListOwnership(listId: number, userId: string): Promise<boolean> {
-  const videoList = await db
-    .select({ id: videoListsTable.id })
-    .from(videoListsTable)
-    .where(
-      and(
-        eq(videoListsTable.id, listId),
-        eq(videoListsTable.userId, userId)
-      )
-    );
+export async function verifyVideoOwnership(videoId: string, userId: string): Promise<boolean> {
+  await dbConnect();
+  
+  const video = await Video.findOne({ 
+    _id: videoId, 
+    userId 
+  }).select('_id').lean();
 
-  return videoList.length > 0;
+  return video !== null;
 }
 
 // Usage in API routes
 export async function DELETE(
   request: Request,
-  { params }: { params: { listId: string } }
+  { params }: { params: { videoId: string } }
 ) {
   const { userId } = await auth();
   
@@ -755,19 +956,17 @@ export async function DELETE(
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const listId = parseInt(params.listId);
+  await dbConnect();
 
   // ALWAYS verify ownership before any destructive operations
-  const isOwner = await verifyVideoListOwnership(listId, userId);
+  const isOwner = await verifyVideoOwnership(params.videoId, userId);
   
   if (!isOwner) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
   // Safe to delete - user owns this data
-  await db
-    .delete(videoListsTable)
-    .where(eq(videoListsTable.id, listId));
+  await Video.findByIdAndDelete(params.videoId);
 
   return Response.json({ success: true });
 }
@@ -800,57 +999,71 @@ export const config = {
 
 #### Complex Queries with User Verification
 ```tsx
-// Get user's videos with proper filtering
-export async function getUserVideosWithLists(userId: string) {
-  return await db
-    .select({
-      videoId: videosTable.id,
-      videoTitle: videosTable.title,
-      videoUrl: videosTable.videoUrl,
-      listTitle: videoListsTable.title,
-      position: videosTable.position,
-    })
-    .from(videosTable)
-    .innerJoin(
-      videoListsTable, 
-      and(
-        eq(videosTable.videoListId, videoListsTable.id),
-        eq(videoListsTable.userId, userId) // CRITICAL: Filter at join level
-      )
-    )
-    .orderBy(videosTable.position);
+// Get user's videos grouped by list title
+export async function getUserVideosGrouped(userId: string) {
+  await dbConnect();
+  
+  return await Video.aggregate([
+    { $match: { userId } },
+    { $sort: { position: 1 } },
+    { $group: {
+      _id: '$listTitle',
+      videos: { 
+        $push: {
+          id: '$_id',
+          title: '$title',
+          videoUrl: '$videoUrl',
+          thumbnailUrl: '$thumbnailUrl',
+          position: '$position',
+          duration: '$duration',
+        }
+      },
+      count: { $sum: 1 },
+      totalDuration: { $sum: '$duration' }
+    }},
+    { $sort: { _id: 1 } }
+  ]);
 }
 
 // Reorder videos with ownership verification
 export async function reorderUserVideos(
-  userId: string, 
-  updates: { id: number; position: number }[]
+  userId: string,
+  listTitle: string,
+  updates: { id: string; position: number }[]
 ) {
-  return await db.transaction(async (tx) => {
+  await dbConnect();
+  
+  const session = await mongoose.startSession();
+  session.startTransaction();
+  
+  try {
     for (const update of updates) {
       // Verify each video belongs to user before updating
-      const video = await tx
-        .select({ videoListId: videosTable.videoListId })
-        .from(videosTable)
-        .innerJoin(
-          videoListsTable,
-          and(
-            eq(videosTable.videoListId, videoListsTable.id),
-            eq(videoListsTable.userId, userId)
-          )
-        )
-        .where(eq(videosTable.id, update.id));
+      const video = await Video.findOne({ 
+        _id: update.id, 
+        userId,
+        listTitle 
+      }).select('_id').session(session);
 
-      if (video.length === 0) {
+      if (!video) {
         throw new Error(`Video ${update.id} not found or access denied`);
       }
 
-      await tx
-        .update(videosTable)
-        .set({ position: update.position, updatedAt: new Date() })
-        .where(eq(videosTable.id, update.id));
+      await Video.findByIdAndUpdate(
+        update.id,
+        { position: update.position, updatedAt: new Date() },
+        { session }
+      );
     }
-  });
+    
+    await session.commitTransaction();
+    return { success: true };
+  } catch (error) {
+    await session.abortTransaction();
+    throw error;
+  } finally {
+    session.endSession();
+  }
 }
 ```
 
@@ -939,9 +1152,9 @@ import { revalidatePath, redirect } from "next/navigation"
 import { auth } from "@clerk/nextjs/server"
 
 // For database operations
-import { db } from "@/db"
-import { videoListsTable, videosTable } from "@/db/schema"
-import { eq, and } from "drizzle-orm"
+import dbConnect from "@/db/mongoose"
+import { Video, Credit } from "@/db/schema"
+import mongoose from "mongoose"
 ```
 
 ### Data Retrieval - Server Components Only
@@ -949,9 +1162,8 @@ import { eq, and } from "drizzle-orm"
 #### Correct Pattern: Server Component Data Fetching
 ```tsx
 import { auth } from "@clerk/nextjs/server"
-import { db } from "@/db"
-import { videoListsTable, videosTable } from "@/db/schema"
-import { eq, and } from "drizzle-orm"
+import dbConnect from "@/db/mongoose"
+import { Video } from "@/db/schema"
 
 // CORRECT: Data retrieval in Server Component
 export default async function VideoListsPage() {
@@ -961,26 +1173,24 @@ export default async function VideoListsPage() {
     redirect("/");
   }
 
-  // Server Component fetches data directly
-  const userVideoLists = await db
-    .select({
-      id: videoListsTable.id,
-      title: videoListsTable.title,
-      description: videoListsTable.description,
-      createdAt: videoListsTable.createdAt,
-      videoCount: sql<number>`count(${videosTable.id})`.as('videoCount'),
-    })
-    .from(videoListsTable)
-    .leftJoin(videosTable, eq(videoListsTable.id, videosTable.videoListId))
-    .where(eq(videoListsTable.userId, userId))
-    .groupBy(videoListsTable.id)
-    .orderBy(desc(videoListsTable.createdAt));
+  await dbConnect();
+
+  // Server Component fetches data directly with aggregation
+  const videoListStats = await Video.aggregate([
+    { $match: { userId } },
+    { $group: {
+      _id: '$listTitle',
+      count: { $sum: 1 },
+      latestVideo: { $max: '$createdAt' }
+    }},
+    { $sort: { latestVideo: -1 } }
+  ]);
 
   return (
     <div>
       <h1>Your Video Lists</h1>
-      {userVideoLists.map((list) => (
-        <VideoListCard key={list.id} list={list} />
+      {videoListStats.map((list) => (
+        <VideoListCard key={list._id} list={list} />
       ))}
     </div>
   );
@@ -1003,7 +1213,8 @@ export function VideoListsClient() {
 // ❌ WRONG: API route for simple data retrieval
 export async function GET() {
   // ❌ Use Server Components instead
-  const lists = await db.select().from(videoListsTable);
+  await dbConnect();
+  const lists = await Video.find();
   return Response.json(lists);
 }
 ```
@@ -1015,57 +1226,58 @@ export async function GET() {
 // src/lib/validations.ts
 import { z } from "zod"
 
-export const createVideoListSchema = z.object({
+export const createVideoSchema = z.object({
+  listTitle: z.string().min(1, "List title is required").max(255, "List title too long"),
   title: z.string().min(1, "Title is required").max(255, "Title too long"),
   description: z.string().max(1000, "Description too long").optional(),
 });
 
-export const updateVideoListSchema = z.object({
-  id: z.number().positive("Invalid video list ID"),
+export const updateVideoSchema = z.object({
+  id: z.string().min(1, "Invalid video ID"),
   title: z.string().min(1, "Title is required").max(255, "Title too long"),
   description: z.string().max(1000, "Description too long").optional(),
 });
 
 export const reorderVideosSchema = z.object({
-  listId: z.number().positive("Invalid video list ID"),
+  listTitle: z.string().min(1, "List title is required"),
   updates: z.array(z.object({
-    id: z.number().positive("Invalid video ID"),
+    id: z.string().min(1, "Invalid video ID"),
     position: z.number().min(0, "Position must be non-negative"),
   })).min(1, "At least one video update required"),
 });
 
-export const deleteVideoListSchema = z.object({
-  id: z.number().positive("Invalid video list ID"),
+export const deleteVideoSchema = z.object({
+  id: z.string().min(1, "Invalid video ID"),
 });
 
 // Export TypeScript types from Zod schemas
-export type CreateVideoListInput = z.infer<typeof createVideoListSchema>;
-export type UpdateVideoListInput = z.infer<typeof updateVideoListSchema>;
+export type CreateVideoInput = z.infer<typeof createVideoSchema>;
+export type UpdateVideoInput = z.infer<typeof updateVideoSchema>;
 export type ReorderVideosInput = z.infer<typeof reorderVideosSchema>;
-export type DeleteVideoListInput = z.infer<typeof deleteVideoListSchema>;
+export type DeleteVideoInput = z.infer<typeof deleteVideoSchema>;
 ```
 
 #### Server Actions with Proper Validation
 ```tsx
-// src/lib/actions/video-lists.ts
+// src/lib/actions/videos.ts
 "use server"
 
 import { auth } from "@clerk/nextjs/server"
 import { revalidatePath, redirect } from "next/navigation"
-import { db } from "@/db"
-import { videoListsTable, videosTable } from "@/db/schema"
-import { eq, and } from "drizzle-orm"
+import dbConnect from "@/db/mongoose"
+import { Video } from "@/db/schema"
+import mongoose from "mongoose"
 import { 
-  createVideoListSchema, 
-  updateVideoListSchema,
-  deleteVideoListSchema,
-  type CreateVideoListInput,
-  type UpdateVideoListInput,
-  type DeleteVideoListInput 
+  createVideoSchema, 
+  updateVideoSchema,
+  deleteVideoSchema,
+  type CreateVideoInput,
+  type UpdateVideoInput,
+  type DeleteVideoInput 
 } from "@/lib/validations"
 
 // CORRECT: Server Action with Zod validation and TypeScript types
-export async function createVideoList(input: CreateVideoListInput) {
+export async function createVideo(input: CreateVideoInput) {
   // 1. Authenticate user
   const { userId } = await auth();
   if (!userId) {
@@ -1073,98 +1285,97 @@ export async function createVideoList(input: CreateVideoListInput) {
   }
 
   // 2. Validate input with Zod
-  const validatedInput = createVideoListSchema.parse(input);
+  const validatedInput = createVideoSchema.parse(input);
 
-  // 3. Perform database operation
-  const [newVideoList] = await db
-    .insert(videoListsTable)
-    .values({
-      userId,
-      title: validatedInput.title,
-      description: validatedInput.description,
-    })
-    .returning();
+  // 3. Connect to database
+  await dbConnect();
 
-  // 4. Revalidate affected paths
+  // Get next position for this list
+  const lastVideo = await Video.findOne({ 
+    userId, 
+    listTitle: validatedInput.listTitle 
+  })
+    .sort({ position: -1 })
+    .select('position')
+    .lean();
+
+  const nextPosition = lastVideo ? lastVideo.position + 1 : 0;
+
+  // 4. Perform database operation
+  const newVideo = await Video.create({
+    userId,
+    listTitle: validatedInput.listTitle,
+    title: validatedInput.title,
+    description: validatedInput.description,
+    position: nextPosition,
+  });
+
+  // 5. Revalidate affected paths
   revalidatePath("/dashboard");
   
-  return { success: true, data: newVideoList };
+  return { success: true, data: newVideo };
 }
 
-export async function updateVideoList(input: UpdateVideoListInput) {
+export async function updateVideo(input: UpdateVideoInput) {
   const { userId } = await auth();
   if (!userId) {
     throw new Error("Unauthorized");
   }
 
   // Validate input
-  const validatedInput = updateVideoListSchema.parse(input);
+  const validatedInput = updateVideoSchema.parse(input);
+
+  await dbConnect();
 
   // Verify ownership
-  const existingList = await db
-    .select({ id: videoListsTable.id })
-    .from(videoListsTable)
-    .where(
-      and(
-        eq(videoListsTable.id, validatedInput.id),
-        eq(videoListsTable.userId, userId)
-      )
-    );
+  const existingVideo = await Video.findOne({ 
+    _id: validatedInput.id, 
+    userId 
+  });
 
-  if (existingList.length === 0) {
-    throw new Error("Video list not found or access denied");
+  if (!existingVideo) {
+    throw new Error("Video not found or access denied");
   }
 
-  // Update the video list
-  const [updatedList] = await db
-    .update(videoListsTable)
-    .set({
+  // Update the video
+  const updatedVideo = await Video.findByIdAndUpdate(
+    validatedInput.id,
+    {
       title: validatedInput.title,
       description: validatedInput.description,
       updatedAt: new Date(),
-    })
-    .where(eq(videoListsTable.id, validatedInput.id))
-    .returning();
+    },
+    { new: true, runValidators: true }
+  );
 
   revalidatePath("/dashboard");
-  revalidatePath(`/lists/${validatedInput.id}`);
+  revalidatePath(`/videos/${validatedInput.id}`);
   
-  return { success: true, data: updatedList };
+  return { success: true, data: updatedVideo };
 }
 
-export async function deleteVideoList(input: DeleteVideoListInput) {
+export async function deleteVideo(input: DeleteVideoInput) {
   const { userId } = await auth();
   if (!userId) {
     throw new Error("Unauthorized");
   }
 
-  const validatedInput = deleteVideoListSchema.parse(input);
+  const validatedInput = deleteVideoSchema.parse(input);
+
+  await dbConnect();
 
   // Verify ownership
-  const existingList = await db
-    .select({ id: videoListsTable.id })
-    .from(videoListsTable)
-    .where(
-      and(
-        eq(videoListsTable.id, validatedInput.id),
-        eq(videoListsTable.userId, userId)
-      )
-    );
+  const existingVideo = await Video.findOne({ 
+    _id: validatedInput.id, 
+    userId 
+  });
 
-  if (existingList.length === 0) {
-    throw new Error("Video list not found or access denied");
+  if (!existingVideo) {
+    throw new Error("Video not found or access denied");
   }
 
-  // Delete videos first, then the list (transaction)
-  await db.transaction(async (tx) => {
-    await tx
-      .delete(videosTable)
-      .where(eq(videosTable.videoListId, validatedInput.id));
-    
-    await tx
-      .delete(videoListsTable)
-      .where(eq(videoListsTable.id, validatedInput.id));
-  });
+  // Delete the video
+  await Video.findByIdAndDelete(validatedInput.id);
 
   revalidatePath("/dashboard");
   redirect("/dashboard");
@@ -1208,9 +1419,9 @@ export function handleActionError(error: unknown): ActionResult<never> {
 }
 
 // Usage in server actions
-export async function createVideoListSafe(input: CreateVideoListInput): Promise<ActionResult<VideoList>> {
+export async function createVideoSafe(input: CreateVideoInput): Promise<ActionResult<IVideo>> {
   try {
-    const result = await createVideoList(input);
+    const result = await createVideo(input);
     return result;
   } catch (error) {
     return handleActionError(error);
@@ -1227,10 +1438,10 @@ import { useState, useTransition } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { createVideoList } from "@/lib/actions/video-lists"
-import type { CreateVideoListInput } from "@/lib/validations"
+import { createVideo } from "@/lib/actions/videos"
+import type { CreateVideoInput } from "@/lib/validations"
 
-export function CreateVideoListForm() {
+export function CreateVideoForm({ listTitle }: { listTitle: string }) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -1238,20 +1449,21 @@ export function CreateVideoListForm() {
     setError(null);
     
     // Extract and type the data properly - NO FormData typing
-    const input: CreateVideoListInput = {
+    const input: CreateVideoInput = {
+      listTitle,
       title: formData.get("title") as string,
       description: formData.get("description") as string || undefined,
     };
 
     startTransition(async () => {
       try {
-        const result = await createVideoList(input);
+        const result = await createVideo(input);
         if (!result.success) {
           setError(result.error);
         }
         // Success - component will re-render due to revalidatePath
       } catch (error) {
-        setError("Failed to create video list");
+        setError("Failed to create video");
       }
     });
   }
@@ -1261,7 +1473,7 @@ export function CreateVideoListForm() {
       <div>
         <Input
           name="title"
-          placeholder="Video list title"
+          placeholder="Video title"
           required
           disabled={isPending}
         />
@@ -1277,7 +1489,7 @@ export function CreateVideoListForm() {
         <div className="text-red-600 text-sm">{error}</div>
       )}
       <Button type="submit" disabled={isPending}>
-        {isPending ? "Creating..." : "Create Video List"}
+        {isPending ? "Creating..." : "Create Video"}
       </Button>
     </form>
   );
@@ -1290,7 +1502,8 @@ export function CreateVideoListForm() {
 import { useActionState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { createVideoListSafe } from "@/lib/actions/video-lists"
+import { Textarea } from "@/components/ui/textarea"
+import { createVideoSafe } from "@/lib/actions/videos"
 
 const initialState = {
   success: false as const,
@@ -1298,15 +1511,16 @@ const initialState = {
   fieldErrors: {} as Record<string, string[]>,
 };
 
-export function CreateVideoListFormAdvanced() {
+export function CreateVideoFormAdvanced({ listTitle }: { listTitle: string }) {
   const [state, formAction, isPending] = useActionState(
     async (prevState: typeof initialState, formData: FormData) => {
       const input = {
+        listTitle,
         title: formData.get("title") as string,
         description: formData.get("description") as string || undefined,
       };
       
-      return await createVideoListSafe(input);
+      return await createVideoSafe(input);
     },
     initialState
   );
@@ -1316,7 +1530,7 @@ export function CreateVideoListFormAdvanced() {
       <div>
         <Input
           name="title"
-          placeholder="Video list title"
+          placeholder="Video title"
           required
           disabled={isPending}
         />
@@ -1338,7 +1552,7 @@ export function CreateVideoListFormAdvanced() {
         <div className="text-red-600 text-sm">{state.error}</div>
       )}
       <Button type="submit" disabled={isPending}>
-        {isPending ? "Creating..." : "Create Video List"}
+        {isPending ? "Creating..." : "Create Video"}
       </Button>
     </form>
   );
@@ -1348,11 +1562,14 @@ export function CreateVideoListFormAdvanced() {
 ### File Organization for Data Flow
 ```
 src/
+├── db/
+│   ├── mongoose.ts            # Database connection manager
+│   └── schema.ts              # Mongoose models and schemas
 ├── lib/
 │   ├── validations.ts         # All Zod schemas and types
 │   ├── actions/
-│   │   ├── video-lists.ts     # Video list server actions
 │   │   ├── videos.ts          # Video server actions
+│   │   ├── credits.ts         # Credit system server actions
 │   │   └── utils.ts           # Action utilities and error handling
 │   └── utils.ts               # General utilities
 ├── components/
@@ -1360,7 +1577,7 @@ src/
 │   └── ui/                    # shadcn/ui components
 └── app/
     ├── dashboard/             # Server components for data display
-    ├── lists/[id]/           # Dynamic server components
+    ├── videos/[id]/          # Dynamic server components
     └── api/                   # Only for external integrations, NOT data mutations
 ```
 
