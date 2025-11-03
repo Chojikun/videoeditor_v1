@@ -1,12 +1,15 @@
 "use client";
 
+import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Check, Sparkles, Zap, Rocket, Star } from "lucide-react";
+import { Check, Sparkles, Zap, Rocket, Star, Loader2 } from "lucide-react";
 import { PLANS } from "@/lib/billing-constants";
 import Link from "next/link";
+import { updateSubscription } from "@/lib/actions/subscription-actions";
+import { useRouter } from "next/navigation";
 
 interface PricingTableProps {
   userId: string | null;
@@ -34,6 +37,41 @@ interface PlanConfig {
 }
 
 export function PricingTable({ userId }: PricingTableProps) {
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [upgradingPlan, setUpgradingPlan] = useState<string | null>(null);
+  const router = useRouter();
+
+  // Handle subscription upgrade
+  const handleUpgrade = (planId: string) => {
+    if (!userId) {
+      // Redirect to sign-in if not authenticated
+      router.push("/");
+      return;
+    }
+
+    setError(null);
+    setUpgradingPlan(planId);
+
+    startTransition(async () => {
+      try {
+        const result = await updateSubscription({ plan: planId });
+
+        if (result.success) {
+          // Success - redirect to dashboard
+          router.push("/dashboard");
+        } else {
+          setError(result.error || "Failed to update subscription");
+          setUpgradingPlan(null);
+        }
+      } catch (error) {
+        console.error("Upgrade error:", error);
+        setError("An unexpected error occurred. Please try again.");
+        setUpgradingPlan(null);
+      }
+    });
+  };
+  
   // const [billingInterval, setBillingInterval] = useState<"monthly" | "yearly">("monthly");
 
   const plans: PlanConfig[] = [
@@ -129,6 +167,13 @@ export function PricingTable({ userId }: PricingTableProps) {
 
   return (
     <div className="space-y-8">
+      {/* Error Message */}
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg text-sm">
+          {error}
+        </div>
+      )}
+
       {/* Billing Toggle (Optional - can be removed if not needed) */}
       {/* <div className="flex justify-center mb-8">
         <div className="inline-flex items-center gap-2 p-1 bg-muted rounded-lg">
@@ -223,16 +268,37 @@ export function PricingTable({ userId }: PricingTableProps) {
 
             <CardFooter>
               {userId ? (
-                <Link href="/dashboard" className="w-full">
+                // Authenticated user - show upgrade button
+                plan.id === PLANS.FREE ? (
+                  <Link href="/dashboard" className="w-full">
+                    <Button 
+                      variant={plan.ctaVariant} 
+                      className="w-full"
+                      size="lg"
+                    >
+                      {plan.cta}
+                    </Button>
+                  </Link>
+                ) : (
                   <Button 
                     variant={plan.ctaVariant} 
                     className="w-full"
                     size="lg"
+                    onClick={() => handleUpgrade(plan.id)}
+                    disabled={isPending}
                   >
-                    {plan.cta}
+                    {isPending && upgradingPlan === plan.id ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Upgrading...
+                      </>
+                    ) : (
+                      plan.cta
+                    )}
                   </Button>
-                </Link>
+                )
               ) : (
+                // Not authenticated - redirect to sign-in
                 <Link href="/" className="w-full">
                   <Button 
                     variant={plan.ctaVariant} 

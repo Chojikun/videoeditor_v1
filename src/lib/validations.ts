@@ -121,3 +121,13 @@ export const combineVideoScenesSchema = z.object({
 
 // Export TypeScript type for combining video scenes
 export type CombineVideoScenesInput = z.infer<typeof combineVideoScenesSchema>;
+
+// Subscription update validation schema
+export const updateSubscriptionSchema = z.object({
+  plan: z.enum(['free_user_plan', 'basic_plan', 'growth_plan', 'pro_plan'], {
+    errorMap: () => ({ message: "Invalid subscription plan" }),
+  }),
+});
+
+// Export TypeScript type for subscription update
+export type UpdateSubscriptionInput = z.infer<typeof updateSubscriptionSchema>;

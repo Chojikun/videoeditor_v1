@@ -3,6 +3,7 @@ import { SocialMediaAccountsClient } from "@/components/social-media/social-medi
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
+import { ProtectedRoute } from "@/components/billing/protected-route";
 
 export default async function SocialMediaAccountsPage({
   searchParams,
@@ -22,7 +23,12 @@ export default async function SocialMediaAccountsPage({
   const accountsResult = await getSocialMediaAccounts();
 
   return (
-    <div className="container mx-auto py-10 px-4">
+    <ProtectedRoute
+      route="/social-media"
+      featureName="Social Media Publishing"
+      featureDescription="Connect and publish to TikTok, YouTube, and Instagram directly from the video editor. Available on Pro plan only."
+    >
+      <div className="container mx-auto py-10 px-4">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Header */}
         <div>
@@ -131,6 +137,7 @@ export default async function SocialMediaAccountsPage({
         </Card>
       </div>
     </div>
+    </ProtectedRoute>
   );
 }
 
