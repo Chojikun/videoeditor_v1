@@ -211,16 +211,25 @@ creditSchema.methods.updatePlanCredits = async function(
     'pro_plan': 1000,
   };
   
+  const oldPlanCredits = this.planCredits;
   const newPlanCredits = planCreditMap[newPlanType];
-  const creditDifference = newPlanCredits - this.planCredits;
   
-  // Update plan type and credits
+  // Update plan type
   this.planType = newPlanType;
   this.planCredits = newPlanCredits;
   
-  // Add the difference to available credits (upgrade gives immediate credits)
-  if (creditDifference > 0) {
-    this.credits += creditDifference;
+  // When upgrading, ADD the full new plan credits to existing balance
+  // Example: Free (20) with 15 remaining → Basic (400) = 15 + 400 = 415 total
+  // Example: Free (20) with 20 remaining → Basic (400) = 20 + 400 = 420 total
+  if (newPlanCredits > oldPlanCredits) {
+    // Upgrade: Add the full new plan credits to current balance
+    this.credits += newPlanCredits;
+    
+    console.log(`✨ Plan upgraded from ${oldPlanCredits} to ${newPlanCredits} credits. Added ${newPlanCredits} credits to existing balance.`);
+  } else if (newPlanCredits < oldPlanCredits) {
+    // Downgrade: Keep existing credits but update plan credits for next reset
+    // Don't remove credits immediately - let them use what they have
+    console.log(`⚠️ Plan downgraded from ${oldPlanCredits} to ${newPlanCredits} credits. Existing credits preserved until next reset.`);
   }
   
   await this.save();
