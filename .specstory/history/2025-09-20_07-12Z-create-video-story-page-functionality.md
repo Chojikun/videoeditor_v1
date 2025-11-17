@@ -6,7 +6,7 @@
 
 _**User (2025-10-04 09:19Z)**_
 
-create a new page called create-video-story  from base page @gen-image-to-video/ extend the functionality of the text input into multi-text input asking video title and each textarea dynamically added starting at 3 with + button  below the @page.tsx , create similar functionality like @https://facelessvideos.app/app/video/create 
+create a new page called create-video-story from base page @gen-image-to-video/ extend the functionality of the text input into multi-text input asking video title and each textarea dynamically added starting at 3 with + button below the @page.tsx , create similar functionality like @https://facelessvideos.app/app/video/create
 
 ---
 
@@ -88,7 +88,6 @@ First, let me create the new page structure:
 
 Tool use: **write**
 
-
 <details><summary>Edit file: src/app/create-video-story/page.tsx</summary>
 
 **Chunk 1**
@@ -96,22 +95,22 @@ Lines added: 42, lines removed: 1
 
 ```diff
 @@ -1,1 +1,42 @@
-- 
+-
 + import { auth } from "@clerk/nextjs/server";
 + import { redirect } from "next/navigation";
 + import Link from "next/link";
 + import { Button } from "@/components/ui/button";
 + import { ArrowLeftIcon } from "lucide-react";
 + import { VideoStoryGenerator } from "@/components/video-story-generator";
-+ import { VideoGenerationErrorBoundary } from "@/components/video-error-boundary";
-+ 
++ import { VideoGenerationErrorBoundary } from "@/views/ai_generate/video_story/components/video-error-boundary";
++
 + export default async function CreateVideoStoryPage() {
 +   const { userId } = await auth();
-+   
++
 +   if (!userId) {
 +     redirect("/");
 +   }
-+ 
++
 +   return (
 +     <div className="container mx-auto p-6 space-y-8">
 +       {/* Header */}
@@ -131,7 +130,7 @@ Lines added: 42, lines removed: 1
 +           </div>
 +         </div>
 +       </div>
-+ 
++
 +       {/* Main Content */}
 +       <VideoGenerationErrorBoundary>
 +         <VideoStoryGenerator />
@@ -179,7 +178,6 @@ Tool use: **todo_write**
 
 Tool use: **search_replace**
 
-
 <details><summary>Edit file: src/lib/validations.ts</summary>
 
 **Chunk 1**
@@ -189,8 +187,8 @@ Lines added: 24, lines removed: undefined
 @@ -75,6 +75,30 @@
     error: string;
   };
-+ 
-+ // Video story generation validation schema  
++
++ // Video story generation validation schema
 + export const generateVideoStorySchema = z.object({
 +   title: z.string()
 +     .min(1, "Video title is required")
@@ -210,13 +208,13 @@ Lines added: 24, lines removed: undefined
 +   generateAudio: z.boolean().default(true),
 +   transitionStyle: z.enum(['fade', 'slide', 'dissolve', 'none']).default('fade'),
 + });
-  
+
   // Export TypeScript types for image-to-video
   export type GenerateImageToVideoInput = z.infer<typeof generateImageToVideoSchema>;
-+ 
++
 + // Export TypeScript types for video story
 + export type GenerateVideoStoryInput = z.infer<typeof generateVideoStorySchema>;
-  
+
 ```
 
 </details>
@@ -263,7 +261,6 @@ Now let me create the VideoStoryGenerator component:
 
 Tool use: **write**
 
-
 <details><summary>Edit file: src/components/video-story-generator.tsx</summary>
 
 **Chunk 1**
@@ -271,9 +268,9 @@ Lines added: 444, lines removed: 1
 
 ```diff
 @@ -1,1 +1,444 @@
-- 
+-
 + "use client"
-+ 
++
 + import { useState, useTransition, useCallback } from "react"
 + import { Button } from "@/components/ui/button"
 + import { Input } from "@/components/ui/input"
@@ -282,11 +279,11 @@ Lines added: 444, lines removed: 1
 + import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 + import { Progress } from "@/components/ui/progress"
 + import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-+ import { 
-+   VideoIcon, 
++ import {
++   VideoIcon,
 +   PlusIcon,
 +   TrashIcon,
-+   LoaderIcon, 
++   LoaderIcon,
 +   SparklesIcon,
 +   CheckCircleIcon,
 +   MoveIcon
@@ -294,13 +291,13 @@ Lines added: 444, lines removed: 1
 + import { generateVideoStory } from "@/lib/actions/video-story"
 + import type { GenerateVideoStoryInput } from "@/lib/validations"
 + import Video from "next-video"
-+ 
++
 + interface Scene {
 +   id: string
 +   prompt: string
 +   order: number
 + }
-+ 
++
 + export function VideoStoryGenerator() {
 +   const [isPending, startTransition] = useTransition()
 +   const [title, setTitle] = useState<string>("")
@@ -313,14 +310,14 @@ Lines added: 444, lines removed: 1
 +   const [error, setError] = useState<string | null>(null)
 +   const [isGenerating, setIsGenerating] = useState(false)
 +   const [progress, setProgress] = useState(0)
-+ 
++
 +   // Add new scene
 +   const addScene = useCallback(() => {
 +     if (scenes.length >= 10) {
 +       setError("Maximum 10 scenes allowed")
 +       return
 +     }
-+     
++
 +     const newScene: Scene = {
 +       id: crypto.randomUUID(),
 +       prompt: "",
@@ -329,14 +326,14 @@ Lines added: 444, lines removed: 1
 +     setScenes(prev => [...prev, newScene])
 +     setError(null)
 +   }, [scenes.length])
-+ 
++
 +   // Remove scene
 +   const removeScene = useCallback((sceneId: string) => {
 +     if (scenes.length <= 1) {
 +       setError("At least one scene is required")
 +       return
 +     }
-+     
++
 +     setScenes(prev => {
 +       const filtered = prev.filter(scene => scene.id !== sceneId)
 +       // Reorder remaining scenes
@@ -344,35 +341,35 @@ Lines added: 444, lines removed: 1
 +     })
 +     setError(null)
 +   }, [scenes.length])
-+ 
++
 +   // Update scene prompt
 +   const updateScenePrompt = useCallback((sceneId: string, prompt: string) => {
-+     setScenes(prev => 
-+       prev.map(scene => 
++     setScenes(prev =>
++       prev.map(scene =>
 +         scene.id === sceneId ? { ...scene, prompt } : scene
 +       )
 +     )
 +   }, [])
-+ 
++
 +   // Move scene up/down
 +   const moveScene = useCallback((sceneId: string, direction: 'up' | 'down') => {
 +     setScenes(prev => {
 +       const currentIndex = prev.findIndex(scene => scene.id === sceneId)
 +       if (currentIndex === -1) return prev
-+       
++
 +       const newIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1
 +       if (newIndex < 0 || newIndex >= prev.length) return prev
-+       
++
 +       const newScenes = [...prev]
 +       const temp = newScenes[currentIndex]
 +       newScenes[currentIndex] = newScenes[newIndex]
 +       newScenes[newIndex] = temp
-+       
++
 +       // Update order numbers
 +       return newScenes.map((scene, index) => ({ ...scene, order: index }))
 +     })
 +   }, [])
-+ 
++
 +   // Handle form submission
 +   function handleSubmit(formData: FormData) {
 +     // Validate title
@@ -380,23 +377,23 @@ Lines added: 444, lines removed: 1
 +       setError("Please enter a video title")
 +       return
 +     }
-+ 
++
 +     // Validate scenes
 +     const validScenes = scenes.filter(scene => scene.prompt.trim().length >= 10)
 +     if (validScenes.length === 0) {
 +       setError("Please add at least one scene with a description of 10+ characters")
 +       return
 +     }
-+ 
++
 +     if (validScenes.some(scene => scene.prompt.trim().length > 500)) {
 +       setError("Scene descriptions must be less than 500 characters")
 +       return
 +     }
-+ 
++
 +     setError(null)
 +     setIsGenerating(true)
 +     setProgress(10)
-+ 
++
 +     startTransition(async () => {
 +       try {
 +         const input: GenerateVideoStoryInput = {
@@ -412,12 +409,12 @@ Lines added: 444, lines removed: 1
 +           generateAudio: formData.get("generateAudio") === "true",
 +           transitionStyle: (formData.get("transitionStyle") as 'fade' | 'slide' | 'dissolve' | 'none') || 'fade',
 +         }
-+ 
++
 +         setProgress(40)
-+ 
++
 +         console.log("🎬 Starting video story generation with", validScenes.length, "scenes")
 +         const result = await generateVideoStory(input)
-+         
++
 +         if (result.success) {
 +           setGeneratedVideoUrl(result.videoUrl)
 +           setProgress(100)
@@ -435,7 +432,7 @@ Lines added: 444, lines removed: 1
 +       }
 +     })
 +   }
-+ 
++
 +   // Clear form
 +   const clearForm = useCallback(() => {
 +     setTitle("")
@@ -448,7 +445,7 @@ Lines added: 444, lines removed: 1
 +     setError(null)
 +     setProgress(0)
 +   }, [])
-+ 
++
 +   return (
 +     <div className="space-y-8">
 +       {/* Generated Video Display */}
@@ -462,15 +459,15 @@ Lines added: 444, lines removed: 1
 +           </CardHeader>
 +           <CardContent>
 +             <div className="aspect-video w-full max-w-2xl mx-auto">
-+               <Video 
-+                 src={generatedVideoUrl} 
++               <Video
++                 src={generatedVideoUrl}
 +                 controls
 +                 className="w-full h-full rounded-lg"
 +               />
 +             </div>
 +             <div className="mt-4 flex gap-2 justify-center">
-+               <Button 
-+                 variant="outline" 
++               <Button
++                 variant="outline"
 +                 onClick={() => window.open(generatedVideoUrl, '_blank')}
 +                 className="gap-2"
 +               >
@@ -484,7 +481,7 @@ Lines added: 444, lines removed: 1
 +           </CardContent>
 +         </Card>
 +       )}
-+ 
++
 +       {/* Generation Progress */}
 +       {isGenerating && (
 +         <Card>
@@ -502,7 +499,7 @@ Lines added: 444, lines removed: 1
 +           </CardContent>
 +         </Card>
 +       )}
-+ 
++
 +       {/* Main Form */}
 +       <Card>
 +         <CardHeader>
@@ -529,7 +526,7 @@ Lines added: 444, lines removed: 1
 +                 {title.length}/100 characters
 +               </p>
 +             </div>
-+ 
++
 +             {/* Scenes */}
 +             <div className="space-y-4">
 +               <div className="flex items-center justify-between">
@@ -546,7 +543,7 @@ Lines added: 444, lines removed: 1
 +                   Add Scene
 +                 </Button>
 +               </div>
-+ 
++
 +               <div className="space-y-4">
 +                 {scenes.map((scene, index) => (
 +                   <div key={scene.id} className="border rounded-lg p-4 space-y-3">
@@ -604,7 +601,7 @@ Lines added: 444, lines removed: 1
 +                 ))}
 +               </div>
 +             </div>
-+ 
++
 +             {/* Video Settings */}
 +             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
 +               <div className="space-y-2">
@@ -620,7 +617,7 @@ Lines added: 444, lines removed: 1
 +                   </SelectContent>
 +                 </Select>
 +               </div>
-+ 
++
 +               <div className="space-y-2">
 +                 <Label htmlFor="duration">Duration per Scene</Label>
 +                 <Select name="duration" defaultValue="6s" disabled={isPending}>
@@ -634,7 +631,7 @@ Lines added: 444, lines removed: 1
 +                   </SelectContent>
 +                 </Select>
 +               </div>
-+ 
++
 +               <div className="space-y-2">
 +                 <Label htmlFor="resolution">Resolution</Label>
 +                 <Select name="resolution" defaultValue="720p" disabled={isPending}>
@@ -647,7 +644,7 @@ Lines added: 444, lines removed: 1
 +                   </SelectContent>
 +                 </Select>
 +               </div>
-+ 
++
 +               <div className="space-y-2">
 +                 <Label htmlFor="transitionStyle">Transitions</Label>
 +                 <Select name="transitionStyle" defaultValue="fade" disabled={isPending}>
@@ -663,7 +660,7 @@ Lines added: 444, lines removed: 1
 +                 </Select>
 +               </div>
 +             </div>
-+ 
++
 +             {/* Generate Audio Toggle */}
 +             <div className="flex items-center space-x-2">
 +               <input
@@ -679,14 +676,14 @@ Lines added: 444, lines removed: 1
 +                 Generate background audio for the video
 +               </Label>
 +             </div>
-+ 
++
 +             {/* Error Display */}
 +             {error && (
 +               <div className="bg-red-50 border border-red-200 rounded-lg p-4">
 +                 <p className="text-red-700 text-sm">{error}</p>
 +               </div>
 +             )}
-+ 
++
 +             {/* Submit Button */}
 +             <Button
 +               type="submit"
@@ -706,7 +703,7 @@ Lines added: 444, lines removed: 1
 +                 </>
 +               )}
 +             </Button>
-+ 
++
 +             <p className="text-xs text-muted-foreground text-center">
 +               Video generation typically takes 2-3 minutes depending on the number of scenes.
 +             </p>
@@ -762,7 +759,6 @@ Now let me create the server action for processing video story generation:
 
 Tool use: **write**
 
-
 <details><summary>Edit file: src/lib/actions/video-story.ts</summary>
 
 **Chunk 1**
@@ -770,12 +766,12 @@ Lines added: 173, lines removed: 1
 
 ```diff
 @@ -1,1 +1,173 @@
-- 
+-
 + "use server"
-+ 
++
 + import { auth } from "@clerk/nextjs/server"
 + import { generateVideoStorySchema, type GenerateVideoStoryInput, type VideoGenerationResult } from "@/lib/validations"
-+ 
++
 + export async function generateVideoStory(input: GenerateVideoStoryInput): Promise<VideoGenerationResult> {
 +   try {
 +     // 1. Authenticate user
@@ -783,19 +779,19 @@ Lines added: 173, lines removed: 1
 +     if (!userId) {
 +       return { success: false, error: "Unauthorized" }
 +     }
-+ 
++
 +     // 2. Validate input with Zod
 +     const validatedInput = generateVideoStorySchema.parse(input)
-+ 
++
 +     console.log("🎬 Processing video story generation for user:", userId)
 +     console.log("📝 Story title:", validatedInput.title)
 +     console.log("🎞️ Number of scenes:", validatedInput.scenes.length)
-+ 
++
 +     // 3. Process each scene and combine them into a cohesive story prompt
 +     const combinedPrompt = createCombinedPrompt(validatedInput)
-+     
++
 +     console.log("🔗 Combined prompt:", combinedPrompt)
-+ 
++
 +     // 4. Call the video generation API (using existing generateVideo logic but with story-specific processing)
 +     const videoGenerationInput = {
 +       prompt: combinedPrompt,
@@ -806,16 +802,16 @@ Lines added: 173, lines removed: 1
 +       auto_fix: true,
 +       generate_audio: validatedInput.generateAudio,
 +     }
-+ 
++
 +     // 5. Generate the video using existing video generation infrastructure
 +     const result = await callVideoGenerationAPI(videoGenerationInput)
-+ 
++
 +     if (result.success) {
 +       console.log("✅ Video story generated successfully")
-+       
++
 +       // TODO: Save story metadata to database for future reference
 +       // await saveVideoStoryToDatabase(userId, validatedInput, result.videoUrl)
-+       
++
 +       return {
 +         success: true,
 +         data: result.data,
@@ -829,49 +825,49 @@ Lines added: 173, lines removed: 1
 +         error: result.error
 +       }
 +     }
-+ 
++
 +   } catch (error) {
 +     console.error("❌ Server action error:", error)
-+     
++
 +     if (error instanceof Error && error.name === 'ZodError') {
 +       return {
 +         success: false,
 +         error: "Invalid input data. Please check your story details."
 +       }
 +     }
-+     
++
 +     return {
 +       success: false,
 +       error: error instanceof Error ? error.message : "Failed to generate video story"
 +     }
 +   }
 + }
-+ 
++
 + // Helper function to create a cohesive prompt from multiple scenes
 + function createCombinedPrompt(input: GenerateVideoStoryInput): string {
 +   const { title, scenes, transitionStyle } = input
-+   
++
 +   // Sort scenes by order
 +   const sortedScenes = [...scenes].sort((a, b) => a.order - b.order)
-+   
++
 +   // Create a narrative structure
 +   const sceneDescriptions = sortedScenes.map((scene, index) => {
 +     const sceneNumber = index + 1
 +     const transitionText = getTransitionText(transitionStyle, index, sortedScenes.length)
-+     
++
 +     return `Scene ${sceneNumber}: ${scene.prompt.trim()}${transitionText}`
 +   }).join(' ')
-+   
++
 +   // Combine title and scenes into a cohesive prompt
 +   const storyPrompt = `Create a video story titled "${title}". ${sceneDescriptions}. The video should flow smoothly between scenes with consistent visual style and narrative coherence. High quality, cinematic, professional production.`
-+   
++
 +   return storyPrompt
 + }
-+ 
++
 + // Helper function to get transition text based on style
 + function getTransitionText(style: string, sceneIndex: number, totalScenes: number): string {
 +   if (sceneIndex === totalScenes - 1) return '' // No transition after last scene
-+   
++
 +   switch (style) {
 +     case 'fade':
 +       return ' [fade transition]'
@@ -885,20 +881,20 @@ Lines added: 173, lines removed: 1
 +       return ' [smooth transition]'
 +   }
 + }
-+ 
++
 + // Helper function to call the video generation API
 + async function callVideoGenerationAPI(input: any): Promise<VideoGenerationResult> {
 +   try {
 +     // Import and use existing video generation logic
 +     const { fal } = await import("@fal-ai/serverless-client")
-+     
++
 +     // Configure fal client
 +     fal.config({
 +       credentials: process.env.FAL_KEY as string,
 +     })
-+ 
++
 +     console.log("🚀 Sending request to fal.ai for video story generation...")
-+     
++
 +     // Use the fast model for story generation
 +     const result = await fal.subscribe("fal-ai/veo-3-fast", {
 +       input: {
@@ -915,7 +911,7 @@ Lines added: 173, lines removed: 1
 +         console.log("🔄 Queue update:", update.status)
 +       },
 +     })
-+ 
++
 +     if (result.data?.video?.url) {
 +       return {
 +         success: true,
@@ -929,7 +925,7 @@ Lines added: 173, lines removed: 1
 +         error: "No video URL returned from API"
 +       }
 +     }
-+ 
++
 +   } catch (error) {
 +     console.error("❌ API call failed:", error)
 +     return {
@@ -938,7 +934,7 @@ Lines added: 173, lines removed: 1
 +     }
 +   }
 + }
-+ 
++
 + // TODO: Future enhancement - save story data to database
 + // async function saveVideoStoryToDatabase(userId: string, storyInput: GenerateVideoStoryInput, videoUrl: string) {
 + //   // Implementation would save the story details to the database
@@ -1115,8 +1111,8 @@ Lint paths:
 
 Lint results
 
-
 **No lint errors found**
+
 </details>
 
 ---
@@ -1215,7 +1211,6 @@ Now let me add a button for the new video story generator to the dashboard:
 
 Tool use: **search_replace**
 
-
 <details><summary>Edit file: src/app/dashboard/page.tsx</summary>
 
 **Chunk 1**
@@ -1228,7 +1223,7 @@ Lines added: 1, lines removed: 1
 - import { PlusIcon, VideoIcon, SparklesIcon, ImageIcon } from "lucide-react";
 + import { PlusIcon, VideoIcon, SparklesIcon, ImageIcon, BookOpenIcon } from "lucide-react";
   import { getAllUserVideos } from "@/db/queries/videos";
-  
+
 ```
 
 </details>
@@ -1259,7 +1254,6 @@ Let me start by exploring the current codebase to understand the structure.</det
 
 Tool use: **search_replace**
 
-
 <details><summary>Edit file: src/app/dashboard/page.tsx</summary>
 
 **Chunk 1**
@@ -1270,13 +1264,13 @@ Lines added: 11, lines removed: 1
               >
                 <ImageIcon className="h-4 w-4 animate-pulse" />
 -               + Generate AI Image to Video
-+               + Generate AI Image to Video  
++               + Generate AI Image to Video
                 <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-blue-400/20 via-sky-400/20 to-blue-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
               </Button>
             </Link>
 +           <Link href="/create-video-story">
-+             <Button 
-+               size="lg" 
++             <Button
++               size="lg"
 +               className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg hover:shadow-emerald-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group"
 +             >
 +               <BookOpenIcon className="h-4 w-4 animate-pulse" />
@@ -1315,7 +1309,6 @@ Let me start by exploring the current codebase to understand the structure.</det
 ---
 
 Tool use: **search_replace**
-
 
 <details><summary>Edit file: src/app/dashboard/page.tsx</summary>
 
@@ -1377,8 +1370,8 @@ Lint paths:
 
 Lint results
 
-
 **No lint errors found**
+
 </details>
 
 ---
@@ -1414,7 +1407,7 @@ I've created a comprehensive video story creation page with the following featur
 ### 📁 **Files Created/Modified:**
 
 1. **`src/app/create-video-story/page.tsx`** - New server component page
-2. **`src/components/video-story-generator.tsx`** - Dynamic multi-scene video story component  
+2. **`src/components/video-story-generator.tsx`** - Dynamic multi-scene video story component
 3. **`src/lib/actions/video-story.ts`** - Server action for processing story generation
 4. **`src/lib/validations.ts`** - Added Zod schema for video story validation
 5. **`src/app/dashboard/page.tsx`** - Added navigation buttons to access the new feature
@@ -1422,6 +1415,7 @@ I've created a comprehensive video story creation page with the following featur
 ### 🎯 **Key Features Implemented:**
 
 #### **Multi-Scene Story Input:**
+
 - **Video title input** - Required field with character limit (100 chars)
 - **Dynamic textarea scenes** - Starting with 3 scenes, expandable up to 10
 - **Add/Remove scenes** with `+` button and delete buttons
@@ -1429,13 +1423,15 @@ I've created a comprehensive video story creation page with the following featur
 - **Real-time character counting** for each scene (10-500 chars)
 
 #### **Advanced Video Settings:**
+
 - **Aspect Ratio**: 16:9, 9:16, 1:1 options
-- **Duration per scene**: 4s, 6s, 8s options  
+- **Duration per scene**: 4s, 6s, 8s options
 - **Resolution**: 720p, 1080p options
 - **Transition styles**: Fade, slide, dissolve, none
 - **Audio generation toggle**
 
 #### **User Experience:**
+
 - **Real-time validation** with helpful error messages
 - **Progress tracking** during video generation
 - **Video preview** with next-video component
@@ -1443,6 +1439,7 @@ I've created a comprehensive video story creation page with the following featur
 - **Error boundary** for robust error handling
 
 #### **Technical Implementation:**
+
 - ✅ **Server Components** for data retrieval (follows project rules)
 - ✅ **Server Actions** with Zod validation for mutations
 - ✅ **shadcn/ui components** exclusively (Button, Input, Textarea, Card, Select, Progress)
@@ -1453,6 +1450,7 @@ I've created a comprehensive video story creation page with the following featur
 ### 🔗 **Navigation Integration:**
 
 Added the new feature to the dashboard with:
+
 - Prominent header button with emerald styling
 - Secondary button in the "All Your Videos" section
 - BookOpen icon for visual distinction
@@ -1467,6 +1465,7 @@ Added the new feature to the dashboard with:
 6. Click "Generate Video Story" and wait 2-3 minutes for processing
 
 The implementation follows all your project rules:
+
 - Uses shadcn/ui components exclusively
 - Implements proper server actions with Zod validation
 - Includes Clerk authentication
@@ -1476,4 +1475,3 @@ The implementation follows all your project rules:
 The functionality is similar to the FacelessVideos reference you provided, with dynamic scene management and comprehensive video generation options!
 
 ---
-

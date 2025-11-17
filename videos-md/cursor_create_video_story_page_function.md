@@ -1,12 +1,12 @@
 # Create video story page functionality
+
 _Exported on 10/22/2025 at 10:00:17 PDT from Cursor (1.7.54)_
 
 ---
 
 **User**
 
-create a new page called create-video-story  from base page @gen-image-to-video/ extend the functionality of the text input into multi-text input asking video title and each textarea dynamically added starting at 3 with + button  below the @page.tsx , create similar functionality like @https://facelessvideos.app/app/video/create 
-
+create a new page called create-video-story from base page @gen-image-to-video/ extend the functionality of the text input into multi-text input asking video title and each textarea dynamically added starting at 3 with + button below the @page.tsx , create similar functionality like @https://facelessvideos.app/app/video/create
 
 ---
 
@@ -21,15 +21,15 @@ import { z } from "zod";
 
 // Video generation validation schemas
 export const generateVideoSchema = z.object({
-  prompt: z.string().min(1, "Prompt is required").max(1000, "Prompt too long"),
-  aspect_ratio: z.enum(["16:9", "9:16", "1:1"]).optional().default("16:9"),
-  duration: z.literal("8s").optional().default("8s"),
-  resolution: z.enum(["720p", "1080p"]).optional().default("720p"),
-  negative_prompt: z.string().optional(),
-  enhance_prompt: z.boolean().optional().default(true),
-  auto_fix: z.boolean().optional().default(true),
-  generate_audio: z.boolean().optional().default(true),
-  seed: z.number().optional(),
+	prompt: z.string().min(1, "Prompt is required").max(1000, "Prompt too long"),
+	aspect_ratio: z.enum(["16:9", "9:16", "1:1"]).optional().default("16:9"),
+	duration: z.literal("8s").optional().default("8s"),
+	resolution: z.enum(["720p", "1080p"]).optional().default("720p"),
+	negative_prompt: z.string().optional(),
+	enhance_prompt: z.boolean().optional().default(true),
+	auto_fix: z.boolean().optional().default(true),
+	generate_audio: z.boolean().optional().default(true),
+	seed: z.number().optional(),
 });
 
 // Export TypeScript types from Zod schemas
@@ -37,64 +37,74 @@ export type GenerateVideoInput = z.infer<typeof generateVideoSchema>;
 
 // Image to video generation validation schema
 export const generateImageToVideoSchema = z.object({
-  prompt: z.string()
-    .min(10, "Prompt must be at least 10 characters")
-    .max(1000, "Prompt must be less than 1000 characters"),
-  imageUrl: z.string()
-    .min(1, "Image URL is required")
-    .refine((url) => {
-      // Allow data URLs, blob URLs for client-side, and regular URLs
-      return url.startsWith('data:image/') || 
-             url.startsWith('blob:') || 
-             url.startsWith('http://') || 
-             url.startsWith('https://') ||
-             url.startsWith('fal.media/');
-    }, "Must be a valid image URL or data URL"),
-  aspectRatio: z.enum(['auto', '16:9', '9:16']).default('auto'),
-  duration: z.literal('8s').default('8s'), // Image-to-video only supports 8s
-  generateAudio: z.boolean().default(true),
-  resolution: z.enum(['720p', '1080p']).default('720p'),
+	prompt: z
+		.string()
+		.min(10, "Prompt must be at least 10 characters")
+		.max(1000, "Prompt must be less than 1000 characters"),
+	imageUrl: z
+		.string()
+		.min(1, "Image URL is required")
+		.refine((url) => {
+			// Allow data URLs, blob URLs for client-side, and regular URLs
+			return (
+				url.startsWith("data:image/") ||
+				url.startsWith("blob:") ||
+				url.startsWith("http://") ||
+				url.startsWith("https://") ||
+				url.startsWith("fal.media/")
+			);
+		}, "Must be a valid image URL or data URL"),
+	aspectRatio: z.enum(["auto", "16:9", "9:16"]).default("auto"),
+	duration: z.literal("8s").default("8s"), // Image-to-video only supports 8s
+	generateAudio: z.boolean().default(true),
+	resolution: z.enum(["720p", "1080p"]).default("720p"),
 });
 
 // Define the fal.ai video response structure
 export type FalVideoResponse = {
-  video: {
-    url: string;
-    content_type?: string;
-    file_name?: string;
-    file_size?: number;
-  };
+	video: {
+		url: string;
+		content_type?: string;
+		file_name?: string;
+		file_size?: number;
+	};
 };
 
-export type VideoGenerationResult = {
-  success: true;
-  data: FalVideoResponse;
-  requestId: string;
-  videoUrl: string;
-} | {
-  success: false;
-  error: string;
-};
+export type VideoGenerationResult =
+	| {
+			success: true;
+			data: FalVideoResponse;
+			requestId: string;
+			videoUrl: string;
+	  }
+	| {
+			success: false;
+			error: string;
+	  };
 
 // Export TypeScript types for image-to-video
-export type GenerateImageToVideoInput = z.infer<typeof generateImageToVideoSchema>;
+export type GenerateImageToVideoInput = z.infer<
+	typeof generateImageToVideoSchema
+>;
 
 // Video upload validation schema
 export const videoUploadSchema = z.object({
-  title: z.string().min(1, "Title is required").max(255, "Title too long"),
-  description: z.string().max(1000, "Description too long").optional(),
-  listTitle: z.string().min(1, "List title is required").max(255, "List title too long"),
-  listDescription: z.string().max(1000, "List description too long").optional(),
+	title: z.string().min(1, "Title is required").max(255, "Title too long"),
+	description: z.string().max(1000, "Description too long").optional(),
+	listTitle: z
+		.string()
+		.min(1, "List title is required")
+		.max(255, "List title too long"),
+	listDescription: z.string().max(1000, "List description too long").optional(),
 });
 
 // File validation schema (for FormData validation)
 export const videoFileSchema = z.object({
-  name: z.string().min(1, "File name is required"),
-  size: z.number().max(500 * 1024 * 1024, "File size must be less than 500MB"), // 500MB limit
-  type: z.string().refine(
-    (type) => type.startsWith('video/'),
-    "File must be a video"
-  ),
+	name: z.string().min(1, "File name is required"),
+	size: z.number().max(500 * 1024 * 1024, "File size must be less than 500MB"), // 500MB limit
+	type: z
+		.string()
+		.refine((type) => type.startsWith("video/"), "File must be a video"),
 });
 
 // Export types for video upload
@@ -103,25 +113,28 @@ export type VideoFileInput = z.infer<typeof videoFileSchema>;
 
 // Video story creation validation schema (multi-scene video generation)
 export const createVideoStorySchema = z.object({
-  videoTitle: z.string()
-    .min(3, "Video title must be at least 3 characters")
-    .max(255, "Video title must be less than 255 characters"),
-  scenes: z.array(
-    z.object({
-      prompt: z.string()
-        .min(10, "Scene prompt must be at least 10 characters")
-        .max(500, "Scene prompt must be less than 500 characters"),
-    })
-  ).min(3, "Video story must have at least 3 scenes")
-    .max(20, "Video story cannot exceed 20 scenes"),
-  aspectRatio: z.enum(['16:9', '9:16', '1:1']).default('16:9'),
-  resolution: z.enum(['720p', '1080p']).default('720p'),
-  generateAudio: z.boolean().default(true),
+	videoTitle: z
+		.string()
+		.min(3, "Video title must be at least 3 characters")
+		.max(255, "Video title must be less than 255 characters"),
+	scenes: z
+		.array(
+			z.object({
+				prompt: z
+					.string()
+					.min(10, "Scene prompt must be at least 10 characters")
+					.max(500, "Scene prompt must be less than 500 characters"),
+			})
+		)
+		.min(3, "Video story must have at least 3 scenes")
+		.max(20, "Video story cannot exceed 20 scenes"),
+	aspectRatio: z.enum(["16:9", "9:16", "1:1"]).default("16:9"),
+	resolution: z.enum(["720p", "1080p"]).default("720p"),
+	generateAudio: z.boolean().default(true),
 });
 
 // Export TypeScript type for video story
 export type CreateVideoStoryInput = z.infer<typeof createVideoStorySchema>;
-
 ```
 
 ```typescriptreact
@@ -129,7 +142,7 @@ export type CreateVideoStoryInput = z.infer<typeof createVideoStorySchema>;
 
 /**
  * Video Story Creator Component
- * 
+ *
  * Multi-scene video generation with dynamic prompt inputs.
  * - Allows video title and multiple scene prompts
  * - Starting with 3 scenes, expandable up to 20
@@ -145,8 +158,8 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { 
-  VideoIcon, 
+import {
+  VideoIcon,
   PlusCircleIcon,
   XCircleIcon,
   SparklesIcon,
@@ -183,7 +196,7 @@ export function VideoStoryCreator() {
       setError("Maximum 20 scenes allowed")
       return
     }
-    
+
     const newScene: Scene = {
       id: Date.now().toString(),
       prompt: "",
@@ -198,14 +211,14 @@ export function VideoStoryCreator() {
       setError("Minimum 3 scenes required")
       return
     }
-    
+
     setScenes(scenes.filter(scene => scene.id !== id))
     setError(null)
   }
 
   // Update scene prompt
   function updateScenePrompt(id: string, prompt: string) {
-    setScenes(scenes.map(scene => 
+    setScenes(scenes.map(scene =>
       scene.id === id ? { ...scene, prompt } : scene
     ))
     // Clear field errors when user types
@@ -232,7 +245,7 @@ export function VideoStoryCreator() {
 
     // Validate with Zod
     const validation = createVideoStorySchema.safeParse(input)
-    
+
     if (!validation.success) {
       const errors = validation.error.flatten()
       setFieldErrors(errors.fieldErrors as Record<string, string[]>)
@@ -262,14 +275,14 @@ export function VideoStoryCreator() {
         // Simulate progress through scenes
         const totalScenes = input.scenes.length
         const videos: string[] = []
-        
+
         for (let i = 0; i < totalScenes; i++) {
           setCurrentScene(i + 1)
           setProgress(((i + 1) / totalScenes) * 100)
-          
+
           // Simulate API call delay
           await new Promise(resolve => setTimeout(resolve, 2000))
-          
+
           // In production, this would be the actual video URL from the API
           console.log(`✅ Scene ${i + 1} generated:`, input.scenes[i].prompt)
           videos.push(`https://example.com/video-${i + 1}.mp4`) // Placeholder
@@ -278,7 +291,7 @@ export function VideoStoryCreator() {
         setGeneratedVideos(videos)
         setIsGenerating(false)
         setProgress(100)
-        
+
         console.log("✅ Video story generation complete!")
       } catch (error) {
         console.error("❌ Video story generation failed:", error)
@@ -350,14 +363,14 @@ export function VideoStoryCreator() {
                 {scenes.map((scene, index) => {
                   const fieldErrorKey = `scenes.${index}.prompt`
                   const hasError = fieldErrors[fieldErrorKey]
-                  
+
                   return (
                     <div key={scene.id} className="relative">
                       <div className="flex items-start gap-2">
                         <div className="flex-1 space-y-1">
                           <div className="flex items-center justify-between">
-                            <Label 
-                              htmlFor={`scene-${scene.id}`} 
+                            <Label
+                              htmlFor={`scene-${scene.id}`}
                               className="text-xs text-muted-foreground"
                             >
                               Scene {index + 1}
@@ -473,9 +486,9 @@ export function VideoStoryCreator() {
             )}
 
             {/* Submit Button */}
-            <Button 
-              type="submit" 
-              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())} 
+            <Button
+              type="submit"
+              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())}
               className="w-full bg-violet-600 hover:bg-violet-700 text-white gap-2"
             >
               {isPending || isGenerating ? (
@@ -524,7 +537,7 @@ export function VideoStoryCreator() {
                 <Label className="text-sm font-medium">Generated Scenes:</Label>
                 <div className="space-y-2">
                   {scenes.map((scene, index) => (
-                    <div 
+                    <div
                       key={scene.id}
                       className="p-3 bg-muted/50 rounded-lg text-sm"
                     >
@@ -580,11 +593,11 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ArrowLeftIcon } from "lucide-react";
 import { VideoStoryCreator } from "@/components/video-story-creator";
-import { VideoGenerationErrorBoundary } from "@/components/video-error-boundary";
+import { VideoGenerationErrorBoundary } from "@/views/ai_generate/video_story/components/video-error-boundary";
 
 export default async function CreateVideoStoryPage() {
   const { userId } = await auth();
-  
+
   if (!userId) {
     redirect("/");
   }
@@ -637,7 +650,7 @@ import { VideoUploadForm } from "@/components/forms/video-upload-form";
 
 export default async function DashboardPage() {
   const { userId } = await auth();
-  
+
   if (!userId) {
     redirect("/sign-in");
   }
@@ -663,8 +676,8 @@ export default async function DashboardPage() {
         </div>
         <div className="flex flex-col space-y-2 md:flex-row md:space-y-0 md:space-x-3">
           <Link href="/generate">
-            <Button 
-              size="lg" 
+            <Button
+              size="lg"
               className="gap-2 bg-violet-600 hover:bg-violet-700 text-white shadow-lg hover:shadow-violet-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group"
             >
               <SparklesIcon className="h-4 w-4 animate-pulse" />
@@ -673,8 +686,8 @@ export default async function DashboardPage() {
             </Button>
           </Link>
           <Link href="/gen-image-to-video">
-            <Button 
-              size="lg" 
+            <Button
+              size="lg"
               className="gap-2 bg-blue-600 hover:bg-blue-700 text-white shadow-lg hover:shadow-blue-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group"
             >
               <ImageIcon className="h-4 w-4 animate-pulse" />
@@ -682,10 +695,10 @@ export default async function DashboardPage() {
               <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-blue-400/20 via-sky-400/20 to-blue-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
             </Button>
           </Link>
-          <VideoUploadForm 
+          <VideoUploadForm
             triggerButton={
-              <Button 
-                size="lg" 
+              <Button
+                size="lg"
                 className="gap-2 bg-green-600 hover:bg-green-700 text-white shadow-lg hover:shadow-green-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group"
               >
                 <UploadIcon className="h-4 w-4 animate-pulse" />
@@ -732,7 +745,7 @@ export default async function DashboardPage() {
                 Generate AI Image to Video
               </Button>
             </Link>
-            <VideoUploadForm 
+            <VideoUploadForm
               triggerButton={
                 <Button className="gap-2" variant="outline">
                   <UploadIcon className="h-4 w-4" />
@@ -833,7 +846,7 @@ import { VideoUploadForm } from "@/components/forms/video-upload-form";
 
 export default async function DashboardPage() {
   const { userId } = await auth();
-  
+
   if (!userId) {
     redirect("/sign-in");
   }
@@ -859,8 +872,8 @@ export default async function DashboardPage() {
         </div>
         <div className="flex flex-col space-y-2 md:flex-row md:space-y-0 md:space-x-3">
           <Link href="/generate">
-            <Button 
-              size="lg" 
+            <Button
+              size="lg"
               className="gap-2 bg-violet-600 hover:bg-violet-700 text-white shadow-lg hover:shadow-violet-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group"
             >
               <SparklesIcon className="h-4 w-4 animate-pulse" />
@@ -869,8 +882,8 @@ export default async function DashboardPage() {
             </Button>
           </Link>
           <Link href="/gen-image-to-video">
-            <Button 
-              size="lg" 
+            <Button
+              size="lg"
               className="gap-2 bg-blue-600 hover:bg-blue-700 text-white shadow-lg hover:shadow-blue-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group"
             >
               <ImageIcon className="h-4 w-4 animate-pulse" />
@@ -879,8 +892,8 @@ export default async function DashboardPage() {
             </Button>
           </Link>
           <Link href="/create-video-story">
-            <Button 
-              size="lg" 
+            <Button
+              size="lg"
               className="gap-2 bg-orange-600 hover:bg-orange-700 text-white shadow-lg hover:shadow-orange-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group"
             >
               <FilmIcon className="h-4 w-4 animate-pulse" />
@@ -888,10 +901,10 @@ export default async function DashboardPage() {
               <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-orange-400/20 via-amber-400/20 to-orange-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
             </Button>
           </Link>
-          <VideoUploadForm 
+          <VideoUploadForm
             triggerButton={
-              <Button 
-                size="lg" 
+              <Button
+                size="lg"
                 className="gap-2 bg-green-600 hover:bg-green-700 text-white shadow-lg hover:shadow-green-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group"
               >
                 <UploadIcon className="h-4 w-4 animate-pulse" />
@@ -938,7 +951,7 @@ export default async function DashboardPage() {
                 Generate AI Image to Video
               </Button>
             </Link>
-            <VideoUploadForm 
+            <VideoUploadForm
               triggerButton={
                 <Button className="gap-2" variant="outline">
                   <UploadIcon className="h-4 w-4" />
@@ -1039,7 +1052,7 @@ import { VideoUploadForm } from "@/components/forms/video-upload-form";
 
 export default async function DashboardPage() {
   const { userId } = await auth();
-  
+
   if (!userId) {
     redirect("/sign-in");
   }
@@ -1065,8 +1078,8 @@ export default async function DashboardPage() {
         </div>
         <div className="flex flex-col space-y-2 md:flex-row md:space-y-0 md:space-x-3">
           <Link href="/generate">
-            <Button 
-              size="lg" 
+            <Button
+              size="lg"
               className="gap-2 bg-violet-600 hover:bg-violet-700 text-white shadow-lg hover:shadow-violet-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group"
             >
               <SparklesIcon className="h-4 w-4 animate-pulse" />
@@ -1075,8 +1088,8 @@ export default async function DashboardPage() {
             </Button>
           </Link>
           <Link href="/gen-image-to-video">
-            <Button 
-              size="lg" 
+            <Button
+              size="lg"
               className="gap-2 bg-blue-600 hover:bg-blue-700 text-white shadow-lg hover:shadow-blue-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group"
             >
               <ImageIcon className="h-4 w-4 animate-pulse" />
@@ -1085,8 +1098,8 @@ export default async function DashboardPage() {
             </Button>
           </Link>
           <Link href="/create-video-story">
-            <Button 
-              size="lg" 
+            <Button
+              size="lg"
               className="gap-2 bg-orange-600 hover:bg-orange-700 text-white shadow-lg hover:shadow-orange-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group"
             >
               <FilmIcon className="h-4 w-4 animate-pulse" />
@@ -1094,10 +1107,10 @@ export default async function DashboardPage() {
               <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-orange-400/20 via-amber-400/20 to-orange-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
             </Button>
           </Link>
-          <VideoUploadForm 
+          <VideoUploadForm
             triggerButton={
-              <Button 
-                size="lg" 
+              <Button
+                size="lg"
                 className="gap-2 bg-green-600 hover:bg-green-700 text-white shadow-lg hover:shadow-green-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group"
               >
                 <UploadIcon className="h-4 w-4 animate-pulse" />
@@ -1150,7 +1163,7 @@ export default async function DashboardPage() {
                 Create Video Story
               </Button>
             </Link>
-            <VideoUploadForm 
+            <VideoUploadForm
               triggerButton={
                 <Button className="gap-2" variant="outline">
                   <UploadIcon className="h-4 w-4" />
@@ -1242,6 +1255,7 @@ Perfect! I've successfully created the new "create-video-story" page with all th
 ## ✅ What Was Created
 
 ### 1. **Zod Validation Schema** (`src/lib/validations.ts`)
+
 - Added `createVideoStorySchema` with validation for:
   - Video title (3-255 characters)
   - Multiple scenes (minimum 3, maximum 20)
@@ -1250,7 +1264,9 @@ Perfect! I've successfully created the new "create-video-story" page with all th
 - TypeScript type: `CreateVideoStoryInput`
 
 ### 2. **VideoStoryCreator Component** (`src/components/video-story-creator.tsx`)
+
 A fully-featured client component with:
+
 - **Video Title Input** - Single text input for the overall video title
 - **Dynamic Scene Prompts** - Starts with 3 textareas, expandable up to 20
 - **+ Button** - Add new scene prompts dynamically
@@ -1262,12 +1278,14 @@ A fully-featured client component with:
 - **Preview Panel** - Displays generated video story details
 
 ### 3. **Create Video Story Page** (`src/app/create-video-story/page.tsx`)
+
 - Server component with Clerk authentication
 - Redirects unauthenticated users to homepage
 - Clean layout with back-to-dashboard navigation
 - Error boundary for robust error handling
 
 ### 4. **Dashboard Integration** (`src/app/dashboard/page.tsx`)
+
 - Added "Create Video Story" button in two locations:
   - Primary action area (top) with orange gradient
   - Quick actions section (middle) with outline variant
@@ -1276,6 +1294,7 @@ A fully-featured client component with:
 ## 🎨 Key Features
 
 ### Dynamic Text Input Management
+
 - ✅ Starts with 3 textareas
 - ✅ Add up to 20 scenes with + button
 - ✅ Remove individual scenes (except when at minimum 3)
@@ -1283,6 +1302,7 @@ A fully-featured client component with:
 - ✅ Scene counter shows current/max (e.g., "3/20")
 
 ### Form Validation
+
 - ✅ Video title validation (required, 3-255 chars)
 - ✅ Scene prompt validation (required, 10-500 chars per scene)
 - ✅ Minimum 3 scenes enforced
@@ -1290,6 +1310,7 @@ A fully-featured client component with:
 - ✅ Real-time error messages for each field
 
 ### User Experience
+
 - ✅ Clean, modern UI using shadcn/ui components
 - ✅ Helpful placeholder text for each field
 - ✅ Progress indicator during generation
@@ -1300,10 +1321,12 @@ A fully-featured client component with:
 ## 🚀 How to Use
 
 1. **Navigate to the page**:
+
    - From dashboard, click "Create Video Story" button
    - Or visit `/create-video-story` directly
 
 2. **Fill in the form**:
+
    - Enter a video title (e.g., "A Day in Nature")
    - Write prompts for at least 3 scenes
    - Click + to add more scenes if needed
@@ -1356,7 +1379,7 @@ Now let me create the Remotion composition for the video story and the player co
 ```typescriptreact
 /**
  * Video Story Composition for Remotion
- * 
+ *
  * This composition creates a multi-scene video story with animations.
  * Each scene includes:
  * - Fade in/out transitions
@@ -1537,7 +1560,7 @@ export const VideoStoryComposition: React.FC<VideoStoryCompositionProps> = ({
     const startFrame = currentFrame;
     const durationInFrames = Math.floor(scene.duration * fps);
     currentFrame += durationInFrames;
-    
+
     return {
       startFrame,
       durationInFrames,
@@ -1714,7 +1737,7 @@ const EndCard: React.FC<{ totalScenes: number }> = ({ totalScenes }) => {
 
 /**
  * Video Story Player Component using Remotion
- * 
+ *
  * Provides a fully-featured player with custom controls for video stories.
  * - Play/Pause functionality
  * - Timeline scrubbing with slider
@@ -1730,9 +1753,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Slider } from '@/components/ui/slider';
 import { Progress } from '@/components/ui/progress';
-import { 
-  PlayIcon, 
-  PauseIcon, 
+import {
+  PlayIcon,
+  PauseIcon,
   RotateCcwIcon,
   LoaderIcon
 } from 'lucide-react';
@@ -1858,8 +1881,8 @@ export const VideoStoryPlayer: React.FC<VideoStoryPlayerProps> = ({
                   </pre>
                 </details>
               )}
-              <Button 
-                variant="outline" 
+              <Button
+                variant="outline"
                 onClick={() => window.location.reload()}
                 className="mt-4"
               >
@@ -1920,7 +1943,7 @@ export const VideoStoryPlayer: React.FC<VideoStoryPlayerProps> = ({
                   onValueChange={([value]) => handleSeek(value)}
                   className="w-full"
                 />
-                
+
                 {/* Time display */}
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>{formatTime(currentFrame)}</span>
@@ -1952,9 +1975,9 @@ export const VideoStoryPlayer: React.FC<VideoStoryPlayerProps> = ({
                       </>
                     )}
                   </Button>
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
+                  <Button
+                    variant="outline"
+                    size="sm"
                     onClick={handleReset}
                     className="gap-2"
                   >
@@ -1978,17 +2001,17 @@ export const VideoStoryPlayer: React.FC<VideoStoryPlayerProps> = ({
                   const sceneEndFrame = Math.floor(
                     (2 + scenes.slice(0, index + 1).reduce((sum, s) => sum + s.duration, 0)) * fps
                   );
-                  
+
                   const isActive = currentFrame >= sceneStartFrame && currentFrame < sceneEndFrame;
-                  
+
                   return (
                     <div
                       key={index}
                       onClick={() => handleSeek(sceneStartFrame)}
                       className={`
                         flex-shrink-0 px-3 py-1 rounded text-xs font-medium cursor-pointer transition-all
-                        ${isActive 
-                          ? 'bg-violet-600 text-white' 
+                        ${isActive
+                          ? 'bg-violet-600 text-white'
                           : 'bg-muted text-muted-foreground hover:bg-muted/80'
                         }
                       `}
@@ -2015,7 +2038,7 @@ Now let me integrate the Remotion player into the video-story-creator component:
 
 /**
  * Video Story Creator Component
- * 
+ *
  * Multi-scene video generation with dynamic prompt inputs.
  * - Allows video title and multiple scene prompts
  * - Starting with 3 scenes, expandable up to 20
@@ -2031,8 +2054,8 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { 
-  VideoIcon, 
+import {
+  VideoIcon,
   PlusCircleIcon,
   XCircleIcon,
   SparklesIcon,
@@ -2070,7 +2093,7 @@ export function VideoStoryCreator() {
       setError("Maximum 20 scenes allowed")
       return
     }
-    
+
     const newScene: Scene = {
       id: Date.now().toString(),
       prompt: "",
@@ -2085,14 +2108,14 @@ export function VideoStoryCreator() {
       setError("Minimum 3 scenes required")
       return
     }
-    
+
     setScenes(scenes.filter(scene => scene.id !== id))
     setError(null)
   }
 
   // Update scene prompt
   function updateScenePrompt(id: string, prompt: string) {
-    setScenes(scenes.map(scene => 
+    setScenes(scenes.map(scene =>
       scene.id === id ? { ...scene, prompt } : scene
     ))
     // Clear field errors when user types
@@ -2119,7 +2142,7 @@ export function VideoStoryCreator() {
 
     // Validate with Zod
     const validation = createVideoStorySchema.safeParse(input)
-    
+
     if (!validation.success) {
       const errors = validation.error.flatten()
       setFieldErrors(errors.fieldErrors as Record<string, string[]>)
@@ -2149,14 +2172,14 @@ export function VideoStoryCreator() {
         // Simulate progress through scenes
         const totalScenes = input.scenes.length
         const videos: string[] = []
-        
+
         for (let i = 0; i < totalScenes; i++) {
           setCurrentScene(i + 1)
           setProgress(((i + 1) / totalScenes) * 100)
-          
+
           // Simulate API call delay
           await new Promise(resolve => setTimeout(resolve, 2000))
-          
+
           // In production, this would be the actual video URL from the API
           console.log(`✅ Scene ${i + 1} generated:`, input.scenes[i].prompt)
           videos.push(`https://example.com/video-${i + 1}.mp4`) // Placeholder
@@ -2165,7 +2188,7 @@ export function VideoStoryCreator() {
         setGeneratedVideos(videos)
         setIsGenerating(false)
         setProgress(100)
-        
+
         console.log("✅ Video story generation complete!")
       } catch (error) {
         console.error("❌ Video story generation failed:", error)
@@ -2237,14 +2260,14 @@ export function VideoStoryCreator() {
                 {scenes.map((scene, index) => {
                   const fieldErrorKey = `scenes.${index}.prompt`
                   const hasError = fieldErrors[fieldErrorKey]
-                  
+
                   return (
                     <div key={scene.id} className="relative">
                       <div className="flex items-start gap-2">
                         <div className="flex-1 space-y-1">
                           <div className="flex items-center justify-between">
-                            <Label 
-                              htmlFor={`scene-${scene.id}`} 
+                            <Label
+                              htmlFor={`scene-${scene.id}`}
                               className="text-xs text-muted-foreground"
                             >
                               Scene {index + 1}
@@ -2360,9 +2383,9 @@ export function VideoStoryCreator() {
             )}
 
             {/* Submit Button */}
-            <Button 
-              type="submit" 
-              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())} 
+            <Button
+              type="submit"
+              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())}
               className="w-full bg-violet-600 hover:bg-violet-700 text-white gap-2"
             >
               {isPending || isGenerating ? (
@@ -2411,7 +2434,7 @@ export function VideoStoryCreator() {
                 <Label className="text-sm font-medium">Generated Scenes:</Label>
                 <div className="space-y-2">
                   {scenes.map((scene, index) => (
-                    <div 
+                    <div
                       key={scene.id}
                       className="p-3 bg-muted/50 rounded-lg text-sm"
                     >
@@ -2466,7 +2489,7 @@ export function VideoStoryCreator() {
 
 /**
  * Video Story Creator Component
- * 
+ *
  * Multi-scene video generation with dynamic prompt inputs.
  * - Allows video title and multiple scene prompts
  * - Starting with 3 scenes, expandable up to 20
@@ -2482,8 +2505,8 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { 
-  VideoIcon, 
+import {
+  VideoIcon,
   PlusCircleIcon,
   XCircleIcon,
   SparklesIcon,
@@ -2521,7 +2544,7 @@ export function VideoStoryCreator() {
       setError("Maximum 20 scenes allowed")
       return
     }
-    
+
     const newScene: Scene = {
       id: Date.now().toString(),
       prompt: "",
@@ -2536,14 +2559,14 @@ export function VideoStoryCreator() {
       setError("Minimum 3 scenes required")
       return
     }
-    
+
     setScenes(scenes.filter(scene => scene.id !== id))
     setError(null)
   }
 
   // Update scene prompt
   function updateScenePrompt(id: string, prompt: string) {
-    setScenes(scenes.map(scene => 
+    setScenes(scenes.map(scene =>
       scene.id === id ? { ...scene, prompt } : scene
     ))
     // Clear field errors when user types
@@ -2570,7 +2593,7 @@ export function VideoStoryCreator() {
 
     // Validate with Zod
     const validation = createVideoStorySchema.safeParse(input)
-    
+
     if (!validation.success) {
       const errors = validation.error.flatten()
       setFieldErrors(errors.fieldErrors as Record<string, string[]>)
@@ -2600,14 +2623,14 @@ export function VideoStoryCreator() {
         // Simulate progress through scenes
         const totalScenes = input.scenes.length
         const videos: string[] = []
-        
+
         for (let i = 0; i < totalScenes; i++) {
           setCurrentScene(i + 1)
           setProgress(((i + 1) / totalScenes) * 100)
-          
+
           // Simulate API call delay
           await new Promise(resolve => setTimeout(resolve, 2000))
-          
+
           // In production, this would be the actual video URL from the API
           console.log(`✅ Scene ${i + 1} generated:`, input.scenes[i].prompt)
           videos.push(`https://example.com/video-${i + 1}.mp4`) // Placeholder
@@ -2616,7 +2639,7 @@ export function VideoStoryCreator() {
         setGeneratedVideos(videos)
         setIsGenerating(false)
         setProgress(100)
-        
+
         console.log("✅ Video story generation complete!")
       } catch (error) {
         console.error("❌ Video story generation failed:", error)
@@ -2688,14 +2711,14 @@ export function VideoStoryCreator() {
                 {scenes.map((scene, index) => {
                   const fieldErrorKey = `scenes.${index}.prompt`
                   const hasError = fieldErrors[fieldErrorKey]
-                  
+
                   return (
                     <div key={scene.id} className="relative">
                       <div className="flex items-start gap-2">
                         <div className="flex-1 space-y-1">
                           <div className="flex items-center justify-between">
-                            <Label 
-                              htmlFor={`scene-${scene.id}`} 
+                            <Label
+                              htmlFor={`scene-${scene.id}`}
                               className="text-xs text-muted-foreground"
                             >
                               Scene {index + 1}
@@ -2811,9 +2834,9 @@ export function VideoStoryCreator() {
             )}
 
             {/* Submit Button */}
-            <Button 
-              type="submit" 
-              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())} 
+            <Button
+              type="submit"
+              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())}
               className="w-full bg-violet-600 hover:bg-violet-700 text-white gap-2"
             >
               {isPending || isGenerating ? (
@@ -2862,7 +2885,7 @@ export function VideoStoryCreator() {
                 <Label className="text-sm font-medium">Generated Scenes:</Label>
                 <div className="space-y-2">
                   {scenes.map((scene, index) => (
-                    <div 
+                    <div
                       key={scene.id}
                       className="p-3 bg-muted/50 rounded-lg text-sm"
                     >
@@ -2917,7 +2940,7 @@ export function VideoStoryCreator() {
 
 /**
  * Video Story Creator Component
- * 
+ *
  * Multi-scene video generation with dynamic prompt inputs.
  * - Allows video title and multiple scene prompts
  * - Starting with 3 scenes, expandable up to 20
@@ -2933,8 +2956,8 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { 
-  VideoIcon, 
+import {
+  VideoIcon,
   PlusCircleIcon,
   XCircleIcon,
   SparklesIcon,
@@ -2972,7 +2995,7 @@ export function VideoStoryCreator() {
       setError("Maximum 20 scenes allowed")
       return
     }
-    
+
     const newScene: Scene = {
       id: Date.now().toString(),
       prompt: "",
@@ -2987,14 +3010,14 @@ export function VideoStoryCreator() {
       setError("Minimum 3 scenes required")
       return
     }
-    
+
     setScenes(scenes.filter(scene => scene.id !== id))
     setError(null)
   }
 
   // Update scene prompt
   function updateScenePrompt(id: string, prompt: string) {
-    setScenes(scenes.map(scene => 
+    setScenes(scenes.map(scene =>
       scene.id === id ? { ...scene, prompt } : scene
     ))
     // Clear field errors when user types
@@ -3021,7 +3044,7 @@ export function VideoStoryCreator() {
 
     // Validate with Zod
     const validation = createVideoStorySchema.safeParse(input)
-    
+
     if (!validation.success) {
       const errors = validation.error.flatten()
       setFieldErrors(errors.fieldErrors as Record<string, string[]>)
@@ -3048,26 +3071,26 @@ export function VideoStoryCreator() {
 
         // Simulate progress through scenes
         const totalScenes = input.scenes.length
-        
+
         for (let i = 0; i < totalScenes; i++) {
           setCurrentScene(i + 1)
           setProgress(((i + 1) / totalScenes) * 100)
-          
+
           // Simulate processing delay
           await new Promise(resolve => setTimeout(resolve, 800))
-          
+
           console.log(`✅ Scene ${i + 1} processed:`, input.scenes[i].prompt)
         }
 
         setProgress(100)
-        
+
         // Short delay before showing preview
         await new Promise(resolve => setTimeout(resolve, 500))
-        
+
         setShowPreview(true)
         setIsGenerating(false)
         setProgress(0)
-        
+
         console.log("✅ Video story preview ready!")
       } catch (error) {
         console.error("❌ Video story generation failed:", error)
@@ -3139,14 +3162,14 @@ export function VideoStoryCreator() {
                 {scenes.map((scene, index) => {
                   const fieldErrorKey = `scenes.${index}.prompt`
                   const hasError = fieldErrors[fieldErrorKey]
-                  
+
                   return (
                     <div key={scene.id} className="relative">
                       <div className="flex items-start gap-2">
                         <div className="flex-1 space-y-1">
                           <div className="flex items-center justify-between">
-                            <Label 
-                              htmlFor={`scene-${scene.id}`} 
+                            <Label
+                              htmlFor={`scene-${scene.id}`}
                               className="text-xs text-muted-foreground"
                             >
                               Scene {index + 1}
@@ -3262,9 +3285,9 @@ export function VideoStoryCreator() {
             )}
 
             {/* Submit Button */}
-            <Button 
-              type="submit" 
-              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())} 
+            <Button
+              type="submit"
+              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())}
               className="w-full bg-violet-600 hover:bg-violet-700 text-white gap-2"
             >
               {isPending || isGenerating ? (
@@ -3313,7 +3336,7 @@ export function VideoStoryCreator() {
                 <Label className="text-sm font-medium">Generated Scenes:</Label>
                 <div className="space-y-2">
                   {scenes.map((scene, index) => (
-                    <div 
+                    <div
                       key={scene.id}
                       className="p-3 bg-muted/50 rounded-lg text-sm"
                     >
@@ -3368,7 +3391,7 @@ export function VideoStoryCreator() {
 
 /**
  * Video Story Creator Component
- * 
+ *
  * Multi-scene video generation with dynamic prompt inputs.
  * - Allows video title and multiple scene prompts
  * - Starting with 3 scenes, expandable up to 20
@@ -3384,8 +3407,8 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { 
-  VideoIcon, 
+import {
+  VideoIcon,
   PlusCircleIcon,
   XCircleIcon,
   SparklesIcon,
@@ -3423,7 +3446,7 @@ export function VideoStoryCreator() {
       setError("Maximum 20 scenes allowed")
       return
     }
-    
+
     const newScene: Scene = {
       id: Date.now().toString(),
       prompt: "",
@@ -3438,14 +3461,14 @@ export function VideoStoryCreator() {
       setError("Minimum 3 scenes required")
       return
     }
-    
+
     setScenes(scenes.filter(scene => scene.id !== id))
     setError(null)
   }
 
   // Update scene prompt
   function updateScenePrompt(id: string, prompt: string) {
-    setScenes(scenes.map(scene => 
+    setScenes(scenes.map(scene =>
       scene.id === id ? { ...scene, prompt } : scene
     ))
     // Clear field errors when user types
@@ -3472,7 +3495,7 @@ export function VideoStoryCreator() {
 
     // Validate with Zod
     const validation = createVideoStorySchema.safeParse(input)
-    
+
     if (!validation.success) {
       const errors = validation.error.flatten()
       setFieldErrors(errors.fieldErrors as Record<string, string[]>)
@@ -3499,26 +3522,26 @@ export function VideoStoryCreator() {
 
         // Simulate progress through scenes
         const totalScenes = input.scenes.length
-        
+
         for (let i = 0; i < totalScenes; i++) {
           setCurrentScene(i + 1)
           setProgress(((i + 1) / totalScenes) * 100)
-          
+
           // Simulate processing delay
           await new Promise(resolve => setTimeout(resolve, 800))
-          
+
           console.log(`✅ Scene ${i + 1} processed:`, input.scenes[i].prompt)
         }
 
         setProgress(100)
-        
+
         // Short delay before showing preview
         await new Promise(resolve => setTimeout(resolve, 500))
-        
+
         setShowPreview(true)
         setIsGenerating(false)
         setProgress(0)
-        
+
         console.log("✅ Video story preview ready!")
       } catch (error) {
         console.error("❌ Video story generation failed:", error)
@@ -3590,14 +3613,14 @@ export function VideoStoryCreator() {
                 {scenes.map((scene, index) => {
                   const fieldErrorKey = `scenes.${index}.prompt`
                   const hasError = fieldErrors[fieldErrorKey]
-                  
+
                   return (
                     <div key={scene.id} className="relative">
                       <div className="flex items-start gap-2">
                         <div className="flex-1 space-y-1">
                           <div className="flex items-center justify-between">
-                            <Label 
-                              htmlFor={`scene-${scene.id}`} 
+                            <Label
+                              htmlFor={`scene-${scene.id}`}
                               className="text-xs text-muted-foreground"
                             >
                               Scene {index + 1}
@@ -3713,9 +3736,9 @@ export function VideoStoryCreator() {
             )}
 
             {/* Submit Button */}
-            <Button 
-              type="submit" 
-              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())} 
+            <Button
+              type="submit"
+              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())}
               className="w-full bg-violet-600 hover:bg-violet-700 text-white gap-2"
             >
               {isPending || isGenerating ? (
@@ -3778,7 +3801,7 @@ export function VideoStoryCreator() {
                 <Label className="text-sm font-medium">Scenes in This Story:</Label>
                 <div className="space-y-2">
                   {scenes.map((scene, index) => (
-                    <div 
+                    <div
                       key={scene.id}
                       className="p-3 bg-muted/50 rounded-lg text-sm"
                     >
@@ -3834,7 +3857,7 @@ export function VideoStoryCreator() {
 
 /**
  * Video Story Creator Component
- * 
+ *
  * Multi-scene video generation with dynamic prompt inputs.
  * - Allows video title and multiple scene prompts
  * - Starting with 3 scenes, expandable up to 20
@@ -3850,8 +3873,8 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { 
-  VideoIcon, 
+import {
+  VideoIcon,
   PlusCircleIcon,
   XCircleIcon,
   SparklesIcon,
@@ -3889,7 +3912,7 @@ export function VideoStoryCreator() {
       setError("Maximum 20 scenes allowed")
       return
     }
-    
+
     const newScene: Scene = {
       id: Date.now().toString(),
       prompt: "",
@@ -3904,14 +3927,14 @@ export function VideoStoryCreator() {
       setError("Minimum 3 scenes required")
       return
     }
-    
+
     setScenes(scenes.filter(scene => scene.id !== id))
     setError(null)
   }
 
   // Update scene prompt
   function updateScenePrompt(id: string, prompt: string) {
-    setScenes(scenes.map(scene => 
+    setScenes(scenes.map(scene =>
       scene.id === id ? { ...scene, prompt } : scene
     ))
     // Clear field errors when user types
@@ -3938,7 +3961,7 @@ export function VideoStoryCreator() {
 
     // Validate with Zod
     const validation = createVideoStorySchema.safeParse(input)
-    
+
     if (!validation.success) {
       const errors = validation.error.flatten()
       setFieldErrors(errors.fieldErrors as Record<string, string[]>)
@@ -3965,26 +3988,26 @@ export function VideoStoryCreator() {
 
         // Simulate progress through scenes
         const totalScenes = input.scenes.length
-        
+
         for (let i = 0; i < totalScenes; i++) {
           setCurrentScene(i + 1)
           setProgress(((i + 1) / totalScenes) * 100)
-          
+
           // Simulate processing delay
           await new Promise(resolve => setTimeout(resolve, 800))
-          
+
           console.log(`✅ Scene ${i + 1} processed:`, input.scenes[i].prompt)
         }
 
         setProgress(100)
-        
+
         // Short delay before showing preview
         await new Promise(resolve => setTimeout(resolve, 500))
-        
+
         setShowPreview(true)
         setIsGenerating(false)
         setProgress(0)
-        
+
         console.log("✅ Video story preview ready!")
       } catch (error) {
         console.error("❌ Video story generation failed:", error)
@@ -4056,14 +4079,14 @@ export function VideoStoryCreator() {
                 {scenes.map((scene, index) => {
                   const fieldErrorKey = `scenes.${index}.prompt`
                   const hasError = fieldErrors[fieldErrorKey]
-                  
+
                   return (
                     <div key={scene.id} className="relative">
                       <div className="flex items-start gap-2">
                         <div className="flex-1 space-y-1">
                           <div className="flex items-center justify-between">
-                            <Label 
-                              htmlFor={`scene-${scene.id}`} 
+                            <Label
+                              htmlFor={`scene-${scene.id}`}
                               className="text-xs text-muted-foreground"
                             >
                               Scene {index + 1}
@@ -4179,9 +4202,9 @@ export function VideoStoryCreator() {
             )}
 
             {/* Submit Button */}
-            <Button 
-              type="submit" 
-              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())} 
+            <Button
+              type="submit"
+              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())}
               className="w-full bg-violet-600 hover:bg-violet-700 text-white gap-2"
             >
               {isPending || isGenerating ? (
@@ -4244,7 +4267,7 @@ export function VideoStoryCreator() {
                 <Label className="text-sm font-medium">Scenes in This Story:</Label>
                 <div className="space-y-2">
                   {scenes.map((scene, index) => (
-                    <div 
+                    <div
                       key={scene.id}
                       className="p-3 bg-muted/50 rounded-lg text-sm"
                     >
@@ -4300,7 +4323,7 @@ export function VideoStoryCreator() {
 
 /**
  * Video Story Creator Component
- * 
+ *
  * Multi-scene video generation with dynamic prompt inputs.
  * - Allows video title and multiple scene prompts
  * - Starting with 3 scenes, expandable up to 20
@@ -4316,8 +4339,8 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { 
-  VideoIcon, 
+import {
+  VideoIcon,
   PlusCircleIcon,
   XCircleIcon,
   SparklesIcon,
@@ -4355,7 +4378,7 @@ export function VideoStoryCreator() {
       setError("Maximum 20 scenes allowed")
       return
     }
-    
+
     const newScene: Scene = {
       id: Date.now().toString(),
       prompt: "",
@@ -4370,14 +4393,14 @@ export function VideoStoryCreator() {
       setError("Minimum 3 scenes required")
       return
     }
-    
+
     setScenes(scenes.filter(scene => scene.id !== id))
     setError(null)
   }
 
   // Update scene prompt
   function updateScenePrompt(id: string, prompt: string) {
-    setScenes(scenes.map(scene => 
+    setScenes(scenes.map(scene =>
       scene.id === id ? { ...scene, prompt } : scene
     ))
     // Clear field errors when user types
@@ -4404,7 +4427,7 @@ export function VideoStoryCreator() {
 
     // Validate with Zod
     const validation = createVideoStorySchema.safeParse(input)
-    
+
     if (!validation.success) {
       const errors = validation.error.flatten()
       setFieldErrors(errors.fieldErrors as Record<string, string[]>)
@@ -4431,26 +4454,26 @@ export function VideoStoryCreator() {
 
         // Simulate progress through scenes
         const totalScenes = input.scenes.length
-        
+
         for (let i = 0; i < totalScenes; i++) {
           setCurrentScene(i + 1)
           setProgress(((i + 1) / totalScenes) * 100)
-          
+
           // Simulate processing delay
           await new Promise(resolve => setTimeout(resolve, 800))
-          
+
           console.log(`✅ Scene ${i + 1} processed:`, input.scenes[i].prompt)
         }
 
         setProgress(100)
-        
+
         // Short delay before showing preview
         await new Promise(resolve => setTimeout(resolve, 500))
-        
+
         setShowPreview(true)
         setIsGenerating(false)
         setProgress(0)
-        
+
         console.log("✅ Video story preview ready!")
       } catch (error) {
         console.error("❌ Video story generation failed:", error)
@@ -4522,14 +4545,14 @@ export function VideoStoryCreator() {
                 {scenes.map((scene, index) => {
                   const fieldErrorKey = `scenes.${index}.prompt`
                   const hasError = fieldErrors[fieldErrorKey]
-                  
+
                   return (
                     <div key={scene.id} className="relative">
                       <div className="flex items-start gap-2">
                         <div className="flex-1 space-y-1">
                           <div className="flex items-center justify-between">
-                            <Label 
-                              htmlFor={`scene-${scene.id}`} 
+                            <Label
+                              htmlFor={`scene-${scene.id}`}
                               className="text-xs text-muted-foreground"
                             >
                               Scene {index + 1}
@@ -4645,9 +4668,9 @@ export function VideoStoryCreator() {
             )}
 
             {/* Submit Button */}
-            <Button 
-              type="submit" 
-              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())} 
+            <Button
+              type="submit"
+              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())}
               className="w-full bg-violet-600 hover:bg-violet-700 text-white gap-2"
             >
               {isPending || isGenerating ? (
@@ -4710,7 +4733,7 @@ export function VideoStoryCreator() {
                 <Label className="text-sm font-medium">Scenes in This Story:</Label>
                 <div className="space-y-2">
                   {scenes.map((scene, index) => (
-                    <div 
+                    <div
                       key={scene.id}
                       className="p-3 bg-muted/50 rounded-lg text-sm"
                     >
@@ -4766,7 +4789,7 @@ export function VideoStoryCreator() {
 
 /**
  * Video Story Creator Component
- * 
+ *
  * Multi-scene video generation with dynamic prompt inputs.
  * - Allows video title and multiple scene prompts
  * - Starting with 3 scenes, expandable up to 20
@@ -4782,8 +4805,8 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { 
-  VideoIcon, 
+import {
+  VideoIcon,
   PlusCircleIcon,
   XCircleIcon,
   SparklesIcon,
@@ -4821,7 +4844,7 @@ export function VideoStoryCreator() {
       setError("Maximum 20 scenes allowed")
       return
     }
-    
+
     const newScene: SceneInput = {
       id: Date.now().toString(),
       prompt: "",
@@ -4836,14 +4859,14 @@ export function VideoStoryCreator() {
       setError("Minimum 3 scenes required")
       return
     }
-    
+
     setScenes(scenes.filter(scene => scene.id !== id))
     setError(null)
   }
 
   // Update scene prompt
   function updateScenePrompt(id: string, prompt: string) {
-    setScenes(scenes.map(scene => 
+    setScenes(scenes.map(scene =>
       scene.id === id ? { ...scene, prompt } : scene
     ))
     // Clear field errors when user types
@@ -4870,7 +4893,7 @@ export function VideoStoryCreator() {
 
     // Validate with Zod
     const validation = createVideoStorySchema.safeParse(input)
-    
+
     if (!validation.success) {
       const errors = validation.error.flatten()
       setFieldErrors(errors.fieldErrors as Record<string, string[]>)
@@ -4897,26 +4920,26 @@ export function VideoStoryCreator() {
 
         // Simulate progress through scenes
         const totalScenes = input.scenes.length
-        
+
         for (let i = 0; i < totalScenes; i++) {
           setCurrentScene(i + 1)
           setProgress(((i + 1) / totalScenes) * 100)
-          
+
           // Simulate processing delay
           await new Promise(resolve => setTimeout(resolve, 800))
-          
+
           console.log(`✅ Scene ${i + 1} processed:`, input.scenes[i].prompt)
         }
 
         setProgress(100)
-        
+
         // Short delay before showing preview
         await new Promise(resolve => setTimeout(resolve, 500))
-        
+
         setShowPreview(true)
         setIsGenerating(false)
         setProgress(0)
-        
+
         console.log("✅ Video story preview ready!")
       } catch (error) {
         console.error("❌ Video story generation failed:", error)
@@ -4988,14 +5011,14 @@ export function VideoStoryCreator() {
                 {scenes.map((scene, index) => {
                   const fieldErrorKey = `scenes.${index}.prompt`
                   const hasError = fieldErrors[fieldErrorKey]
-                  
+
                   return (
                     <div key={scene.id} className="relative">
                       <div className="flex items-start gap-2">
                         <div className="flex-1 space-y-1">
                           <div className="flex items-center justify-between">
-                            <Label 
-                              htmlFor={`scene-${scene.id}`} 
+                            <Label
+                              htmlFor={`scene-${scene.id}`}
                               className="text-xs text-muted-foreground"
                             >
                               Scene {index + 1}
@@ -5111,9 +5134,9 @@ export function VideoStoryCreator() {
             )}
 
             {/* Submit Button */}
-            <Button 
-              type="submit" 
-              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())} 
+            <Button
+              type="submit"
+              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())}
               className="w-full bg-violet-600 hover:bg-violet-700 text-white gap-2"
             >
               {isPending || isGenerating ? (
@@ -5176,7 +5199,7 @@ export function VideoStoryCreator() {
                 <Label className="text-sm font-medium">Scenes in This Story:</Label>
                 <div className="space-y-2">
                   {scenes.map((scene, index) => (
-                    <div 
+                    <div
                       key={scene.id}
                       className="p-3 bg-muted/50 rounded-lg text-sm"
                     >
@@ -5232,7 +5255,7 @@ export function VideoStoryCreator() {
 
 /**
  * Video Story Creator Component
- * 
+ *
  * Multi-scene video generation with dynamic prompt inputs.
  * - Allows video title and multiple scene prompts
  * - Starting with 3 scenes, expandable up to 20
@@ -5248,8 +5271,8 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { 
-  VideoIcon, 
+import {
+  VideoIcon,
   PlusCircleIcon,
   XCircleIcon,
   SparklesIcon,
@@ -5287,7 +5310,7 @@ export function VideoStoryCreator() {
       setError("Maximum 20 scenes allowed")
       return
     }
-    
+
     const newScene: SceneInput = {
       id: Date.now().toString(),
       prompt: "",
@@ -5302,14 +5325,14 @@ export function VideoStoryCreator() {
       setError("Minimum 3 scenes required")
       return
     }
-    
+
     setScenes(scenes.filter(scene => scene.id !== id))
     setError(null)
   }
 
   // Update scene prompt
   function updateScenePrompt(id: string, prompt: string) {
-    setScenes(scenes.map(scene => 
+    setScenes(scenes.map(scene =>
       scene.id === id ? { ...scene, prompt } : scene
     ))
     // Clear field errors when user types
@@ -5336,7 +5359,7 @@ export function VideoStoryCreator() {
 
     // Validate with Zod
     const validation = createVideoStorySchema.safeParse(input)
-    
+
     if (!validation.success) {
       const errors = validation.error.flatten()
       setFieldErrors(errors.fieldErrors as Record<string, string[]>)
@@ -5363,26 +5386,26 @@ export function VideoStoryCreator() {
 
         // Simulate progress through scenes
         const totalScenes = input.scenes.length
-        
+
         for (let i = 0; i < totalScenes; i++) {
           setCurrentScene(i + 1)
           setProgress(((i + 1) / totalScenes) * 100)
-          
+
           // Simulate processing delay
           await new Promise(resolve => setTimeout(resolve, 800))
-          
+
           console.log(`✅ Scene ${i + 1} processed:`, input.scenes[i].prompt)
         }
 
         setProgress(100)
-        
+
         // Short delay before showing preview
         await new Promise(resolve => setTimeout(resolve, 500))
-        
+
         setShowPreview(true)
         setIsGenerating(false)
         setProgress(0)
-        
+
         console.log("✅ Video story preview ready!")
       } catch (error) {
         console.error("❌ Video story generation failed:", error)
@@ -5454,14 +5477,14 @@ export function VideoStoryCreator() {
                 {scenes.map((scene, index) => {
                   const fieldErrorKey = `scenes.${index}.prompt`
                   const hasError = fieldErrors[fieldErrorKey]
-                  
+
                   return (
                     <div key={scene.id} className="relative">
                       <div className="flex items-start gap-2">
                         <div className="flex-1 space-y-1">
                           <div className="flex items-center justify-between">
-                            <Label 
-                              htmlFor={`scene-${scene.id}`} 
+                            <Label
+                              htmlFor={`scene-${scene.id}`}
                               className="text-xs text-muted-foreground"
                             >
                               Scene {index + 1}
@@ -5577,9 +5600,9 @@ export function VideoStoryCreator() {
             )}
 
             {/* Submit Button */}
-            <Button 
-              type="submit" 
-              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())} 
+            <Button
+              type="submit"
+              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())}
               className="w-full bg-violet-600 hover:bg-violet-700 text-white gap-2"
             >
               {isPending || isGenerating ? (
@@ -5642,7 +5665,7 @@ export function VideoStoryCreator() {
                 <Label className="text-sm font-medium">Scenes in This Story:</Label>
                 <div className="space-y-2">
                   {scenes.map((scene, index) => (
-                    <div 
+                    <div
                       key={scene.id}
                       className="p-3 bg-muted/50 rounded-lg text-sm"
                     >
@@ -5698,13 +5721,15 @@ Now let me check for any linter errors:
 ```typescript
 /**
  * Remotion Compositions Index
- * 
+ *
  * Central export point for all Remotion video compositions.
  */
 
-export { VideoStoryComposition } from './VideoStoryComposition';
-export type { VideoStoryCompositionProps, Scene } from './VideoStoryComposition';
-
+export { VideoStoryComposition } from "./VideoStoryComposition";
+export type {
+	VideoStoryCompositionProps,
+	Scene,
+} from "./VideoStoryComposition";
 ```
 
 Perfect! All tasks are complete. Let me create a quick documentation file to explain the implementation:
@@ -5723,6 +5748,7 @@ The create-video-story page now features a fully functional Remotion video playe
 ### New Files Created
 
 1. **`src/remotion/compositions/VideoStoryComposition.tsx`**
+
    - Main Remotion composition for video stories
    - Includes title card, individual scenes, and end card
    - Features smooth animations using spring and interpolate
@@ -5730,10 +5756,12 @@ The create-video-story page now features a fully functional Remotion video playe
    - Progress bars and scene indicators
 
 2. **`src/remotion/compositions/index.ts`**
+
    - Central export point for Remotion compositions
    - Type exports for TypeScript support
 
 3. **`src/components/video/video-story-player.tsx`**
+
    - Custom Remotion Player component
    - Full playback controls (Play/Pause/Reset)
    - Timeline scrubbing with shadcn/ui Slider
@@ -5748,12 +5776,14 @@ The create-video-story page now features a fully functional Remotion video playe
 ### Modified Files
 
 1. **`src/components/video-story-creator.tsx`**
+
    - Integrated VideoStoryPlayer component
    - Updated to show Remotion preview instead of placeholder
    - Added proper type handling for scene data
    - Improved user feedback with preview state
 
 2. **`package.json`** (via npm install)
+
    - Added `@remotion/player` package
    - Already had `remotion` and `@remotion/cli`
 
@@ -5765,12 +5795,14 @@ The create-video-story page now features a fully functional Remotion video playe
 ### 1. Video Story Composition (`VideoStoryComposition`)
 
 #### Title Card (2 seconds)
+
 - Animated entrance with spring animation
 - Displays video title
 - Gradient background
 - Fade in/out transitions
 
 #### Scene Components (8 seconds each)
+
 - Individual scene rendering with animations
 - Scene number badge (e.g., "Scene 1 / 5")
 - Text content displayed prominently
@@ -5780,6 +5812,7 @@ The create-video-story page now features a fully functional Remotion video playe
 - Beautiful gradient backgrounds
 
 #### End Card (2 seconds)
+
 - "The End" message
 - Total scene count display
 - Fade in animation
@@ -5788,26 +5821,30 @@ The create-video-story page now features a fully functional Remotion video playe
 ### 2. Video Story Player (`VideoStoryPlayer`)
 
 #### Player Features
+
 - **Full Remotion Player integration**
   - 1920×1080 resolution (configurable)
   - 30 fps (configurable)
   - Automatic aspect ratio handling
 
 #### Custom Controls
+
 - **Play/Pause Button**
   - Toggle playback state
   - Visual feedback with icons
-  
 - **Reset Button**
+
   - Returns to start
   - Pauses playback
 
 - **Timeline Slider**
+
   - Scrub through entire video
   - Frame-accurate seeking
   - Real-time position indicator
 
 - **Time Display**
+
   - Current time (MM:SS format)
   - Current frame / Total frames
   - Total duration
@@ -5819,11 +5856,11 @@ The create-video-story page now features a fully functional Remotion video playe
   - Visual differentiation
 
 #### Loading & Error States
+
 - **Custom Loading Screen**
   - Animated spinner
   - Resolution and FPS info
   - Progress indicator
-  
 - **Custom Error Fallback**
   - User-friendly error message
   - Technical details (collapsible)
@@ -5832,6 +5869,7 @@ The create-video-story page now features a fully functional Remotion video playe
 ### 3. Integration Features
 
 #### Video Story Creator Updates
+
 - Instant preview generation
 - No API calls needed (client-side rendering)
 - Proper type handling for scenes
@@ -5843,26 +5881,31 @@ The create-video-story page now features a fully functional Remotion video playe
 ### Remotion Best Practices Implemented
 
 ✅ **Memoization**
+
 - `inputProps` memoized with `useMemo`
 - Prevents unnecessary re-renders
 - Performance optimized
 
 ✅ **Ref Management**
+
 - `PlayerRef` used for control access
 - `useCallback` for all handlers
 - No memory leaks
 
 ✅ **Type Safety**
+
 - Full TypeScript support
 - Proper type exports
 - Interface definitions for all props
 
 ✅ **Error Handling**
+
 - Custom error fallback component
 - Graceful error recovery
 - User-friendly error messages
 
 ✅ **Loading States**
+
 - Custom loading component
 - Proper loading indicators
 - Smooth transitions
@@ -5870,11 +5913,13 @@ The create-video-story page now features a fully functional Remotion video playe
 ### Animation Techniques
 
 1. **Spring Animations**
+
    - Natural motion using `spring()`
    - Configurable damping and stiffness
    - Entrance animations
 
 2. **Interpolation**
+
    - Fade in/out with `interpolate()`
    - Smooth value transitions
    - Clamped extrapolation
@@ -5885,27 +5930,28 @@ The create-video-story page now features a fully functional Remotion video playe
    - Frame-accurate positioning
 
 ### Component Architecture
-
 ```
+
 create-video-story/
 ├── page.tsx (Server Component)
-│   ├── Auth check with Clerk
-│   └── Renders VideoStoryCreator
+│ ├── Auth check with Clerk
+│ └── Renders VideoStoryCreator
 │
 ├── VideoStoryCreator (Client Component)
-│   ├── Form inputs (title + scenes)
-│   ├── Validation with Zod
-│   └── VideoStoryPlayer
-│       ├── Remotion Player
-│       │   └── VideoStoryComposition
-│       │       ├── TitleCard
-│       │       ├── Scene Components (×N)
-│       │       └── EndCard
-│       └── Custom Controls
-│           ├── Play/Pause/Reset
-│           ├── Timeline Slider
-│           └── Scene Navigation
-```
+│ ├── Form inputs (title + scenes)
+│ ├── Validation with Zod
+│ └── VideoStoryPlayer
+│ ├── Remotion Player
+│ │ └── VideoStoryComposition
+│ │ ├── TitleCard
+│ │ ├── Scene Components (×N)
+│ │ └── EndCard
+│ └── Custom Controls
+│ ├── Play/Pause/Reset
+│ ├── Timeline Slider
+│ └── Scene Navigation
+
+````
 
 ## Usage
 
@@ -5943,31 +5989,31 @@ import { AbsoluteFill, useCurrentFrame, useVideoConfig } from 'remotion';
 export const MyComposition: React.FC<MyProps> = (props) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
-  
+
   return (
     <AbsoluteFill>
       {/* Your content */}
     </AbsoluteFill>
   );
 };
-```
+````
 
 #### Using the Player
 
 ```tsx
-import { VideoStoryPlayer } from '@/components/video/video-story-player';
+import { VideoStoryPlayer } from "@/components/video/video-story-player";
 
 <VideoStoryPlayer
-  title="My Video"
-  scenes={[
-    { prompt: "Scene 1", duration: 8 },
-    { prompt: "Scene 2", duration: 8 },
-  ]}
-  compositionWidth={1920}
-  compositionHeight={1080}
-  fps={30}
-  showControls={true}
-/>
+	title="My Video"
+	scenes={[
+		{ prompt: "Scene 1", duration: 8 },
+		{ prompt: "Scene 2", duration: 8 },
+	]}
+	compositionWidth={1920}
+	compositionHeight={1080}
+	fps={30}
+	showControls={true}
+/>;
 ```
 
 ## Configuration
@@ -5984,6 +6030,7 @@ import { VideoStoryPlayer } from '@/components/video/video-story-player';
 ### Customization Points
 
 All settings can be modified in:
+
 - `VideoStoryComposition.tsx` - Animation timings, styles
 - `video-story-player.tsx` - Player controls, UI
 - `video-story-creator.tsx` - Form validation, scene limits
@@ -5991,14 +6038,17 @@ All settings can be modified in:
 ## Performance Considerations
 
 1. **Memoization**
+
    - All props memoized to prevent re-renders
    - Optimized for large scene counts
 
 2. **Lazy Loading**
+
    - Compositions load on-demand
    - Reduced initial bundle size
 
 3. **Frame Calculations**
+
    - Efficient scene timing calculations
    - No redundant computations
 
@@ -6009,11 +6059,13 @@ All settings can be modified in:
 ## Dependencies
 
 ### Required Packages
+
 - `remotion`: ^4.0.364
 - `@remotion/cli`: ^4.0.364
 - `@remotion/player`: ^4.0.364 (newly installed)
 
 ### shadcn/ui Components
+
 - `Button` - Player controls
 - `Card` - Layout containers
 - `Slider` - Timeline control (newly installed)
@@ -6028,21 +6080,25 @@ All settings can be modified in:
 ### Potential Improvements
 
 1. **Export Functionality**
+
    - Render to MP4 using Remotion rendering
    - Download generated videos
    - Upload to cloud storage
 
 2. **More Animations**
+
    - Additional transition styles
    - Custom animation presets
    - Per-scene animation control
 
 3. **Asset Support**
+
    - Image uploads for scenes
    - Background music
    - Audio narration
 
 4. **Advanced Editing**
+
    - Scene reordering (drag & drop)
    - Duration customization per scene
    - Text styling options
@@ -6057,11 +6113,13 @@ All settings can be modified in:
 ### Common Issues
 
 1. **Player not loading**
+
    - Check browser console for errors
    - Ensure all dependencies installed
    - Verify Remotion packages are compatible
 
 2. **Animations not smooth**
+
    - Check system performance
    - Reduce scene count for testing
    - Verify fps setting (30 recommended)
@@ -6092,11 +6150,13 @@ All settings can be modified in:
 ## Resources
 
 ### Documentation
+
 - [Remotion Official Docs](https://remotion.dev)
 - [Remotion Player API](https://remotion.dev/docs/player)
 - [Remotion Animations](https://remotion.dev/docs/animate)
 
 ### Project Files
+
 - `.cursorrules-remotion` - Remotion implementation rules
 - `REMOTION_IMPLEMENTATION_GUIDE.md` - General Remotion guide
 
@@ -6171,7 +6231,7 @@ Enhanced the creator page with:
 ### 🚀 How It Works
 
 1. **User fills in form** with video title and scene prompts
-2. **Clicks "Generate Video Story"** 
+2. **Clicks "Generate Video Story"**
 3. **Processing animation** shows progress through scenes
 4. **Remotion player appears** with fully interactive video
 5. **User can play/pause, scrub, and navigate** through scenes
@@ -6199,16 +6259,18 @@ Enhanced the creator page with:
 
 ### 📁 Files Created
 ```
+
 src/
 ├── remotion/
-│   ├── compositions/
-│   │   ├── VideoStoryComposition.tsx ✨ NEW
-│   │   └── index.ts ✨ NEW
+│ ├── compositions/
+│ │ ├── VideoStoryComposition.tsx ✨ NEW
+│ │ └── index.ts ✨ NEW
 ├── components/
-│   └── video/
-│       └── video-story-player.tsx ✨ NEW
+│ └── video/
+│ └── video-story-player.tsx ✨ NEW
 └── REMOTION_VIDEO_STORY_IMPLEMENTATION.md ✨ NEW (Documentation)
-```
+
+````
 
 ### 🎯 Usage Example
 
@@ -6226,11 +6288,12 @@ src/
   fps={30}
   showControls={true}
 />
-```
+````
 
 ### 🎬 Live Preview Features
 
 When users create a video story, they now get:
+
 1. **Instant Preview** - No waiting for API calls
 2. **Interactive Playback** - Full player controls
 3. **Visual Feedback** - See exactly how scenes look
@@ -6257,6 +6320,7 @@ When users create a video story, they now get:
 ### 🔄 Next Steps (Optional Future Enhancements)
 
 The implementation is **fully functional** now, but you could extend it with:
+
 1. **Video Export** - Render to MP4 using Remotion server-side rendering
 2. **More Animations** - Additional transition styles and effects
 3. **Asset Support** - Images, background music, audio narration
@@ -6289,16 +6353,16 @@ src/
 ```typescript
 // The player is now integrated into the create-video-story page
 <VideoStoryPlayer
-  title="My Amazing Story"
-  scenes={[
-    { prompt: "A sunrise over mountains", duration: 8 },
-    { prompt: "Birds flying through the sky", duration: 8 },
-    { prompt: "A peaceful lake reflection", duration: 8 },
-  ]}
-  compositionWidth={1920}
-  compositionHeight={1080}
-  fps={30}
-  showControls={true}
+	title="My Amazing Story"
+	scenes={[
+		{ prompt: "A sunrise over mountains", duration: 8 },
+		{ prompt: "Birds flying through the sky", duration: 8 },
+		{ prompt: "A peaceful lake reflection", duration: 8 },
+	]}
+	compositionWidth={1920}
+	compositionHeight={1080}
+	fps={30}
+	showControls={true}
 />
 ```
 
@@ -6317,11 +6381,11 @@ I'll integrate API video generation, GCP upload, and add a download button for t
 Now I'll create a server action for video story generation that will call the fal.ai API and upload to GCP. Let me create this action:
 
 ```typescript
-"use server"
+"use server";
 
 /**
  * Server Action for Video Story Generation
- * 
+ *
  * Generates a complete video story by:
  * 1. Generating individual scene videos using fal.ai text-to-video API
  * 2. Uploading each generated video to GCP bucket
@@ -6332,292 +6396,334 @@ Now I'll create a server action for video story generation that will call the fa
 import { fal } from "@fal-ai/client";
 import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
-import { createVideoStorySchema, type CreateVideoStoryInput } from "@/lib/validations";
+import {
+	createVideoStorySchema,
+	type CreateVideoStoryInput,
+} from "@/lib/validations";
 import { uploadGeneratedVideoToGCP } from "./gcp-upload";
 
 // Configure fal.ai client
 fal.config({
-  credentials: process.env.FAL_KEY
+	credentials: process.env.FAL_KEY,
 });
 
 // Result type for individual scene generation
 export type SceneGenerationResult = {
-  sceneNumber: number;
-  prompt: string;
-  videoUrl: string;
-  gcpUrl?: string;
-  videoId?: string;
-  requestId: string;
-  status: 'success' | 'error';
-  error?: string;
-}
+	sceneNumber: number;
+	prompt: string;
+	videoUrl: string;
+	gcpUrl?: string;
+	videoId?: string;
+	requestId: string;
+	status: "success" | "error";
+	error?: string;
+};
 
 // Result type for complete video story generation
-export type VideoStoryGenerationResult = {
-  success: true;
-  videoTitle: string;
-  totalScenes: number;
-  scenes: SceneGenerationResult[];
-  uploadedToGCP: number;
-  totalDuration: number;
-} | {
-  success: false;
-  error: string;
-  completedScenes?: number;
-  totalScenes?: number;
-}
+export type VideoStoryGenerationResult =
+	| {
+			success: true;
+			videoTitle: string;
+			totalScenes: number;
+			scenes: SceneGenerationResult[];
+			uploadedToGCP: number;
+			totalDuration: number;
+	  }
+	| {
+			success: false;
+			error: string;
+			completedScenes?: number;
+			totalScenes?: number;
+	  };
 
 /**
  * Generates a complete video story from scene prompts
  */
 export async function generateVideoStory(
-  input: CreateVideoStoryInput
+	input: CreateVideoStoryInput
 ): Promise<VideoStoryGenerationResult> {
-  try {
-    // 1. Authenticate user
-    const { userId } = await auth();
-    if (!userId) {
-      throw new Error("Unauthorized");
-    }
+	try {
+		// 1. Authenticate user
+		const { userId } = await auth();
+		if (!userId) {
+			throw new Error("Unauthorized");
+		}
 
-    // 2. Validate environment variables
-    if (!process.env.FAL_KEY) {
-      console.error("❌ FAL_KEY environment variable is missing");
-      throw new Error("API configuration is missing. Please check your environment variables.");
-    }
+		// 2. Validate environment variables
+		if (!process.env.FAL_KEY) {
+			console.error("❌ FAL_KEY environment variable is missing");
+			throw new Error(
+				"API configuration is missing. Please check your environment variables."
+			);
+		}
 
-    // 3. Validate input with Zod
-    const validatedInput = createVideoStorySchema.parse(input);
+		// 3. Validate input with Zod
+		const validatedInput = createVideoStorySchema.parse(input);
 
-    console.log("🎬 Starting Video Story Generation:", {
-      userId,
-      title: validatedInput.videoTitle,
-      sceneCount: validatedInput.scenes.length,
-      settings: {
-        aspectRatio: validatedInput.aspectRatio,
-        resolution: validatedInput.resolution,
-        generateAudio: validatedInput.generateAudio,
-      }
-    });
+		console.log("🎬 Starting Video Story Generation:", {
+			userId,
+			title: validatedInput.videoTitle,
+			sceneCount: validatedInput.scenes.length,
+			settings: {
+				aspectRatio: validatedInput.aspectRatio,
+				resolution: validatedInput.resolution,
+				generateAudio: validatedInput.generateAudio,
+			},
+		});
 
-    // 4. Generate videos for each scene
-    const sceneResults: SceneGenerationResult[] = [];
-    let uploadedCount = 0;
+		// 4. Generate videos for each scene
+		const sceneResults: SceneGenerationResult[] = [];
+		let uploadedCount = 0;
 
-    for (let i = 0; i < validatedInput.scenes.length; i++) {
-      const scene = validatedInput.scenes[i];
-      const sceneNumber = i + 1;
+		for (let i = 0; i < validatedInput.scenes.length; i++) {
+			const scene = validatedInput.scenes[i];
+			const sceneNumber = i + 1;
 
-      console.log(`🎥 Generating Scene ${sceneNumber}/${validatedInput.scenes.length}: "${scene.prompt}"`);
+			console.log(
+				`🎥 Generating Scene ${sceneNumber}/${validatedInput.scenes.length}: "${scene.prompt}"`
+			);
 
-      try {
-        // Generate video for this scene using fal.ai
-        const result = await fal.subscribe("fal-ai/veo3/fast", {
-          input: {
-            prompt: scene.prompt,
-            aspect_ratio: validatedInput.aspectRatio,
-            duration: "8s", // Each scene is 8 seconds
-            resolution: validatedInput.resolution,
-            generate_audio: validatedInput.generateAudio,
-            enhance_prompt: true,
-            auto_fix: true,
-          },
-          logs: true,
-          onQueueUpdate: (update) => {
-            if (update.status === "IN_PROGRESS") {
-              console.log(`📹 Scene ${sceneNumber} progress:`, update.logs?.map((log) => log.message).join(", "));
-            }
-          },
-        });
+			try {
+				// Generate video for this scene using fal.ai
+				const result = await fal.subscribe("fal-ai/veo3/fast", {
+					input: {
+						prompt: scene.prompt,
+						aspect_ratio: validatedInput.aspectRatio,
+						duration: "8s", // Each scene is 8 seconds
+						resolution: validatedInput.resolution,
+						generate_audio: validatedInput.generateAudio,
+						enhance_prompt: true,
+						auto_fix: true,
+					},
+					logs: true,
+					onQueueUpdate: (update) => {
+						if (update.status === "IN_PROGRESS") {
+							console.log(
+								`📹 Scene ${sceneNumber} progress:`,
+								update.logs?.map((log) => log.message).join(", ")
+							);
+						}
+					},
+				});
 
-        // Validate API response
-        if (!result || !result.data || !result.data.video || !result.data.video.url) {
-          throw new Error("Invalid response from video generation service");
-        }
+				// Validate API response
+				if (
+					!result ||
+					!result.data ||
+					!result.data.video ||
+					!result.data.video.url
+				) {
+					throw new Error("Invalid response from video generation service");
+				}
 
-        console.log(`✅ Scene ${sceneNumber} generated successfully:`, result.data.video.url);
+				console.log(
+					`✅ Scene ${sceneNumber} generated successfully:`,
+					result.data.video.url
+				);
 
-        // Upload to GCP
-        const gcpUploadResult = await uploadGeneratedVideoToGCP(
-          result.data.video.url,
-          `${validatedInput.videoTitle} - Scene ${sceneNumber}`,
-          `Scene ${sceneNumber}: ${scene.prompt}`,
-          `Video Story: ${validatedInput.videoTitle}`,
-          `Multi-scene AI generated video story with ${validatedInput.scenes.length} scenes`,
-          {
-            generationType: 'text-to-video',
-            generationPrompt: scene.prompt,
-            generationSettings: {
-              aspectRatio: validatedInput.aspectRatio,
-              resolution: validatedInput.resolution,
-              duration: '8s',
-              generateAudio: validatedInput.generateAudio,
-            },
-            requestId: result.requestId,
-            originalVideoUrl: result.data.video.url,
-          }
-        );
+				// Upload to GCP
+				const gcpUploadResult = await uploadGeneratedVideoToGCP(
+					result.data.video.url,
+					`${validatedInput.videoTitle} - Scene ${sceneNumber}`,
+					`Scene ${sceneNumber}: ${scene.prompt}`,
+					`Video Story: ${validatedInput.videoTitle}`,
+					`Multi-scene AI generated video story with ${validatedInput.scenes.length} scenes`,
+					{
+						generationType: "text-to-video",
+						generationPrompt: scene.prompt,
+						generationSettings: {
+							aspectRatio: validatedInput.aspectRatio,
+							resolution: validatedInput.resolution,
+							duration: "8s",
+							generateAudio: validatedInput.generateAudio,
+						},
+						requestId: result.requestId,
+						originalVideoUrl: result.data.video.url,
+					}
+				);
 
-        if (gcpUploadResult.success) {
-          uploadedCount++;
-          console.log(`☁️ Scene ${sceneNumber} uploaded to GCP:`, gcpUploadResult.videoUrl);
-        } else {
-          console.error(`❌ Scene ${sceneNumber} GCP upload failed:`, gcpUploadResult.error);
-        }
+				if (gcpUploadResult.success) {
+					uploadedCount++;
+					console.log(
+						`☁️ Scene ${sceneNumber} uploaded to GCP:`,
+						gcpUploadResult.videoUrl
+					);
+				} else {
+					console.error(
+						`❌ Scene ${sceneNumber} GCP upload failed:`,
+						gcpUploadResult.error
+					);
+				}
 
-        sceneResults.push({
-          sceneNumber,
-          prompt: scene.prompt,
-          videoUrl: result.data.video.url,
-          gcpUrl: gcpUploadResult.success ? gcpUploadResult.videoUrl : undefined,
-          videoId: gcpUploadResult.success ? gcpUploadResult.videoId : undefined,
-          requestId: result.requestId,
-          status: 'success',
-        });
+				sceneResults.push({
+					sceneNumber,
+					prompt: scene.prompt,
+					videoUrl: result.data.video.url,
+					gcpUrl: gcpUploadResult.success
+						? gcpUploadResult.videoUrl
+						: undefined,
+					videoId: gcpUploadResult.success
+						? gcpUploadResult.videoId
+						: undefined,
+					requestId: result.requestId,
+					status: "success",
+				});
+			} catch (sceneError) {
+				console.error(`❌ Scene ${sceneNumber} generation failed:`, sceneError);
 
-      } catch (sceneError) {
-        console.error(`❌ Scene ${sceneNumber} generation failed:`, sceneError);
-        
-        sceneResults.push({
-          sceneNumber,
-          prompt: scene.prompt,
-          videoUrl: '',
-          requestId: '',
-          status: 'error',
-          error: sceneError instanceof Error ? sceneError.message : "Failed to generate scene",
-        });
+				sceneResults.push({
+					sceneNumber,
+					prompt: scene.prompt,
+					videoUrl: "",
+					requestId: "",
+					status: "error",
+					error:
+						sceneError instanceof Error
+							? sceneError.message
+							: "Failed to generate scene",
+				});
 
-        // Continue with next scene even if this one fails
-      }
-    }
+				// Continue with next scene even if this one fails
+			}
+		}
 
-    // 5. Calculate total duration (8 seconds per scene)
-    const totalDuration = validatedInput.scenes.length * 8;
+		// 5. Calculate total duration (8 seconds per scene)
+		const totalDuration = validatedInput.scenes.length * 8;
 
-    // 6. Revalidate paths
-    revalidatePath("/dashboard");
-    revalidatePath("/create-video-story");
+		// 6. Revalidate paths
+		revalidatePath("/dashboard");
+		revalidatePath("/create-video-story");
 
-    console.log("✅ Video Story Generation Complete:", {
-      title: validatedInput.videoTitle,
-      totalScenes: validatedInput.scenes.length,
-      successfulScenes: sceneResults.filter(s => s.status === 'success').length,
-      uploadedToGCP: uploadedCount,
-      totalDuration: `${totalDuration}s`
-    });
+		console.log("✅ Video Story Generation Complete:", {
+			title: validatedInput.videoTitle,
+			totalScenes: validatedInput.scenes.length,
+			successfulScenes: sceneResults.filter((s) => s.status === "success")
+				.length,
+			uploadedToGCP: uploadedCount,
+			totalDuration: `${totalDuration}s`,
+		});
 
-    return {
-      success: true,
-      videoTitle: validatedInput.videoTitle,
-      totalScenes: validatedInput.scenes.length,
-      scenes: sceneResults,
-      uploadedToGCP: uploadedCount,
-      totalDuration,
-    };
+		return {
+			success: true,
+			videoTitle: validatedInput.videoTitle,
+			totalScenes: validatedInput.scenes.length,
+			scenes: sceneResults,
+			uploadedToGCP: uploadedCount,
+			totalDuration,
+		};
+	} catch (error) {
+		console.error("❌ Video Story Generation failed:", error);
 
-  } catch (error) {
-    console.error("❌ Video Story Generation failed:", error);
-
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to generate video story",
-    };
-  }
+		return {
+			success: false,
+			error:
+				error instanceof Error
+					? error.message
+					: "Failed to generate video story",
+		};
+	}
 }
 
 /**
  * Generates a single scene video (useful for regenerating failed scenes)
  */
 export async function regenerateScene(
-  videoTitle: string,
-  sceneNumber: number,
-  prompt: string,
-  settings: {
-    aspectRatio: '16:9' | '9:16' | '1:1';
-    resolution: '720p' | '1080p';
-    generateAudio: boolean;
-  }
+	videoTitle: string,
+	sceneNumber: number,
+	prompt: string,
+	settings: {
+		aspectRatio: "16:9" | "9:16" | "1:1";
+		resolution: "720p" | "1080p";
+		generateAudio: boolean;
+	}
 ): Promise<SceneGenerationResult> {
-  try {
-    const { userId } = await auth();
-    if (!userId) {
-      throw new Error("Unauthorized");
-    }
+	try {
+		const { userId } = await auth();
+		if (!userId) {
+			throw new Error("Unauthorized");
+		}
 
-    if (!process.env.FAL_KEY) {
-      throw new Error("API configuration is missing");
-    }
+		if (!process.env.FAL_KEY) {
+			throw new Error("API configuration is missing");
+		}
 
-    console.log(`🔄 Regenerating Scene ${sceneNumber}: "${prompt}"`);
+		console.log(`🔄 Regenerating Scene ${sceneNumber}: "${prompt}"`);
 
-    // Generate video
-    const result = await fal.subscribe("fal-ai/veo3/fast", {
-      input: {
-        prompt,
-        aspect_ratio: settings.aspectRatio,
-        duration: "8s",
-        resolution: settings.resolution,
-        generate_audio: settings.generateAudio,
-        enhance_prompt: true,
-        auto_fix: true,
-      },
-      logs: true,
-      onQueueUpdate: (update) => {
-        if (update.status === "IN_PROGRESS") {
-          console.log(`📹 Scene ${sceneNumber} progress:`, update.logs?.map((log) => log.message).join(", "));
-        }
-      },
-    });
+		// Generate video
+		const result = await fal.subscribe("fal-ai/veo3/fast", {
+			input: {
+				prompt,
+				aspect_ratio: settings.aspectRatio,
+				duration: "8s",
+				resolution: settings.resolution,
+				generate_audio: settings.generateAudio,
+				enhance_prompt: true,
+				auto_fix: true,
+			},
+			logs: true,
+			onQueueUpdate: (update) => {
+				if (update.status === "IN_PROGRESS") {
+					console.log(
+						`📹 Scene ${sceneNumber} progress:`,
+						update.logs?.map((log) => log.message).join(", ")
+					);
+				}
+			},
+		});
 
-    if (!result || !result.data || !result.data.video || !result.data.video.url) {
-      throw new Error("Invalid response from video generation service");
-    }
+		if (
+			!result ||
+			!result.data ||
+			!result.data.video ||
+			!result.data.video.url
+		) {
+			throw new Error("Invalid response from video generation service");
+		}
 
-    // Upload to GCP
-    const gcpUploadResult = await uploadGeneratedVideoToGCP(
-      result.data.video.url,
-      `${videoTitle} - Scene ${sceneNumber}`,
-      `Scene ${sceneNumber}: ${prompt}`,
-      `Video Story: ${videoTitle}`,
-      undefined,
-      {
-        generationType: 'text-to-video',
-        generationPrompt: prompt,
-        generationSettings: {
-          aspectRatio: settings.aspectRatio,
-          resolution: settings.resolution,
-          duration: '8s',
-          generateAudio: settings.generateAudio,
-        },
-        requestId: result.requestId,
-        originalVideoUrl: result.data.video.url,
-      }
-    );
+		// Upload to GCP
+		const gcpUploadResult = await uploadGeneratedVideoToGCP(
+			result.data.video.url,
+			`${videoTitle} - Scene ${sceneNumber}`,
+			`Scene ${sceneNumber}: ${prompt}`,
+			`Video Story: ${videoTitle}`,
+			undefined,
+			{
+				generationType: "text-to-video",
+				generationPrompt: prompt,
+				generationSettings: {
+					aspectRatio: settings.aspectRatio,
+					resolution: settings.resolution,
+					duration: "8s",
+					generateAudio: settings.generateAudio,
+				},
+				requestId: result.requestId,
+				originalVideoUrl: result.data.video.url,
+			}
+		);
 
-    return {
-      sceneNumber,
-      prompt,
-      videoUrl: result.data.video.url,
-      gcpUrl: gcpUploadResult.success ? gcpUploadResult.videoUrl : undefined,
-      videoId: gcpUploadResult.success ? gcpUploadResult.videoId : undefined,
-      requestId: result.requestId,
-      status: 'success',
-    };
+		return {
+			sceneNumber,
+			prompt,
+			videoUrl: result.data.video.url,
+			gcpUrl: gcpUploadResult.success ? gcpUploadResult.videoUrl : undefined,
+			videoId: gcpUploadResult.success ? gcpUploadResult.videoId : undefined,
+			requestId: result.requestId,
+			status: "success",
+		};
+	} catch (error) {
+		console.error(`❌ Scene ${sceneNumber} regeneration failed:`, error);
 
-  } catch (error) {
-    console.error(`❌ Scene ${sceneNumber} regeneration failed:`, error);
-    
-    return {
-      sceneNumber,
-      prompt,
-      videoUrl: '',
-      requestId: '',
-      status: 'error',
-      error: error instanceof Error ? error.message : "Failed to regenerate scene",
-    };
-  }
+		return {
+			sceneNumber,
+			prompt,
+			videoUrl: "",
+			requestId: "",
+			status: "error",
+			error:
+				error instanceof Error ? error.message : "Failed to regenerate scene",
+		};
+	}
 }
-
 ```
 
 Now let me update the video-story-creator component to use the real API and add download buttons:
@@ -6627,7 +6733,7 @@ Now let me update the video-story-creator component to use the real API and add 
 
 /**
  * Video Story Creator Component
- * 
+ *
  * Multi-scene video generation with dynamic prompt inputs.
  * - Allows video title and multiple scene prompts
  * - Starting with 3 scenes, expandable up to 20
@@ -6643,8 +6749,8 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { 
-  VideoIcon, 
+import {
+  VideoIcon,
   PlusCircleIcon,
   XCircleIcon,
   SparklesIcon,
@@ -6683,7 +6789,7 @@ export function VideoStoryCreator() {
       setError("Maximum 20 scenes allowed")
       return
     }
-    
+
     const newScene: SceneInput = {
       id: Date.now().toString(),
       prompt: "",
@@ -6698,14 +6804,14 @@ export function VideoStoryCreator() {
       setError("Minimum 3 scenes required")
       return
     }
-    
+
     setScenes(scenes.filter(scene => scene.id !== id))
     setError(null)
   }
 
   // Update scene prompt
   function updateScenePrompt(id: string, prompt: string) {
-    setScenes(scenes.map(scene => 
+    setScenes(scenes.map(scene =>
       scene.id === id ? { ...scene, prompt } : scene
     ))
     // Clear field errors when user types
@@ -6732,7 +6838,7 @@ export function VideoStoryCreator() {
 
     // Validate with Zod
     const validation = createVideoStorySchema.safeParse(input)
-    
+
     if (!validation.success) {
       const errors = validation.error.flatten()
       setFieldErrors(errors.fieldErrors as Record<string, string[]>)
@@ -6759,26 +6865,26 @@ export function VideoStoryCreator() {
 
         // Simulate progress through scenes
         const totalScenes = input.scenes.length
-        
+
         for (let i = 0; i < totalScenes; i++) {
           setCurrentScene(i + 1)
           setProgress(((i + 1) / totalScenes) * 100)
-          
+
           // Simulate processing delay
           await new Promise(resolve => setTimeout(resolve, 800))
-          
+
           console.log(`✅ Scene ${i + 1} processed:`, input.scenes[i].prompt)
         }
 
         setProgress(100)
-        
+
         // Short delay before showing preview
         await new Promise(resolve => setTimeout(resolve, 500))
-        
+
         setShowPreview(true)
         setIsGenerating(false)
         setProgress(0)
-        
+
         console.log("✅ Video story preview ready!")
       } catch (error) {
         console.error("❌ Video story generation failed:", error)
@@ -6850,14 +6956,14 @@ export function VideoStoryCreator() {
                 {scenes.map((scene, index) => {
                   const fieldErrorKey = `scenes.${index}.prompt`
                   const hasError = fieldErrors[fieldErrorKey]
-                  
+
                   return (
                     <div key={scene.id} className="relative">
                       <div className="flex items-start gap-2">
                         <div className="flex-1 space-y-1">
                           <div className="flex items-center justify-between">
-                            <Label 
-                              htmlFor={`scene-${scene.id}`} 
+                            <Label
+                              htmlFor={`scene-${scene.id}`}
                               className="text-xs text-muted-foreground"
                             >
                               Scene {index + 1}
@@ -6973,9 +7079,9 @@ export function VideoStoryCreator() {
             )}
 
             {/* Submit Button */}
-            <Button 
-              type="submit" 
-              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())} 
+            <Button
+              type="submit"
+              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())}
               className="w-full bg-violet-600 hover:bg-violet-700 text-white gap-2"
             >
               {isPending || isGenerating ? (
@@ -7038,7 +7144,7 @@ export function VideoStoryCreator() {
                 <Label className="text-sm font-medium">Scenes in This Story:</Label>
                 <div className="space-y-2">
                   {scenes.map((scene, index) => (
-                    <div 
+                    <div
                       key={scene.id}
                       className="p-3 bg-muted/50 rounded-lg text-sm"
                     >
@@ -7094,7 +7200,7 @@ export function VideoStoryCreator() {
 
 /**
  * Video Story Creator Component
- * 
+ *
  * Multi-scene video generation with dynamic prompt inputs.
  * - Allows video title and multiple scene prompts
  * - Starting with 3 scenes, expandable up to 20
@@ -7110,8 +7216,8 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { 
-  VideoIcon, 
+import {
+  VideoIcon,
   PlusCircleIcon,
   XCircleIcon,
   SparklesIcon,
@@ -7152,7 +7258,7 @@ export function VideoStoryCreator() {
       setError("Maximum 20 scenes allowed")
       return
     }
-    
+
     const newScene: SceneInput = {
       id: Date.now().toString(),
       prompt: "",
@@ -7167,14 +7273,14 @@ export function VideoStoryCreator() {
       setError("Minimum 3 scenes required")
       return
     }
-    
+
     setScenes(scenes.filter(scene => scene.id !== id))
     setError(null)
   }
 
   // Update scene prompt
   function updateScenePrompt(id: string, prompt: string) {
-    setScenes(scenes.map(scene => 
+    setScenes(scenes.map(scene =>
       scene.id === id ? { ...scene, prompt } : scene
     ))
     // Clear field errors when user types
@@ -7201,7 +7307,7 @@ export function VideoStoryCreator() {
 
     // Validate with Zod
     const validation = createVideoStorySchema.safeParse(input)
-    
+
     if (!validation.success) {
       const errors = validation.error.flatten()
       setFieldErrors(errors.fieldErrors as Record<string, string[]>)
@@ -7228,26 +7334,26 @@ export function VideoStoryCreator() {
 
         // Simulate progress through scenes
         const totalScenes = input.scenes.length
-        
+
         for (let i = 0; i < totalScenes; i++) {
           setCurrentScene(i + 1)
           setProgress(((i + 1) / totalScenes) * 100)
-          
+
           // Simulate processing delay
           await new Promise(resolve => setTimeout(resolve, 800))
-          
+
           console.log(`✅ Scene ${i + 1} processed:`, input.scenes[i].prompt)
         }
 
         setProgress(100)
-        
+
         // Short delay before showing preview
         await new Promise(resolve => setTimeout(resolve, 500))
-        
+
         setShowPreview(true)
         setIsGenerating(false)
         setProgress(0)
-        
+
         console.log("✅ Video story preview ready!")
       } catch (error) {
         console.error("❌ Video story generation failed:", error)
@@ -7319,14 +7425,14 @@ export function VideoStoryCreator() {
                 {scenes.map((scene, index) => {
                   const fieldErrorKey = `scenes.${index}.prompt`
                   const hasError = fieldErrors[fieldErrorKey]
-                  
+
                   return (
                     <div key={scene.id} className="relative">
                       <div className="flex items-start gap-2">
                         <div className="flex-1 space-y-1">
                           <div className="flex items-center justify-between">
-                            <Label 
-                              htmlFor={`scene-${scene.id}`} 
+                            <Label
+                              htmlFor={`scene-${scene.id}`}
                               className="text-xs text-muted-foreground"
                             >
                               Scene {index + 1}
@@ -7442,9 +7548,9 @@ export function VideoStoryCreator() {
             )}
 
             {/* Submit Button */}
-            <Button 
-              type="submit" 
-              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())} 
+            <Button
+              type="submit"
+              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())}
               className="w-full bg-violet-600 hover:bg-violet-700 text-white gap-2"
             >
               {isPending || isGenerating ? (
@@ -7507,7 +7613,7 @@ export function VideoStoryCreator() {
                 <Label className="text-sm font-medium">Scenes in This Story:</Label>
                 <div className="space-y-2">
                   {scenes.map((scene, index) => (
-                    <div 
+                    <div
                       key={scene.id}
                       className="p-3 bg-muted/50 rounded-lg text-sm"
                     >
@@ -7563,7 +7669,7 @@ export function VideoStoryCreator() {
 
 /**
  * Video Story Creator Component
- * 
+ *
  * Multi-scene video generation with dynamic prompt inputs.
  * - Allows video title and multiple scene prompts
  * - Starting with 3 scenes, expandable up to 20
@@ -7579,8 +7685,8 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { 
-  VideoIcon, 
+import {
+  VideoIcon,
   PlusCircleIcon,
   XCircleIcon,
   SparklesIcon,
@@ -7621,7 +7727,7 @@ export function VideoStoryCreator() {
       setError("Maximum 20 scenes allowed")
       return
     }
-    
+
     const newScene: SceneInput = {
       id: Date.now().toString(),
       prompt: "",
@@ -7636,14 +7742,14 @@ export function VideoStoryCreator() {
       setError("Minimum 3 scenes required")
       return
     }
-    
+
     setScenes(scenes.filter(scene => scene.id !== id))
     setError(null)
   }
 
   // Update scene prompt
   function updateScenePrompt(id: string, prompt: string) {
-    setScenes(scenes.map(scene => 
+    setScenes(scenes.map(scene =>
       scene.id === id ? { ...scene, prompt } : scene
     ))
     // Clear field errors when user types
@@ -7670,7 +7776,7 @@ export function VideoStoryCreator() {
 
     // Validate with Zod
     const validation = createVideoStorySchema.safeParse(input)
-    
+
     if (!validation.success) {
       const errors = validation.error.flatten()
       setFieldErrors(errors.fieldErrors as Record<string, string[]>)
@@ -7709,7 +7815,7 @@ export function VideoStoryCreator() {
         setGeneratedScenes(result.scenes)
         setGenerationComplete(true)
         setIsGenerating(false)
-        
+
         console.log("✅ Video story generation complete!", {
           totalScenes: result.totalScenes,
           uploadedToGCP: result.uploadedToGCP,
@@ -7785,14 +7891,14 @@ export function VideoStoryCreator() {
                 {scenes.map((scene, index) => {
                   const fieldErrorKey = `scenes.${index}.prompt`
                   const hasError = fieldErrors[fieldErrorKey]
-                  
+
                   return (
                     <div key={scene.id} className="relative">
                       <div className="flex items-start gap-2">
                         <div className="flex-1 space-y-1">
                           <div className="flex items-center justify-between">
-                            <Label 
-                              htmlFor={`scene-${scene.id}`} 
+                            <Label
+                              htmlFor={`scene-${scene.id}`}
                               className="text-xs text-muted-foreground"
                             >
                               Scene {index + 1}
@@ -7908,9 +8014,9 @@ export function VideoStoryCreator() {
             )}
 
             {/* Submit Button */}
-            <Button 
-              type="submit" 
-              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())} 
+            <Button
+              type="submit"
+              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())}
               className="w-full bg-violet-600 hover:bg-violet-700 text-white gap-2"
             >
               {isPending || isGenerating ? (
@@ -7973,7 +8079,7 @@ export function VideoStoryCreator() {
                 <Label className="text-sm font-medium">Scenes in This Story:</Label>
                 <div className="space-y-2">
                   {scenes.map((scene, index) => (
-                    <div 
+                    <div
                       key={scene.id}
                       className="p-3 bg-muted/50 rounded-lg text-sm"
                     >
@@ -8029,7 +8135,7 @@ export function VideoStoryCreator() {
 
 /**
  * Video Story Creator Component
- * 
+ *
  * Multi-scene video generation with dynamic prompt inputs.
  * - Allows video title and multiple scene prompts
  * - Starting with 3 scenes, expandable up to 20
@@ -8045,8 +8151,8 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { 
-  VideoIcon, 
+import {
+  VideoIcon,
   PlusCircleIcon,
   XCircleIcon,
   SparklesIcon,
@@ -8091,7 +8197,7 @@ export function VideoStoryCreator() {
       setError("Maximum 20 scenes allowed")
       return
     }
-    
+
     const newScene: SceneInput = {
       id: Date.now().toString(),
       prompt: "",
@@ -8106,14 +8212,14 @@ export function VideoStoryCreator() {
       setError("Minimum 3 scenes required")
       return
     }
-    
+
     setScenes(scenes.filter(scene => scene.id !== id))
     setError(null)
   }
 
   // Update scene prompt
   function updateScenePrompt(id: string, prompt: string) {
-    setScenes(scenes.map(scene => 
+    setScenes(scenes.map(scene =>
       scene.id === id ? { ...scene, prompt } : scene
     ))
     // Clear field errors when user types
@@ -8140,7 +8246,7 @@ export function VideoStoryCreator() {
 
     // Validate with Zod
     const validation = createVideoStorySchema.safeParse(input)
-    
+
     if (!validation.success) {
       const errors = validation.error.flatten()
       setFieldErrors(errors.fieldErrors as Record<string, string[]>)
@@ -8179,7 +8285,7 @@ export function VideoStoryCreator() {
         setGeneratedScenes(result.scenes)
         setGenerationComplete(true)
         setIsGenerating(false)
-        
+
         console.log("✅ Video story generation complete!", {
           totalScenes: result.totalScenes,
           uploadedToGCP: result.uploadedToGCP,
@@ -8255,14 +8361,14 @@ export function VideoStoryCreator() {
                 {scenes.map((scene, index) => {
                   const fieldErrorKey = `scenes.${index}.prompt`
                   const hasError = fieldErrors[fieldErrorKey]
-                  
+
                   return (
                     <div key={scene.id} className="relative">
                       <div className="flex items-start gap-2">
                         <div className="flex-1 space-y-1">
                           <div className="flex items-center justify-between">
-                            <Label 
-                              htmlFor={`scene-${scene.id}`} 
+                            <Label
+                              htmlFor={`scene-${scene.id}`}
                               className="text-xs text-muted-foreground"
                             >
                               Scene {index + 1}
@@ -8378,9 +8484,9 @@ export function VideoStoryCreator() {
             )}
 
             {/* Submit Button */}
-            <Button 
-              type="submit" 
-              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())} 
+            <Button
+              type="submit"
+              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())}
               className="w-full bg-violet-600 hover:bg-violet-700 text-white gap-2"
             >
               {isPending || isGenerating ? (
@@ -8443,7 +8549,7 @@ export function VideoStoryCreator() {
                 <Label className="text-sm font-medium">Scenes in This Story:</Label>
                 <div className="space-y-2">
                   {scenes.map((scene, index) => (
-                    <div 
+                    <div
                       key={scene.id}
                       className="p-3 bg-muted/50 rounded-lg text-sm"
                     >
@@ -8499,7 +8605,7 @@ export function VideoStoryCreator() {
 
 /**
  * Video Story Creator Component
- * 
+ *
  * Multi-scene video generation with dynamic prompt inputs.
  * - Allows video title and multiple scene prompts
  * - Starting with 3 scenes, expandable up to 20
@@ -8515,8 +8621,8 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { 
-  VideoIcon, 
+import {
+  VideoIcon,
   PlusCircleIcon,
   XCircleIcon,
   SparklesIcon,
@@ -8561,7 +8667,7 @@ export function VideoStoryCreator() {
       setError("Maximum 20 scenes allowed")
       return
     }
-    
+
     const newScene: SceneInput = {
       id: Date.now().toString(),
       prompt: "",
@@ -8576,14 +8682,14 @@ export function VideoStoryCreator() {
       setError("Minimum 3 scenes required")
       return
     }
-    
+
     setScenes(scenes.filter(scene => scene.id !== id))
     setError(null)
   }
 
   // Update scene prompt
   function updateScenePrompt(id: string, prompt: string) {
-    setScenes(scenes.map(scene => 
+    setScenes(scenes.map(scene =>
       scene.id === id ? { ...scene, prompt } : scene
     ))
     // Clear field errors when user types
@@ -8610,7 +8716,7 @@ export function VideoStoryCreator() {
 
     // Validate with Zod
     const validation = createVideoStorySchema.safeParse(input)
-    
+
     if (!validation.success) {
       const errors = validation.error.flatten()
       setFieldErrors(errors.fieldErrors as Record<string, string[]>)
@@ -8649,7 +8755,7 @@ export function VideoStoryCreator() {
         setGeneratedScenes(result.scenes)
         setGenerationComplete(true)
         setIsGenerating(false)
-        
+
         console.log("✅ Video story generation complete!", {
           totalScenes: result.totalScenes,
           uploadedToGCP: result.uploadedToGCP,
@@ -8725,14 +8831,14 @@ export function VideoStoryCreator() {
                 {scenes.map((scene, index) => {
                   const fieldErrorKey = `scenes.${index}.prompt`
                   const hasError = fieldErrors[fieldErrorKey]
-                  
+
                   return (
                     <div key={scene.id} className="relative">
                       <div className="flex items-start gap-2">
                         <div className="flex-1 space-y-1">
                           <div className="flex items-center justify-between">
-                            <Label 
-                              htmlFor={`scene-${scene.id}`} 
+                            <Label
+                              htmlFor={`scene-${scene.id}`}
                               className="text-xs text-muted-foreground"
                             >
                               Scene {index + 1}
@@ -8858,9 +8964,9 @@ export function VideoStoryCreator() {
             )}
 
             {/* Submit Button */}
-            <Button 
-              type="submit" 
-              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())} 
+            <Button
+              type="submit"
+              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())}
               className="w-full bg-violet-600 hover:bg-violet-700 text-white gap-2"
             >
               {isPending || isGenerating ? (
@@ -8923,7 +9029,7 @@ export function VideoStoryCreator() {
                 <Label className="text-sm font-medium">Scenes in This Story:</Label>
                 <div className="space-y-2">
                   {scenes.map((scene, index) => (
-                    <div 
+                    <div
                       key={scene.id}
                       className="p-3 bg-muted/50 rounded-lg text-sm"
                     >
@@ -8979,7 +9085,7 @@ export function VideoStoryCreator() {
 
 /**
  * Video Story Creator Component
- * 
+ *
  * Multi-scene video generation with dynamic prompt inputs.
  * - Allows video title and multiple scene prompts
  * - Starting with 3 scenes, expandable up to 20
@@ -8995,8 +9101,8 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { 
-  VideoIcon, 
+import {
+  VideoIcon,
   PlusCircleIcon,
   XCircleIcon,
   SparklesIcon,
@@ -9041,7 +9147,7 @@ export function VideoStoryCreator() {
       setError("Maximum 20 scenes allowed")
       return
     }
-    
+
     const newScene: SceneInput = {
       id: Date.now().toString(),
       prompt: "",
@@ -9056,14 +9162,14 @@ export function VideoStoryCreator() {
       setError("Minimum 3 scenes required")
       return
     }
-    
+
     setScenes(scenes.filter(scene => scene.id !== id))
     setError(null)
   }
 
   // Update scene prompt
   function updateScenePrompt(id: string, prompt: string) {
-    setScenes(scenes.map(scene => 
+    setScenes(scenes.map(scene =>
       scene.id === id ? { ...scene, prompt } : scene
     ))
     // Clear field errors when user types
@@ -9090,7 +9196,7 @@ export function VideoStoryCreator() {
 
     // Validate with Zod
     const validation = createVideoStorySchema.safeParse(input)
-    
+
     if (!validation.success) {
       const errors = validation.error.flatten()
       setFieldErrors(errors.fieldErrors as Record<string, string[]>)
@@ -9129,7 +9235,7 @@ export function VideoStoryCreator() {
         setGeneratedScenes(result.scenes)
         setGenerationComplete(true)
         setIsGenerating(false)
-        
+
         console.log("✅ Video story generation complete!", {
           totalScenes: result.totalScenes,
           uploadedToGCP: result.uploadedToGCP,
@@ -9205,14 +9311,14 @@ export function VideoStoryCreator() {
                 {scenes.map((scene, index) => {
                   const fieldErrorKey = `scenes.${index}.prompt`
                   const hasError = fieldErrors[fieldErrorKey]
-                  
+
                   return (
                     <div key={scene.id} className="relative">
                       <div className="flex items-start gap-2">
                         <div className="flex-1 space-y-1">
                           <div className="flex items-center justify-between">
-                            <Label 
-                              htmlFor={`scene-${scene.id}`} 
+                            <Label
+                              htmlFor={`scene-${scene.id}`}
                               className="text-xs text-muted-foreground"
                             >
                               Scene {index + 1}
@@ -9338,9 +9444,9 @@ export function VideoStoryCreator() {
             )}
 
             {/* Submit Button */}
-            <Button 
-              type="submit" 
-              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())} 
+            <Button
+              type="submit"
+              disabled={isPending || isGenerating || !videoTitle.trim() || scenes.some(s => !s.prompt.trim())}
               className="w-full bg-violet-600 hover:bg-violet-700 text-white gap-2"
             >
               {isPending || isGenerating ? (
@@ -9404,11 +9510,11 @@ export function VideoStoryCreator() {
                   <Label className="text-sm font-medium">Generated Videos (AI):</Label>
                   <div className="space-y-2">
                     {generatedScenes.map((sceneResult) => (
-                      <div 
+                      <div
                         key={sceneResult.sceneNumber}
                         className={`p-3 rounded-lg text-sm ${
-                          sceneResult.status === 'success' 
-                            ? 'bg-green-50 border border-green-200' 
+                          sceneResult.status === 'success'
+                            ? 'bg-green-50 border border-green-200'
                             : 'bg-red-50 border border-red-200'
                         }`}
                       >
@@ -9456,7 +9562,7 @@ export function VideoStoryCreator() {
                       </div>
                     ))}
                   </div>
-                  
+
                   {/* Download all button */}
                   {generatedScenes.filter(s => s.status === 'success').length > 1 && (
                     <Button
@@ -9516,7 +9622,7 @@ export function VideoStoryCreator() {
 
 Perfect! Let me create a summary document of the implementation:
 
-```markdown
+````markdown
 # Video Story API Integration & GCP Upload
 
 This document describes the integration of fal.ai video generation API with GCP bucket upload for the create-video-story feature.
@@ -9534,6 +9640,7 @@ The create-video-story page now generates real AI videos using the fal.ai API, a
 #### Key Functions
 
 ##### `generateVideoStory(input: CreateVideoStoryInput)`
+
 Main function that orchestrates the entire video story generation process:
 
 1. **Authentication** - Verifies user with Clerk
@@ -9578,8 +9685,10 @@ Main function that orchestrates the entire video story generation process:
    - Request ID from fal.ai
    - Status (success/error)
 ```
+````
 
 ##### `regenerateScene()`
+
 Utility function for regenerating individual failed scenes without re-running the entire story.
 
 ### 2. GCP Upload Integration
@@ -9587,6 +9696,7 @@ Utility function for regenerating individual failed scenes without re-running th
 **File**: `src/lib/actions/gcp-upload.ts` (existing)
 
 The existing `uploadGeneratedVideoToGCP()` function handles:
+
 - Downloading video from fal.ai URL
 - Uploading to GCP bucket with metadata
 - Making file publicly accessible
@@ -9598,24 +9708,30 @@ The existing `uploadGeneratedVideoToGCP()` function handles:
 **File**: `src/components/video-story-creator.tsx`
 
 #### State Management
+
 ```typescript
-const [generatedScenes, setGeneratedScenes] = useState<SceneGenerationResult[]>([])
-const [generationComplete, setGenerationComplete] = useState(false)
+const [generatedScenes, setGeneratedScenes] = useState<SceneGenerationResult[]>(
+	[]
+);
+const [generationComplete, setGenerationComplete] = useState(false);
 ```
 
 #### User Flow
 
 1. **User Input**
+
    - Video title
    - 3-20 scene prompts
    - Settings (aspect ratio, resolution, audio)
 
 2. **Generate Button Click**
+
    - Shows Remotion preview immediately
    - Calls `generateVideoStory()` server action
    - Shows loading indicator
 
 3. **During Generation**
+
    - Remotion preview plays (conceptual animation)
    - Progress indicator shows status
    - Each scene processes sequentially
@@ -9629,13 +9745,13 @@ const [generationComplete, setGenerationComplete] = useState(false)
 #### Generated Videos Display
 
 Each generated scene shows:
+
 - ✅ **Success State**
   - Green checkmark icon
   - Scene number and duration
   - Prompt text
   - "Uploaded to cloud storage" badge
   - Individual download button
-  
 - ❌ **Error State**
   - Red X icon
   - Error message
@@ -9644,38 +9760,43 @@ Each generated scene shows:
 #### Download Functionality
 
 **Individual Download**
+
 ```typescript
-<Button onClick={() => {
-  const link = document.createElement('a');
-  link.href = sceneResult.gcpUrl!;
-  link.download = `scene-${sceneResult.sceneNumber}.mp4`;
-  link.click();
-}}>
-  Download
+<Button
+	onClick={() => {
+		const link = document.createElement("a");
+		link.href = sceneResult.gcpUrl!;
+		link.download = `scene-${sceneResult.sceneNumber}.mp4`;
+		link.click();
+	}}>
+	Download
 </Button>
 ```
 
 **Bulk Download**
+
 ```typescript
-<Button onClick={() => {
-  generatedScenes
-    .filter(s => s.status === 'success' && s.gcpUrl)
-    .forEach((scene, index) => {
-      setTimeout(() => {
-        const link = document.createElement('a');
-        link.href = scene.gcpUrl!;
-        link.download = `${videoTitle}-scene-${scene.sceneNumber}.mp4`;
-        link.click();
-      }, index * 500); // Stagger downloads by 500ms
-    });
-}}>
-  Download All Scenes
+<Button
+	onClick={() => {
+		generatedScenes
+			.filter((s) => s.status === "success" && s.gcpUrl)
+			.forEach((scene, index) => {
+				setTimeout(() => {
+					const link = document.createElement("a");
+					link.href = scene.gcpUrl!;
+					link.download = `${videoTitle}-scene-${scene.sceneNumber}.mp4`;
+					link.click();
+				}, index * 500); // Stagger downloads by 500ms
+			});
+	}}>
+	Download All Scenes
 </Button>
 ```
 
 ## Features Implemented
 
 ### ✅ API Integration
+
 - fal.ai text-to-video API (`fal-ai/veo3/fast`)
 - Scene-by-scene video generation
 - Configurable settings (aspect ratio, resolution, audio)
@@ -9683,6 +9804,7 @@ Each generated scene shows:
 - Request tracking with fal.ai request IDs
 
 ### ✅ GCP Bucket Upload
+
 - Automatic upload after generation
 - User-specific folder structure: `videos/{userId}/`
 - Public URLs for direct access
@@ -9690,6 +9812,7 @@ Each generated scene shows:
 - Timestamp-based naming for uniqueness
 
 ### ✅ MongoDB Integration
+
 - Video metadata storage
 - AI generation settings
 - Scene information
@@ -9697,6 +9820,7 @@ Each generated scene shows:
 - Dashboard integration (auto-revalidation)
 
 ### ✅ Download Functionality
+
 - Individual scene downloads
 - Bulk download all scenes
 - Staggered downloads to prevent browser issues
@@ -9704,6 +9828,7 @@ Each generated scene shows:
 - Direct GCP URL access
 
 ### ✅ User Experience
+
 - Remotion preview (conceptual visualization)
 - Real-time progress indicators
 - Success/error feedback per scene
@@ -9766,19 +9891,21 @@ src/
 **Endpoint**: `fal-ai/veo3/fast`
 
 **Input Parameters**:
+
 ```typescript
 {
-  prompt: string;              // Scene description
-  aspect_ratio: "16:9" | "9:16" | "1:1";
-  duration: "8s";              // Fixed for consistency
-  resolution: "720p" | "1080p";
-  generate_audio: boolean;
-  enhance_prompt: true;        // AI prompt enhancement
-  auto_fix: true;              // Automatic fixes
+	prompt: string; // Scene description
+	aspect_ratio: "16:9" | "9:16" | "1:1";
+	duration: "8s"; // Fixed for consistency
+	resolution: "720p" | "1080p";
+	generate_audio: boolean;
+	enhance_prompt: true; // AI prompt enhancement
+	auto_fix: true; // Automatic fixes
 }
 ```
 
 **Output**:
+
 ```typescript
 {
   data: {
@@ -9796,6 +9923,7 @@ src/
 ### GCP Storage
 
 **Bucket Structure**:
+
 ```
 {BUCKET_NAME}/
 └── videos/
@@ -9807,6 +9935,7 @@ src/
 ```
 
 **File Metadata**:
+
 - Original fal.ai URL
 - User ID
 - Upload timestamp
@@ -9815,6 +9944,7 @@ src/
 - Scene information
 
 **Public URLs**:
+
 ```
 https://storage.googleapis.com/{BUCKET_NAME}/videos/{userId}/{filename}
 ```
@@ -9838,7 +9968,7 @@ Generated videos are saved with the following metadata:
   fileSize: number,
   contentType: string,
   position: number,
-  
+
   // AI Generation Metadata
   aiGenerated: true,
   generationType: "text-to-video",
@@ -9852,7 +9982,7 @@ Generated videos are saved with the following metadata:
   originalVideoUrl: string,    // fal.ai URL
   requestId: string,           // fal.ai request ID
   duration: 8,
-  
+
   createdAt: Date,
   updatedAt: Date,
 }
@@ -9861,18 +9991,21 @@ Generated videos are saved with the following metadata:
 ## Error Handling
 
 ### Scene-Level Errors
+
 - Individual scene failures don't stop the entire process
 - Failed scenes are marked with error status
 - Error messages displayed to user
 - User can regenerate failed scenes (future enhancement)
 
 ### API Errors
+
 - Invalid API key → Clear error message
 - Rate limits → Retry suggestion
 - Quota exceeded → Check balance message
 - Network errors → Connection check prompt
 
 ### Upload Errors
+
 - GCP upload failures logged but don't fail generation
 - Videos still accessible via fal.ai URL (temporary)
 - Retry mechanism can be implemented
@@ -9880,18 +10013,21 @@ Generated videos are saved with the following metadata:
 ## Performance Considerations
 
 ### Generation Time
+
 - **Per Scene**: ~30-60 seconds (fal.ai processing)
 - **3 Scenes**: ~2-3 minutes
 - **10 Scenes**: ~5-10 minutes
 - **20 Scenes**: ~10-20 minutes
 
 ### Optimization
+
 - Sequential processing (to manage API rate limits)
 - Progress indicators for user feedback
 - Immediate Remotion preview (no waiting)
 - Async upload during generation
 
 ### Browser Considerations
+
 - Staggered downloads prevent browser blocking
 - 500ms delay between bulk downloads
 - Download limit handled by browser settings
@@ -9936,23 +10072,27 @@ MONGODB_URI=mongodb+srv://...
 ### User Workflow
 
 1. **Navigate to Create Video Story**
+
    ```
    /create-video-story
    ```
 
 2. **Fill Form**
+
    - Title: "A Day in Nature"
    - Scene 1: "Sunrise over mountains with birds flying"
    - Scene 2: "A deer drinking from a crystal clear lake"
    - Scene 3: "Sunset with golden light through trees"
 
 3. **Click Generate**
+
    - Remotion preview shows immediately
    - API generates 3 videos (8 seconds each)
    - Each video uploads to GCP
    - Download buttons appear
 
 4. **Download Videos**
+
    - Individual: Click download on each scene
    - Bulk: Click "Download All Scenes (3 videos)"
 
@@ -9967,21 +10107,25 @@ MONGODB_URI=mongodb+srv://...
 ### Potential Improvements
 
 1. **Scene Regeneration**
+
    - Retry individual failed scenes
    - Different prompts for same scene
    - A/B testing variations
 
 2. **Video Compilation**
+
    - Stitch all scenes into single video
    - Add transitions between scenes
    - Export complete story as one file
 
 3. **Progress Tracking**
+
    - Real-time scene generation updates
    - WebSocket for live progress
    - Queue position information
 
 4. **Advanced Settings**
+
    - Custom duration per scene
    - Scene-specific aspect ratios
    - Transition effects
@@ -9996,23 +10140,29 @@ MONGODB_URI=mongodb+srv://...
 ### Common Issues
 
 **Issue**: "API configuration is missing"
+
 - **Solution**: Check `FAL_KEY` environment variable
 
 **Issue**: "Unauthorized"
+
 - **Solution**: User not signed in, redirect to homepage
 
 **Issue**: Scene generation fails
+
 - **Solution**: Check API quota, rate limits, or network
 
 **Issue**: GCP upload fails
+
 - **Solution**: Verify GCP credentials and bucket permissions
 
 **Issue**: Download button not working
+
 - **Solution**: Check browser popup blocker settings
 
 ## Summary
 
 The video story API integration provides:
+
 - ✅ **Real AI Video Generation** using fal.ai
 - ✅ **Automatic GCP Upload** for persistent storage
 - ✅ **MongoDB Integration** for metadata tracking
@@ -10021,6 +10171,7 @@ The video story API integration provides:
 - ✅ **Remotion Preview** for immediate visual feedback
 
 The implementation is production-ready and handles:
+
 - Multiple scenes (3-20)
 - Error recovery
 - Progress tracking
@@ -10031,7 +10182,7 @@ The implementation is production-ready and handles:
 
 Users can now generate complete video stories with AI and download each scene individually or all at once! 🎬✨
 
-```
+````
 
 Perfect! I've successfully implemented API video generation with GCP upload and download functionality. Here's a comprehensive summary:
 
@@ -10070,16 +10221,18 @@ Enhanced UI with:
 3. Upload to GCP: videos/{userId}/{timestamp}-{title}.mp4
 4. Save to MongoDB with metadata
 5. Return GCP public URL
-```
+````
 
 #### Download Functionality
 
 **Individual Scene Download**
+
 - Each successful scene has its own download button
 - Downloads directly from GCP bucket
 - Custom filename: `scene-{number}.mp4`
 
 **Bulk Download All Scenes**
+
 - One-click download of all successful scenes
 - Staggered by 500ms to prevent browser blocking
 - Custom filenames: `{videoTitle}-scene-{number}.mp4`
@@ -10087,20 +10240,24 @@ Enhanced UI with:
 ### 📊 Complete User Flow
 
 1. **User fills form**
+
    - Video title + 3-20 scene prompts
    - Settings (aspect ratio, resolution, audio)
 
 2. **Clicks "Generate Video Story"**
+
    - Remotion preview appears immediately
    - API calls start in background
    - Progress indicator shows status
 
 3. **During generation** (per scene ~30-60s)
+
    - "Generating videos with AI..." message
    - Progress bar updates
    - Remotion preview plays
 
 4. **After generation**
+
    - ✅ "All scenes generated and uploaded successfully!"
    - Generated videos list appears
    - Each scene shows:
@@ -10117,6 +10274,7 @@ Enhanced UI with:
 ### 🗂️ File Organization
 
 **GCP Bucket Structure**:
+
 ```
 {BUCKET_NAME}/
 └── videos/
@@ -10127,6 +10285,7 @@ Enhanced UI with:
 ```
 
 **MongoDB Storage**:
+
 - Video metadata with AI generation settings
 - Scene information and prompts
 - GCP URLs and file paths
@@ -10136,16 +10295,19 @@ Enhanced UI with:
 ### 💡 Technical Highlights
 
 #### Dual Preview System
+
 1. **Remotion Preview** - Shows immediately, conceptual animation
 2. **Generated Videos** - Real AI videos available for download
 
 #### Error Resilience
+
 - Individual scene failures don't stop the entire process
 - Failed scenes show error message
 - Successful scenes still downloadable
 - User can retry later (regenerateScene function ready)
 
 #### Performance Optimization
+
 - Sequential scene generation (manages API rate limits)
 - Async GCP upload during generation
 - Staggered bulk downloads
@@ -10154,6 +10316,7 @@ Enhanced UI with:
 ### 🎨 UI States
 
 **Before Generation**
+
 ```
 📝 Form inputs
 ⚙️ Settings
@@ -10161,6 +10324,7 @@ Enhanced UI with:
 ```
 
 **During Generation**
+
 ```
 🔄 Loading spinner
 📊 Progress bar: "Generating videos with AI..."
@@ -10168,6 +10332,7 @@ Enhanced UI with:
 ```
 
 **After Generation**
+
 ```
 ✅ "All scenes generated and uploaded successfully!"
 🎥 Remotion preview (interactive)
@@ -10194,6 +10359,7 @@ src/components/video-story-creator.tsx     ✨ UPDATED
 ### 🚀 Ready to Use!
 
 The implementation is **production-ready** with:
+
 - ✅ Real fal.ai API integration
 - ✅ Automatic GCP bucket upload
 - ✅ MongoDB metadata storage
@@ -10276,4 +10442,3 @@ VIDEO_STORY_API_INTEGRATION.md             ✨ NEW (Documentation)
 ```plaintext
 src/components/video-story-creator.tsx     ✨ UPDATED
 ```
-

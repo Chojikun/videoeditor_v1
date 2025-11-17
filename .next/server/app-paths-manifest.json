@@ -1,4 +1,8 @@
 {
-  "/dashboard/page": "app/dashboard/page.js",
-  "/pricing/page": "app/pricing/page.js"
+  "/ai-generate/text-to-image/page": "app/ai-generate/text-to-image/page.js",
+  "/ai-generate/storytelling/page": "app/ai-generate/storytelling/page.js",
+  "/ai-generate/image-to-video/page": "app/ai-generate/image-to-video/page.js",
+  "/page": "app/page.js",
+  "/pricing/page": "app/pricing/page.js",
+  "/ai-generate/video-story/page": "app/ai-generate/video-story/page.js"
 }

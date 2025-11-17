@@ -47,10 +47,46 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
 }
 
 
-// Validate ../../src/app/create-video-story/page.tsx
+// Validate ../../src/app/ai-generate/image-to-video/page.tsx
 {
-  type __IsExpected<Specific extends AppPageConfig<"/create-video-story">> = Specific
-  const handler = {} as typeof import("../../src/app/create-video-story/page.js")
+  type __IsExpected<Specific extends AppPageConfig<"/ai-generate/image-to-video">> = Specific
+  const handler = {} as typeof import("../../src/app/ai-generate/image-to-video/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../src/app/ai-generate/storytelling/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/ai-generate/storytelling">> = Specific
+  const handler = {} as typeof import("../../src/app/ai-generate/storytelling/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../src/app/ai-generate/text-to-image/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/ai-generate/text-to-image">> = Specific
+  const handler = {} as typeof import("../../src/app/ai-generate/text-to-image/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../src/app/ai-generate/text-to-video/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/ai-generate/text-to-video">> = Specific
+  const handler = {} as typeof import("../../src/app/ai-generate/text-to-video/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../src/app/ai-generate/video-story/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/ai-generate/video-story">> = Specific
+  const handler = {} as typeof import("../../src/app/ai-generate/video-story/page.js")
   type __Check = __IsExpected<typeof handler>
   // @ts-ignore
   type __Unused = __Check
@@ -155,6 +191,15 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
   type __Unused = __Check
 }
 
+// Validate ../../src/app/pricing-new/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/pricing-new">> = Specific
+  const handler = {} as typeof import("../../src/app/pricing-new/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
 // Validate ../../src/app/pricing/page.tsx
 {
   type __IsExpected<Specific extends AppPageConfig<"/pricing">> = Specific
@@ -173,28 +218,10 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
   type __Unused = __Check
 }
 
-// Validate ../../src/app/storytelling/page.tsx
-{
-  type __IsExpected<Specific extends AppPageConfig<"/storytelling">> = Specific
-  const handler = {} as typeof import("../../src/app/storytelling/page.js")
-  type __Check = __IsExpected<typeof handler>
-  // @ts-ignore
-  type __Unused = __Check
-}
-
 // Validate ../../src/app/test-upload/page.tsx
 {
   type __IsExpected<Specific extends AppPageConfig<"/test-upload">> = Specific
   const handler = {} as typeof import("../../src/app/test-upload/page.js")
-  type __Check = __IsExpected<typeof handler>
-  // @ts-ignore
-  type __Unused = __Check
-}
-
-// Validate ../../src/app/text-to-image/page.tsx
-{
-  type __IsExpected<Specific extends AppPageConfig<"/text-to-image">> = Specific
-  const handler = {} as typeof import("../../src/app/text-to-image/page.js")
   type __Check = __IsExpected<typeof handler>
   // @ts-ignore
   type __Unused = __Check
