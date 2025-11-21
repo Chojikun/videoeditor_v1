@@ -9,12 +9,6 @@ import { BackgroundRippleEffect } from "@/components/ui/background-ripple-effect
 import { HoverBorderGradient } from "@/components/ui/hover-border-gradient";
 
 export default async function ImageToVideoPage() {
-	const { userId } = await auth();
-
-	if (!userId) {
-		redirect("/");
-	}
-
 	return (
 		<div className="">
 			{/* Header */}

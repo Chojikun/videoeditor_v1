@@ -10,12 +10,6 @@ import { HoverBorderGradient } from "@/components/ui/hover-border-gradient";
 import { AppRouting } from "@/constanta/app_routing";
 
 export default async function VideoStoryPage() {
-	const { userId } = await auth();
-
-	if (!userId) {
-		redirect("/");
-	}
-
 	return (
 		<div className="space-y-8">
 			{/* Main Content */}

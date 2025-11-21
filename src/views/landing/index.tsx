@@ -1,29 +1,8 @@
-import { auth } from "@clerk/nextjs/server";
-import { redirect } from "next/navigation";
-import { db } from "@/db";
-import { Video } from "@/db/schema";
 import { FeatureSection } from "./section/feature_section.landing";
 import { HeroSection } from "./section/hero_section.landing";
 import PricingSection from "./section/pricing_section.landing";
 
 export default async function LandingPage() {
-	const { userId } = await auth();
-
-	// const [slideText, setSlideText] = useState<string>("");
-
-	if (!userId) {
-		redirect("/sign-in");
-	}
-
-	// Connect to database
-	await db();
-
-	// Fetch all user videos using Mongoose
-	const userVideos = await Video.find({ userId })
-		.sort({ updatedAt: -1 }) // Sort by updatedAt descending
-		.lean() // Convert to plain JavaScript objects for better performance
-		.exec();
-
 	return (
 		<div className="">
 			{/* Quick Navigation */}

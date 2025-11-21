@@ -5,12 +5,6 @@ import { BackgroundRippleEffect } from "@/components/ui/background-ripple-effect
 import { HoverBorderGradient } from "@/components/ui/hover-border-gradient";
 
 export default async function StorytellingPage() {
-	const { userId } = await auth();
-
-	if (!userId) {
-		redirect("/");
-	}
-
 	return (
 		<div className="min-h-screen bg-background">
 			<div className="">

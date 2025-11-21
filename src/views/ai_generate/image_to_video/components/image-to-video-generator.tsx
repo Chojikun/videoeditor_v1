@@ -246,7 +246,7 @@ export function ImageToVideoGenerator() {
 							</Label>
 
 							<div className="space-y-2">
-								<input
+								{/* <input
 									ref={fileInputRef}
 									id="image"
 									type="file"
@@ -264,7 +264,7 @@ export function ImageToVideoGenerator() {
 									className="w-full gap-2">
 									<UploadIcon className="h-4 w-4" />
 									Choose Image File
-								</Button>
+								</Button> */}
 
 								<div className="w-full max-w-4xl mx-auto min-h-96 border border-dashed bg-white dark:bg-black border-neutral-200 dark:border-neutral-800 rounded-lg">
 									<FileUpload onChange={handleFileUpload} />

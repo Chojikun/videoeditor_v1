@@ -1,6 +1,6 @@
 /**
  * Protected Route Component
- * 
+ *
  * Wrapper component for protecting entire pages/routes based on feature access.
  * Shows upgrade prompt if user doesn't have access.
  */
@@ -12,26 +12,26 @@ import { checkRouteAccessWithDetails } from "@/lib/feature-access";
 import { PLANS, type Feature } from "@/lib/billing-constants";
 
 interface ProtectedRouteProps {
-  route: string;
-  children: React.ReactNode;
-  redirectOnDenied?: boolean;
-  redirectPath?: string;
-  featureName?: string;
-  featureDescription?: string;
+	route: string;
+	children: React.ReactNode;
+	redirectOnDenied?: boolean;
+	redirectPath?: string;
+	featureName?: string;
+	featureDescription?: string;
 }
 
 /**
  * Protected Route Server Component
- * 
+ *
  * Use this to wrap entire pages that require specific feature access.
  * Will show upgrade prompt if access is denied.
- * 
+ *
  * @example
  * ```tsx
  * export default async function VideoGenerationPage() {
  *   return (
- *     <ProtectedRoute 
- *       route="/generate" 
+ *     <ProtectedRoute
+ *       route="/generate"
  *       featureName="AI Video Generation"
  *       featureDescription="Generate videos from text using AI"
  *     >
@@ -41,77 +41,82 @@ interface ProtectedRouteProps {
  * }
  * ```
  */
-export async function ProtectedRoute({ 
-  route, 
-  children, 
-  redirectOnDenied = false,
-  redirectPath = "/pricing",
-  featureName,
-  featureDescription 
+export async function ProtectedRoute({
+	route,
+	children,
+	redirectOnDenied = false,
+	redirectPath = "/pricing",
+	featureName,
+	featureDescription,
 }: ProtectedRouteProps) {
-  const accessResult = await checkRouteAccessWithDetails(route);
+	const accessResult = await checkRouteAccessWithDetails(route);
 
-  // If user has access, render the children
-  if (accessResult.hasAccess) {
-    return <>{children}</>;
-  }
+	// console.log("ProtectedRoute accessResult:", accessResult);
 
-  // If configured to redirect, do so
-  if (redirectOnDenied) {
-    redirect(redirectPath);
-  }
+	// If user has access, render the children
+	if (accessResult.hasAccess) {
+		return <>{children}</>;
+	}
 
-  // Otherwise, show upgrade prompt
-  return (
-    <div className="container mx-auto p-6 max-w-4xl">
-      <div className="space-y-6">
-        {/* Page Header */}
-        <div className="text-center space-y-2">
-          <h1 className="text-3xl font-bold tracking-tight">
-            {featureName || "Premium Feature"}
-          </h1>
-          <p className="text-muted-foreground">
-            {featureDescription || "This feature requires a premium subscription."}
-          </p>
-        </div>
+	// If configured to redirect, do so
+	if (redirectOnDenied) {
+		redirect(redirectPath);
+	}
 
-        {/* Access Denied Banner */}
-        <LockedFeatureBanner
-          featureName={featureName || "This Feature"}
-          requiredPlan={accessResult.requiredPlan || PLANS.BASIC}
-          currentPlan={accessResult.currentPlan}
-          description={accessResult.message}
-        />
+	// Otherwise, show upgrade prompt
+	return (
+		<div className="container mx-auto p-6 max-w-4xl">
+			<div className="space-y-6">
+				{/* Page Header */}
+				<div className="text-center space-y-2">
+					<h1 className="text-3xl font-bold tracking-tight">
+						{featureName || "Premium Feature"}
+					</h1>
+					<p className="text-muted-foreground">
+						{featureDescription ||
+							"This feature requires a premium subscription."}
+					</p>
+				</div>
 
-        {/* Upgrade Prompt */}
-        <UpgradePromptCard
-          currentPlan={accessResult.currentPlan}
-          recommendedPlan={accessResult.requiredPlan || PLANS.BASIC}
-          reason={`Upgrade to unlock ${featureName || "this feature"} and more.`}
-        />
+				{/* Access Denied Banner */}
+				<LockedFeatureBanner
+					featureName={featureName || "This Feature"}
+					requiredPlan={accessResult.requiredPlan || PLANS.BASIC}
+					currentPlan={accessResult.currentPlan}
+					description={accessResult.message}
+				/>
 
-        {/* Feature Preview (optional) */}
-        <Card className="opacity-60">
-          <CardHeader>
-            <CardTitle>Feature Preview</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4 blur-sm select-none pointer-events-none">
-              {children}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
+				{/* Upgrade Prompt */}
+				<UpgradePromptCard
+					currentPlan={accessResult.currentPlan}
+					recommendedPlan={accessResult.requiredPlan || PLANS.BASIC}
+					reason={`Upgrade to unlock ${
+						featureName || "this feature"
+					} and more.`}
+				/>
+
+				{/* Feature Preview (optional) */}
+				<Card className="opacity-60">
+					<CardHeader>
+						<CardTitle>Feature Preview</CardTitle>
+					</CardHeader>
+					<CardContent>
+						<div className="space-y-4 blur-sm select-none pointer-events-none">
+							{children}
+						</div>
+					</CardContent>
+				</Card>
+			</div>
+		</div>
+	);
 }
 
 /**
  * Protected Feature Section
- * 
+ *
  * Wrapper for sections within a page that require specific feature access.
  * Shows inline upgrade prompt if access is denied.
- * 
+ *
  * @example
  * ```tsx
  * <ProtectedFeatureSection
@@ -123,39 +128,40 @@ export async function ProtectedRoute({
  * ```
  */
 interface ProtectedFeatureSectionProps {
-  feature: Feature;
-  featureName: string;
-  children: React.ReactNode;
-  showPreview?: boolean;
+	feature: Feature;
+	featureName: string;
+	children: React.ReactNode;
+	showPreview?: boolean;
 }
 
-export async function ProtectedFeatureSection({ 
-  feature, 
-  featureName, 
-  children,
-  showPreview = false 
+export async function ProtectedFeatureSection({
+	feature,
+	featureName,
+	children,
+	showPreview = false,
 }: ProtectedFeatureSectionProps) {
-  const { checkFeatureAccessWithDetails } = await import("@/lib/feature-access");
-  const accessResult = await checkFeatureAccessWithDetails(feature);
+	const { checkFeatureAccessWithDetails } = await import(
+		"@/lib/feature-access"
+	);
+	const accessResult = await checkFeatureAccessWithDetails(feature);
 
-  if (accessResult.hasAccess) {
-    return <>{children}</>;
-  }
+	if (accessResult.hasAccess) {
+		return <>{children}</>;
+	}
 
-  return (
-    <div className="space-y-4">
-      <LockedFeatureBanner
-        featureName={featureName}
-        requiredPlan={accessResult.requiredPlan || PLANS.BASIC}
-        currentPlan={accessResult.currentPlan}
-        description={accessResult.message}
-      />
-      {showPreview && (
-        <div className="opacity-50 blur-sm select-none pointer-events-none">
-          {children}
-        </div>
-      )}
-    </div>
-  );
+	return (
+		<div className="space-y-4">
+			<LockedFeatureBanner
+				featureName={featureName}
+				requiredPlan={accessResult.requiredPlan || PLANS.BASIC}
+				currentPlan={accessResult.currentPlan}
+				description={accessResult.message}
+			/>
+			{showPreview && (
+				<div className="opacity-50 blur-sm select-none pointer-events-none">
+					{children}
+				</div>
+			)}
+		</div>
+	);
 }
-

@@ -1,18 +1,17 @@
-import { auth } from "@clerk/nextjs/server";
-import { redirect } from "next/navigation";
 import ImageToVideoPage from "@/views/ai_generate/image_to_video";
 import { ProtectedRoute } from "@/components/billing/protected-route";
+import { AppRouting } from "@/constanta/app_routing";
 
 export default async function ImageToVideo() {
-	const { userId } = await auth();
+	// const { userId } = await auth();
 
-	if (!userId) {
-		redirect("/");
-	}
+	// if (!userId) {
+	// 	redirect("/");
+	// }
 
 	return (
 		<ProtectedRoute
-			route="/image-to-video"
+			route={AppRouting.AI_GENERATE.IMAGE_TO_VIDEO}
 			featureName="AI Image-to-Video Generation"
 			featureDescription="Animate your images into stunning videos using AI. Available on Basic plan and above.">
 			<ImageToVideoPage />
