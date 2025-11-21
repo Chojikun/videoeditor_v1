@@ -6,35 +6,20 @@
       "static/css/app/layout.css",
       "static/chunks/app/layout.js"
     ],
-    "/ai-generate/video-story/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/ai-generate/video-story/page.js"
-    ],
     "/ai-generate/storytelling/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/ai-generate/storytelling/page.js"
     ],
-    "/page": [
+    "/ai-generate/video-story/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/page.js"
+      "static/chunks/app/ai-generate/video-story/page.js"
     ],
     "/ai-generate/image-to-video/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/ai-generate/image-to-video/page.js"
-    ],
-    "/ai-generate/text-to-video/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/ai-generate/text-to-video/page.js"
-    ],
-    "/ai-generate/text-to-image/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/ai-generate/text-to-image/page.js"
     ]
   }
 }

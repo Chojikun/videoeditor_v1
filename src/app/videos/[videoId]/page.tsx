@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { getVideoById } from "@/lib/actions/video-actions";
 import { VideoEditorClient } from "@/components/video/video-editor-client";
+import { canAccessFullVideoEditor } from "@/lib/feature-access";
 
 interface VideoDetailPageProps {
   params: {
@@ -30,6 +31,10 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
     redirect("/");
   }
 
+  // Check if user has full video editor access (Growth+ plans)
+  const hasFullEditorAccess = await canAccessFullVideoEditor();
+
+  // getVideoById now returns serialized data (SerializedVideo type)
   let video;
   try {
     video = await getVideoById(params.videoId);
@@ -203,8 +208,7 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
       <Separator />
 
       {/* Video Editor */}
-      {/* @ts-expect-error - MongoDB FlattenMaps type incompatibility */}
-      <VideoEditorClient video={video} />
+      <VideoEditorClient video={video} hasFullEditorAccess={hasFullEditorAccess} />
     </div>
   );
 }

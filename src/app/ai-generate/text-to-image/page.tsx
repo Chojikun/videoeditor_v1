@@ -1,6 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import TextToImagePage from "@/views/ai_generate/text_to_image";
+import { ProtectedRoute } from "@/components/billing/protected-route";
 
 export default async function TextToImage() {
 	const { userId } = await auth();
@@ -9,5 +10,12 @@ export default async function TextToImage() {
 		redirect("/");
 	}
 
-	return <TextToImagePage />;
+	return (
+		<ProtectedRoute
+			route="/text-to-image"
+			featureName="Text-to-Image Generation"
+			featureDescription="Create stunning images from text descriptions using AI. Available on all plans including Free.">
+			<TextToImagePage />
+		</ProtectedRoute>
+	);
 }

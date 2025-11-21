@@ -17,6 +17,9 @@ export function SimpleStoryForm() {
 	const [story, setStory] = useState<string | null>(null);
 	const [isCopied, setIsCopied] = useState(false);
 	const [validator, forceUpdate] = useSimpleReactValidator();
+	const [form, setForm] = useState<SimpleStoryInput>({
+		prompt: "",
+	});
 
 	function handleSubmit(formData: FormData) {
 		if (validator.allValid()) {
@@ -143,12 +146,16 @@ export function SimpleStoryForm() {
 						required
 						disabled={isPending}
 						className="min-h-[160px] mt-2"
+						value={form.prompt}
+						onChange={(e) => setForm({ ...form, prompt: e.target.value })}
 					/>
 					{validator.message(
 						"prompt",
-						(document.getElementById("prompt") as HTMLInputElement)?.value,
+						form.prompt,
 						"required|min:20|max:1000",
-						{ className: "text-red-600 text-sm mt-1" }
+						{
+							className: "text-red-600 text-sm mt-1",
+						}
 					)}
 					<p className="text-xs text-muted-foreground mt-2">
 						Describe the story you want AI to generate. Be as detailed or simple

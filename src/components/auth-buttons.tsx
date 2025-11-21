@@ -30,6 +30,7 @@ export function AuthButtons({
           <DialogContent className="sm:max-w-md">
             <DialogTitle className="sr-only">Sign In</DialogTitle>
             <SignIn 
+              routing="hash"
               forceRedirectUrl="/dashboard"
               signUpForceRedirectUrl="/dashboard"
               appearance={{
@@ -63,6 +64,7 @@ export function AuthButtons({
           <DialogContent className="sm:max-w-md">
             <DialogTitle className="sr-only">Sign Up</DialogTitle>
             <SignUp 
+              routing="hash"
               forceRedirectUrl="/dashboard"
               signInForceRedirectUrl="/dashboard"
               appearance={{
@@ -105,6 +107,7 @@ export function HeaderAuthButtons({ className }: HeaderAuthButtonsProps) {
         <DialogContent className="sm:max-w-md">
           <DialogTitle className="sr-only">Sign In</DialogTitle>
           <SignIn 
+            routing="hash"
             forceRedirectUrl="/dashboard"
             signUpForceRedirectUrl="/dashboard"
             appearance={{
@@ -136,6 +139,7 @@ export function HeaderAuthButtons({ className }: HeaderAuthButtonsProps) {
         <DialogContent className="sm:max-w-md">
           <DialogTitle className="sr-only">Sign Up</DialogTitle>
           <SignUp 
+            routing="hash"
             forceRedirectUrl="/dashboard"
             signInForceRedirectUrl="/dashboard"
             appearance={{

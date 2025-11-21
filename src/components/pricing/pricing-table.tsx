@@ -1,12 +1,15 @@
 "use client";
 
+import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Check, Sparkles, Zap, Rocket, Star } from "lucide-react";
+import { Check, Sparkles, Zap, Rocket, Star, Loader2 } from "lucide-react";
 import { PLANS } from "@/lib/billing-constants";
 import Link from "next/link";
+import { updateSubscription } from "@/lib/actions/subscription-actions";
+import { useRouter } from "next/navigation";
 
 interface PricingTableProps {
   userId: string | null;
@@ -34,25 +37,61 @@ interface PlanConfig {
 }
 
 export function PricingTable({ userId }: PricingTableProps) {
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [upgradingPlan, setUpgradingPlan] = useState<string | null>(null);
+  const router = useRouter();
+
+  // Handle subscription upgrade
+  const handleUpgrade = (planId: string) => {
+    if (!userId) {
+      // Redirect to sign-in if not authenticated
+      router.push("/");
+      return;
+    }
+
+    setError(null);
+    setUpgradingPlan(planId);
+
+    startTransition(async () => {
+      try {
+        const result = await updateSubscription({ plan: planId });
+
+        if (result.success) {
+          // Success - redirect to dashboard
+          router.push("/dashboard");
+        } else {
+          setError(result.error || "Failed to update subscription");
+          setUpgradingPlan(null);
+        }
+      } catch (error) {
+        console.error("Upgrade error:", error);
+        setError("An unexpected error occurred. Please try again.");
+        setUpgradingPlan(null);
+      }
+    });
+  };
+  
   // const [billingInterval, setBillingInterval] = useState<"monthly" | "yearly">("monthly");
 
   const plans: PlanConfig[] = [
     {
       id: PLANS.FREE,
       name: "Free",
-      description: "Perfect for getting started",
+      description: "Entry point with limited features",
       price: "$0",
-      priceDetail: "forever",
+      priceDetail: "per month",
       icon: <Sparkles className="w-5 h-5" />,
       features: [
-        { text: "3 video lists maximum", included: true },
-        { text: "20 AI credits/month", included: true },
-        { text: "Trial AI video generation", included: true, highlight: true },
-        { text: "Limited video editor", included: true },
-        { text: "Community support", included: true },
-        { text: "Video upload", included: false },
-        { text: "Schedule upload", included: false },
-        { text: "Unlimited video editor", included: false },
+        { text: "20 AI credits/month for trial", included: true, highlight: true },
+        { text: "AI generated storytelling", included: true },
+        { text: "AI generated text to image", included: true },
+        { text: "AI generated video", included: true },
+        { text: "Trial AI video generation enabled", included: true },
+        { text: "AI generated image to video", included: false },
+        { text: "Upload your own Video and Images", included: false },
+        { text: "Social Media Uploader", included: false },
+        { text: "Scheduler for auto upload", included: false },
       ],
       cta: userId ? "Current Plan" : "Get Started",
       ctaVariant: "outline",
@@ -60,21 +99,22 @@ export function PricingTable({ userId }: PricingTableProps) {
     {
       id: PLANS.BASIC,
       name: "Basic",
-      description: "Essential features for regular users",
+      description: "Entry point for paid features",
       price: "$40",
       priceDetail: "per month",
       icon: <Zap className="w-5 h-5" />,
       badge: "Popular",
       badgeVariant: "default",
       features: [
-        { text: "Unlimited video lists", included: true, highlight: true },
-        { text: "600 AI credits/month", included: true, highlight: true },
-        { text: "AI video generation", included: true, highlight: true },
-        { text: "Video upload", included: true, highlight: true },
-        { text: "Limited video editor", included: true },
-        { text: "Email support", included: true },
-        { text: "Schedule upload", included: false },
-        { text: "Unlimited video editor", included: false },
+        { text: "400 AI credits/month", included: true, highlight: true },
+        { text: "AI generated storytelling", included: true },
+        { text: "AI generated text to image", included: true },
+        { text: "AI generated video", included: true },
+        { text: "AI generated image to video", included: true, highlight: true },
+        { text: "Suitable for individual creators", included: true },
+        { text: "Upload your own Video and Images", included: false },
+        { text: "Social Media Uploader", included: false },
+        { text: "Scheduler for auto upload", included: false },
       ],
       cta: "Upgrade to Basic",
       ctaVariant: "default",
@@ -83,19 +123,20 @@ export function PricingTable({ userId }: PricingTableProps) {
     {
       id: PLANS.GROWTH,
       name: "Growth",
-      description: "Advanced features for growing needs",
+      description: "For growing channels/businesses",
       price: "$90",
       priceDetail: "per month",
       icon: <Rocket className="w-5 h-5" />,
       features: [
-        { text: "Unlimited video lists", included: true },
         { text: "800 AI credits/month", included: true, highlight: true },
-        { text: "AI video generation", included: true },
-        { text: "Video upload", included: true },
-        { text: "Schedule upload", included: true, highlight: true },
-        { text: "Unlimited video editor", included: true, highlight: true },
-        { text: "Priority email support", included: true },
-        { text: "Advanced effects & transitions", included: true, highlight: true },
+        { text: "AI generated storytelling", included: true },
+        { text: "AI generated text to image", included: true },
+        { text: "AI generated video", included: true },
+        { text: "AI generated image to video", included: true },
+        { text: "Upload your own Video and Images", included: true, highlight: true },
+        { text: "More credits (800/month)", included: true },
+        { text: "Social Media Uploader", included: false },
+        { text: "Scheduler for auto upload", included: false },
       ],
       cta: "Upgrade to Growth",
       ctaVariant: "default",
@@ -103,22 +144,21 @@ export function PricingTable({ userId }: PricingTableProps) {
     {
       id: PLANS.PRO,
       name: "Pro",
-      description: "Unlimited access to all features",
+      description: "Suitable for professionals and agencies",
       price: "$120",
       priceDetail: "per month",
       icon: <Star className="w-5 h-5" />,
       badge: "Best Value",
       badgeVariant: "secondary",
       features: [
-        { text: "Everything in Growth", included: true },
         { text: "1000 AI credits/month", included: true, highlight: true },
-        { text: "AI video generation", included: true },
-        { text: "Video upload", included: true },
-        { text: "Schedule upload", included: true },
-        { text: "Unlimited video editor", included: true },
-        { text: "24/7 priority support", included: true, highlight: true },
-        { text: "Priority processing", included: true, highlight: true },
-        { text: "Advanced analytics", included: true, highlight: true },
+        { text: "AI generated storytelling", included: true },
+        { text: "AI generated text to image", included: true },
+        { text: "AI generated video", included: true },
+        { text: "AI generated image to video", included: true },
+        { text: "Upload your own Video and Images", included: true },
+        { text: "Social Media Uploader to YouTube, Instagram and TikTok", included: true, highlight: true },
+        { text: "Scheduler to release automatic upload to YouTube, Instagram and TikTok", included: true, highlight: true },
       ],
       cta: "Upgrade to Pro",
       ctaVariant: "default",
@@ -127,6 +167,13 @@ export function PricingTable({ userId }: PricingTableProps) {
 
   return (
     <div className="space-y-8">
+      {/* Error Message */}
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg text-sm">
+          {error}
+        </div>
+      )}
+
       {/* Billing Toggle (Optional - can be removed if not needed) */}
       {/* <div className="flex justify-center mb-8">
         <div className="inline-flex items-center gap-2 p-1 bg-muted rounded-lg">
@@ -221,16 +268,37 @@ export function PricingTable({ userId }: PricingTableProps) {
 
             <CardFooter>
               {userId ? (
-                <Link href="/dashboard" className="w-full">
+                // Authenticated user - show upgrade button
+                plan.id === PLANS.FREE ? (
+                  <Link href="/dashboard" className="w-full">
+                    <Button 
+                      variant={plan.ctaVariant} 
+                      className="w-full"
+                      size="lg"
+                    >
+                      {plan.cta}
+                    </Button>
+                  </Link>
+                ) : (
                   <Button 
                     variant={plan.ctaVariant} 
                     className="w-full"
                     size="lg"
+                    onClick={() => handleUpgrade(plan.id)}
+                    disabled={isPending}
                   >
-                    {plan.cta}
+                    {isPending && upgradingPlan === plan.id ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Upgrading...
+                      </>
+                    ) : (
+                      plan.cta
+                    )}
                   </Button>
-                </Link>
+                )
               ) : (
+                // Not authenticated - redirect to sign-in
                 <Link href="/" className="w-full">
                   <Button 
                     variant={plan.ctaVariant} 

@@ -92,51 +92,6 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
   type __Unused = __Check
 }
 
-// Validate ../../src/app/dashboard/page.tsx
-{
-  type __IsExpected<Specific extends AppPageConfig<"/dashboard">> = Specific
-  const handler = {} as typeof import("../../src/app/dashboard/page.js")
-  type __Check = __IsExpected<typeof handler>
-  // @ts-ignore
-  type __Unused = __Check
-}
-
-// Validate ../../src/app/dashboard/social-media/connect/instagram/page.tsx
-{
-  type __IsExpected<Specific extends AppPageConfig<"/dashboard/social-media/connect/instagram">> = Specific
-  const handler = {} as typeof import("../../src/app/dashboard/social-media/connect/instagram/page.js")
-  type __Check = __IsExpected<typeof handler>
-  // @ts-ignore
-  type __Unused = __Check
-}
-
-// Validate ../../src/app/dashboard/social-media/connect/tiktok/page.tsx
-{
-  type __IsExpected<Specific extends AppPageConfig<"/dashboard/social-media/connect/tiktok">> = Specific
-  const handler = {} as typeof import("../../src/app/dashboard/social-media/connect/tiktok/page.js")
-  type __Check = __IsExpected<typeof handler>
-  // @ts-ignore
-  type __Unused = __Check
-}
-
-// Validate ../../src/app/dashboard/social-media/connect/youtube/page.tsx
-{
-  type __IsExpected<Specific extends AppPageConfig<"/dashboard/social-media/connect/youtube">> = Specific
-  const handler = {} as typeof import("../../src/app/dashboard/social-media/connect/youtube/page.js")
-  type __Check = __IsExpected<typeof handler>
-  // @ts-ignore
-  type __Unused = __Check
-}
-
-// Validate ../../src/app/dashboard/social-media/page.tsx
-{
-  type __IsExpected<Specific extends AppPageConfig<"/dashboard/social-media">> = Specific
-  const handler = {} as typeof import("../../src/app/dashboard/social-media/page.js")
-  type __Check = __IsExpected<typeof handler>
-  // @ts-ignore
-  type __Unused = __Check
-}
-
 // Validate ../../src/app/debug/gcp/page.tsx
 {
   type __IsExpected<Specific extends AppPageConfig<"/debug/gcp">> = Specific
@@ -150,24 +105,6 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
 {
   type __IsExpected<Specific extends AppPageConfig<"/debug">> = Specific
   const handler = {} as typeof import("../../src/app/debug/page.js")
-  type __Check = __IsExpected<typeof handler>
-  // @ts-ignore
-  type __Unused = __Check
-}
-
-// Validate ../../src/app/gen-image-to-video/page.tsx
-{
-  type __IsExpected<Specific extends AppPageConfig<"/gen-image-to-video">> = Specific
-  const handler = {} as typeof import("../../src/app/gen-image-to-video/page.js")
-  type __Check = __IsExpected<typeof handler>
-  // @ts-ignore
-  type __Unused = __Check
-}
-
-// Validate ../../src/app/generate/page.tsx
-{
-  type __IsExpected<Specific extends AppPageConfig<"/generate">> = Specific
-  const handler = {} as typeof import("../../src/app/generate/page.js")
   type __Check = __IsExpected<typeof handler>
   // @ts-ignore
   type __Unused = __Check
@@ -213,6 +150,15 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
 {
   type __IsExpected<Specific extends AppPageConfig<"/schedule-upload">> = Specific
   const handler = {} as typeof import("../../src/app/schedule-upload/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../src/app/social-media/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/social-media">> = Specific
+  const handler = {} as typeof import("../../src/app/social-media/page.js")
   type __Check = __IsExpected<typeof handler>
   // @ts-ignore
   type __Unused = __Check
