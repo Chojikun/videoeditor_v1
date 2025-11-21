@@ -32,6 +32,7 @@ import type {
 } from "@/lib/validations";
 import { DownloadIcon, CloudUploadIcon } from "lucide-react";
 import Video from "next-video";
+import useSimpleReactValidator from "@/hooks/use-simple-react-validatort";
 
 export function VideoGenerationClient() {
 	const [isPending, startTransition] = useTransition();
@@ -43,108 +44,115 @@ export function VideoGenerationClient() {
 	const [uploadError, setUploadError] = useState<string | null>(null);
 	const [videoId, setVideoId] = useState<string | null>(null);
 
+	const [validator] = useSimpleReactValidator();
+
 	function handleSubmit(formData: FormData) {
-		setError(null);
-		setResult(null);
-		setProgress(0);
-		setGcpUploadUrl(null);
-		setIsUploadingToGCP(false);
-		setUploadError(null);
-		setVideoId(null);
+		if (validator.allValid()) {
+			setError(null);
+			setResult(null);
+			setProgress(0);
+			setGcpUploadUrl(null);
+			setIsUploadingToGCP(false);
+			setUploadError(null);
+			setVideoId(null);
 
-		const input: GenerateVideoInput = {
-			prompt: formData.get("prompt") as string,
-			aspect_ratio:
-				(formData.get("aspect_ratio") as "16:9" | "9:16" | "1:1") || "16:9",
-			duration: "8s",
-			resolution: (formData.get("resolution") as "720p" | "1080p") || "720p",
-			negative_prompt: (formData.get("negative_prompt") as string) || undefined,
-			enhance_prompt: formData.get("enhance_prompt") === "on",
-			auto_fix: true,
-			generate_audio: formData.get("generate_audio") === "on",
-		};
+			const input: GenerateVideoInput = {
+				prompt: formData.get("prompt") as string,
+				aspect_ratio:
+					(formData.get("aspect_ratio") as "16:9" | "9:16" | "1:1") || "16:9",
+				duration: "8s",
+				resolution: (formData.get("resolution") as "720p" | "1080p") || "720p",
+				negative_prompt:
+					(formData.get("negative_prompt") as string) || undefined,
+				enhance_prompt: formData.get("enhance_prompt") === "on",
+				auto_fix: true,
+				generate_audio: formData.get("generate_audio") === "on",
+			};
 
-		startTransition(async () => {
-			try {
-				// Simulate progress for better UX
-				const progressInterval = setInterval(() => {
-					setProgress((prev) => {
-						if (prev >= 90) {
-							clearInterval(progressInterval);
-							return 90;
-						}
-						return prev + Math.random() * 10;
-					});
-				}, 1000);
-
-				const result = await generateVideoFromPrompt(input);
-
-				clearInterval(progressInterval);
-				setProgress(100);
-
-				if (result.success) {
-					setResult(result);
-
-					// Automatically upload to GCP after successful generation
-					setIsUploadingToGCP(true);
-					setUploadError(null);
-
-					try {
-						const title = `Generated Video - ${input.prompt.substring(
-							0,
-							50
-						)}...`;
-						const uploadResult = await uploadGeneratedVideoToGCP(
-							result.videoUrl,
-							title,
-							`AI-generated video from prompt: ${input.prompt}`,
-							"AI Generated Videos",
-							"Videos created using AI text-to-video generation",
-							{
-								generationType: "text-to-video",
-								generationPrompt: input.prompt,
-								generationSettings: {
-									aspectRatio: input.aspect_ratio,
-									resolution: input.resolution,
-									duration: input.duration,
-									generateAudio: input.generate_audio,
-									enhancePrompt: input.enhance_prompt,
-									negativePrompt: input.negative_prompt,
-								},
-								requestId: result.requestId,
-								originalVideoUrl: result.videoUrl,
+			startTransition(async () => {
+				try {
+					// Simulate progress for better UX
+					const progressInterval = setInterval(() => {
+						setProgress((prev) => {
+							if (prev >= 90) {
+								clearInterval(progressInterval);
+								return 90;
 							}
-						);
+							return prev + Math.random() * 10;
+						});
+					}, 1000);
 
-						if (uploadResult.success) {
-							setGcpUploadUrl(uploadResult.videoUrl);
-							setVideoId(uploadResult.videoId);
-							console.log("✅ Video uploaded to GCP and saved to database:", {
-								gcpUrl: uploadResult.videoUrl,
-								videoId: uploadResult.videoId,
-							});
-						} else {
-							setUploadError(uploadResult.error);
-							console.error("❌ GCP upload failed:", uploadResult.error);
+					const result = await generateVideoFromPrompt(input);
+
+					clearInterval(progressInterval);
+					setProgress(100);
+
+					if (result.success) {
+						setResult(result);
+
+						// Automatically upload to GCP after successful generation
+						setIsUploadingToGCP(true);
+						setUploadError(null);
+
+						try {
+							const title = `Generated Video - ${input.prompt.substring(
+								0,
+								50
+							)}...`;
+							const uploadResult = await uploadGeneratedVideoToGCP(
+								result.videoUrl,
+								title,
+								`AI-generated video from prompt: ${input.prompt}`,
+								"AI Generated Videos",
+								"Videos created using AI text-to-video generation",
+								{
+									generationType: "text-to-video",
+									generationPrompt: input.prompt,
+									generationSettings: {
+										aspectRatio: input.aspect_ratio,
+										resolution: input.resolution,
+										duration: input.duration,
+										generateAudio: input.generate_audio,
+										enhancePrompt: input.enhance_prompt,
+										negativePrompt: input.negative_prompt,
+									},
+									requestId: result.requestId,
+									originalVideoUrl: result.videoUrl,
+								}
+							);
+
+							if (uploadResult.success) {
+								setGcpUploadUrl(uploadResult.videoUrl);
+								setVideoId(uploadResult.videoId);
+								console.log("✅ Video uploaded to GCP and saved to database:", {
+									gcpUrl: uploadResult.videoUrl,
+									videoId: uploadResult.videoId,
+								});
+							} else {
+								setUploadError(uploadResult.error);
+								console.error("❌ GCP upload failed:", uploadResult.error);
+							}
+						} catch (uploadErr) {
+							const errorMessage =
+								uploadErr instanceof Error
+									? uploadErr.message
+									: "Failed to upload to cloud storage";
+							setUploadError(errorMessage);
+							console.error("❌ GCP upload error:", uploadErr);
+						} finally {
+							setIsUploadingToGCP(false);
 						}
-					} catch (uploadErr) {
-						const errorMessage =
-							uploadErr instanceof Error
-								? uploadErr.message
-								: "Failed to upload to cloud storage";
-						setUploadError(errorMessage);
-						console.error("❌ GCP upload error:", uploadErr);
-					} finally {
-						setIsUploadingToGCP(false);
+					} else {
+						setError(result.error);
 					}
-				} else {
-					setError(result.error);
+				} catch {
+					setError("Failed to generate video");
+					setProgress(0);
 				}
-			} catch {
-				setError("Failed to generate video");
-				setProgress(0);
-			}
-		});
+			});
+		} else {
+			validator.showMessages();
+		}
 	}
 
 	return (
@@ -168,10 +176,21 @@ export function VideoGenerationClient() {
 							<Textarea
 								name="prompt"
 								placeholder="A serene sunset over a calm ocean with gentle waves, golden hour lighting, cinematic shot..."
-								required
+								// required
 								disabled={isPending}
 								className="h-32 resize-none"
 							/>
+							<span className="text-sm text-red-500">
+								{validator.message(
+									"prompt",
+									(
+										document.querySelector(
+											'textarea[name="prompt"]'
+										) as HTMLTextAreaElement
+									)?.value,
+									"required|min:10|max:500"
+								)}
+							</span>
 						</div>
 
 						<div className="grid grid-cols-2 gap-4">

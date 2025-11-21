@@ -1,7 +1,7 @@
 "use client";
 
 import { menuNavigation } from "@/constanta/menu_navigation";
-import { SignedOut, SignedIn, UserButton } from "@clerk/nextjs";
+import { SignedOut, SignedIn, UserButton, useAuth } from "@clerk/nextjs";
 import { HeaderAuthButtons } from "../auth-buttons";
 import Link from "next/link";
 import { BookOpenIcon, ImageIcon, SparklesIcon, FilmIcon } from "lucide-react";
@@ -9,9 +9,25 @@ import { Button } from "../ui/button";
 import { AppRouting } from "@/constanta/app_routing";
 import { cn } from "@/lib/utils";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { checkUserCredits } from "@/lib/actions/credit-actions";
 
 export default function Navigation() {
 	const pathname = usePathname();
+	const { userId } = useAuth();
+
+	const [credit, setCredit] = useState<number>(0);
+	const [creditStatus, setCreditStatus] = useState<any>(null);
+
+	useEffect(() => {
+		console.log("Fetching user credits for userId:", userId);
+		checkUserCredits(userId?.toString() || "").then((res) => {
+			console.log("User credits response:", res);
+			if (res.success && res.data) {
+				setCredit(res.data.remainingCredits);
+			}
+		});
+	}, [userId]);
 	return (
 		<>
 			<header className="border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">
@@ -38,26 +54,20 @@ export default function Navigation() {
 							<HeaderAuthButtons />
 						</SignedOut>
 						<SignedIn>
-							<UserButton
-								afterSignOutUrl="/"
-								appearance={{
-									elements: {
-										avatarBox: "h-8 w-8",
-									},
-								}}
-							/>
-							{/* <nav className="hidden md:flex items-center space-x-4">
-										<Link
-											href="/dashboard"
-											className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
-											Dashboard
-										</Link>
-										<Link
-											href="/generate"
-											className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
-											AI Video Generator
-										</Link>
-									</nav> */}
+							<div className="flex items-center gap-2">
+								<div className="flex text-xs gap-0.5">
+									<span>Credit:</span>
+									<span>{credit}</span>
+								</div>
+								<UserButton
+									afterSignOutUrl="/"
+									appearance={{
+										elements: {
+											avatarBox: "h-8 w-8",
+										},
+									}}
+								/>
+							</div>
 						</SignedIn>
 					</div>
 				</div>
