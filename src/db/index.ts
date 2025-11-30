@@ -1,11 +1,11 @@
 import mongoose from 'mongoose';
 
-// Support both MONGODB_URI and MONGODB_KEY for backward compatibility
-const MONGODB_URI = process.env.MONGODB_URI || process.env.MONGODB_KEY;
-
-if (!MONGODB_URI) {
-  throw new Error('MONGODB_URI or MONGODB_KEY environment variable is required');
+// Validate MONGODB_KEY exists
+if (!process.env.MONGODB_KEY) {
+  throw new Error('MONGODB_KEY environment variable is required');
 }
+
+const MONGODB_URI = process.env.MONGODB_KEY;
 
 // Global connection cache for Next.js hot reload
 declare global {

@@ -1,6 +1,6 @@
 "use server";
 
-import { auth, clerkClient, currentUser } from "@clerk/nextjs/server";
+import { auth, clerkClient } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import { 
   updateSubscriptionSchema, 
@@ -15,8 +15,6 @@ import type {
   SubscriptionUpdateResult,
   SubscriptionStatus,
 } from "@/types/subscription";
-import dbConnect from "@/db/mongoose";
-import { Credit } from "@/db/credit-schema";
 
 /**
  * Update user subscription plan
@@ -55,7 +53,6 @@ export async function updateSubscription(input: UpdateSubscriptionInput) {
     // Prepare public metadata
     const publicMetadata: PublicSubscriptionMetadata = {
       subscriptionPlan: validatedInput.plan,
-      plan: validatedInput.plan, // Also add 'plan' for webhook compatibility
       subscriptionStatus: "active",
       subscriptionUpdatedAt: now,
     };
@@ -84,41 +81,7 @@ export async function updateSubscription(input: UpdateSubscriptionInput) {
       timestamp: now,
     });
 
-    // 4. Update credits directly (more reliable than webhook)
-    try {
-      await dbConnect();
-      
-      // Get user email for credit lookup
-      const user = await currentUser();
-      const userEmail = user?.emailAddresses[0]?.emailAddress;
-      
-      if (userEmail) {
-        // Find or create credit record
-        let credits = await Credit.findOne({ userEmail });
-        
-        if (!credits) {
-          // Initialize credits if doesn't exist
-          await Credit.initializeUserCredits(
-            userEmail,
-            userId,
-            validatedInput.plan as 'free_user_plan' | 'basic_plan' | 'growth_plan' | 'pro_plan'
-          );
-          console.log(`💎 Initialized credits for ${userEmail}: ${validatedInput.plan}`);
-        } else {
-          // Update existing credits
-          const oldPlan = credits.planType;
-          await credits.updatePlanCredits(
-            validatedInput.plan as 'free_user_plan' | 'basic_plan' | 'growth_plan' | 'pro_plan'
-          );
-          console.log(`💎 Updated credits for ${userEmail}: ${oldPlan} → ${validatedInput.plan}`);
-        }
-      }
-    } catch (creditError) {
-      // Log but don't fail the subscription update
-      console.error("⚠️ Failed to update credits (non-fatal):", creditError);
-    }
-
-    // 5. Revalidate relevant paths to reflect changes
+    // 4. Revalidate relevant paths to reflect changes
     revalidatePath("/dashboard");
     revalidatePath("/pricing");
     revalidatePath("/");

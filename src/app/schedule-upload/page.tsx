@@ -12,6 +12,8 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { COLLECTIONS, type SocialMediaAccount } from "@/db/social-media-schema";
 import { getScheduledUploads } from "@/lib/actions/scheduled-uploads";
 import { ScheduleVideoCard } from "@/components/schedule-video-card";
+import { ProtectedRoute } from "@/components/billing/protected-route";
+import { AppRouting } from "@/constanta/app_routing";
 
 export default async function ScheduleUploadPage() {
   const { userId } = await auth();
@@ -57,28 +59,33 @@ export default async function ScheduleUploadPage() {
   );
 
   return (
-    <div className="container mx-auto p-6 space-y-8">
-      {/* Header */}
-      <div className="flex flex-col space-y-4">
-        <div className="flex items-center gap-4">
-          <Link href="/dashboard">
-            <Button variant="ghost" size="sm" className="gap-2">
-              <ArrowLeft className="h-4 w-4" />
-              Back to Dashboard
-            </Button>
-          </Link>
-        </div>
-        
-        <div className="flex flex-col space-y-2">
-          <div className="flex items-center gap-3">
-            <Calendar className="h-8 w-8 text-primary" />
-            <h1 className="text-3xl font-bold tracking-tight">Schedule Uploads</h1>
+    <ProtectedRoute
+      route={AppRouting.SCHEDULE_UPLOAD}
+      featureName="Schedule Uploads"
+      featureDescription="Schedule your videos to be automatically uploaded to social media platforms at specific dates and times. Available on Pro plan."
+    >
+      <div className="container mx-auto p-6 space-y-8">
+        {/* Header */}
+        <div className="flex flex-col space-y-4">
+          <div className="flex items-center gap-4">
+            <Link href="/dashboard">
+              <Button variant="ghost" size="sm" className="gap-2">
+                <ArrowLeft className="h-4 w-4" />
+                Back to Dashboard
+              </Button>
+            </Link>
           </div>
-          <p className="text-muted-foreground">
-            Schedule your videos to be automatically uploaded to social media platforms at specific dates and times.
-          </p>
+          
+          <div className="flex flex-col space-y-2">
+            <div className="flex items-center gap-3">
+              <Calendar className="h-8 w-8 text-primary" />
+              <h1 className="text-3xl font-bold tracking-tight">Schedule Uploads</h1>
+            </div>
+            <p className="text-muted-foreground">
+              Schedule your videos to be automatically uploaded to social media platforms at specific dates and times.
+            </p>
+          </div>
         </div>
-      </div>
 
       <Separator />
 
@@ -198,5 +205,6 @@ export default async function ScheduleUploadPage() {
         )}
       </div>
     </div>
+    </ProtectedRoute>
   );
 }

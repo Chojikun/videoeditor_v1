@@ -22,7 +22,6 @@ export type BillingCycle = "monthly" | "yearly";
  */
 export interface PublicSubscriptionMetadata {
   subscriptionPlan: Plan;
-  plan: Plan; // Also include 'plan' for webhook compatibility
   subscriptionStatus: SubscriptionStatus;
   subscriptionUpdatedAt: string; // ISO 8601 timestamp
 }

@@ -1,0 +1,1120 @@
+---
+alwaysApply: true
+---
+
+# Clerk Subscription Management Integration Guide
+
+## Overview
+This guide covers integrating Clerk API for subscription management in the video editor project, using both public and private metadata for secure and efficient plan management.
+
+## Installation & Setup
+
+### Prerequisites
+Already installed in project:
+```bash
+# No additional installation needed - using existing dependencies:
+# - @clerk/nextjs
+# - zod
+# - next v15
+# - react v19
+```
+
+### Environment Variables
+Ensure these are configured in `.env.local`:
+```env
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_xxx
+CLERK_SECRET_KEY=sk_test_xxx
+```
+
+**CRITICAL**: Never expose `CLERK_SECRET_KEY` on the client-side. Always use server-side integration.
+
+## TypeScript Types
+
+### Required Types Definition
+```tsx
+// src/types/subscription.ts
+export type SubscriptionPlan = 
+  | 'free_user_plan' 
+  | 'basic_plan' 
+  | 'growth_plan' 
+  | 'pro_plan';
+
+export type SubscriptionStatus = 
+  | 'active' 
+  | 'canceled' 
+  | 'past_due' 
+  | 'trialing';
+
+export type BillingCycle = 
+  | 'monthly' 
+  | 'yearly';
+
+/**
+ * Public metadata - accessible on client and server
+ * Use for UI decisions, feature gating in client components
+ */
+export interface PublicSubscriptionMetadata {
+  subscriptionPlan: SubscriptionPlan;
+  subscriptionStatus: SubscriptionStatus;
+  subscriptionUpdatedAt: string; // ISO timestamp
+}
+
+/**
+ * Private metadata - server-only access
+ * Use for sensitive billing information
+ */
+export interface PrivateSubscriptionDetails {
+  subscription: {
+    plan: SubscriptionPlan;
+    status: SubscriptionStatus;
+    startDate: string; // ISO timestamp
+    lastUpdated: string; // ISO timestamp
+    billingCycle: BillingCycle;
+    previousPlan?: SubscriptionPlan;
+    canceledAt?: string; // ISO timestamp
+    scheduledDowngradeDate?: string; // ISO timestamp
+  };
+}
+
+/**
+ * Combined subscription information (server-only)
+ */
+export interface SubscriptionInfo {
+  plan: SubscriptionPlan;
+  status: SubscriptionStatus;
+  billingCycle: BillingCycle;
+  startDate: Date;
+  lastUpdated: Date;
+  canceledAt?: Date;
+  scheduledDowngradeDate?: Date;
+}
+
+/**
+ * Basic subscription info for client components
+ */
+export interface BasicSubscriptionInfo {
+  plan: SubscriptionPlan;
+  status: SubscriptionStatus;
+  updatedAt: Date;
+}
+
+/**
+ * Result type for subscription updates
+ */
+export type SubscriptionUpdateResult = {
+  success: true;
+  data: SubscriptionInfo;
+} | {
+  success: false;
+  error: string;
+};
+```
+
+## Subscription Plans Configuration
+
+### Plan Constants
+```tsx
+// src/lib/billing-constants.ts
+export const PLANS = {
+  FREE: 'free_user_plan',
+  BASIC: 'basic_plan',
+  GROWTH: 'growth_plan',
+  PRO: 'pro_plan',
+} as const;
+
+export const PLAN_DETAILS = {
+  [PLANS.FREE]: {
+    name: 'Free',
+    price: 0,
+    credits: 20,
+    features: [
+      'Trial AI features',
+      'Basic video editing',
+      'Limited exports',
+    ],
+  },
+  [PLANS.BASIC]: {
+    name: 'Basic',
+    price: 40,
+    credits: 400,
+    features: [
+      'AI image-to-video',
+      'Standard exports',
+      'Email support',
+    ],
+  },
+  [PLANS.GROWTH]: {
+    name: 'Growth',
+    price: 90,
+    credits: 800,
+    features: [
+      'Upload videos/images',
+      'Priority processing',
+      'Advanced exports',
+      'Priority support',
+    ],
+  },
+  [PLANS.PRO]: {
+    name: 'Pro',
+    price: 120,
+    credits: 1000,
+    features: [
+      'Social media integration',
+      'Scheduled uploads',
+      'Unlimited exports',
+      'White-label options',
+      'Dedicated support',
+    ],
+  },
+} as const;
+
+export type PlanId = keyof typeof PLAN_DETAILS;
+```
+
+## Zod Validation Schema
+
+### Subscription Validation
+```tsx
+// src/lib/validations.ts
+import { z } from "zod"
+
+export const updateSubscriptionSchema = z.object({
+  plan: z.enum([
+    'free_user_plan',
+    'basic_plan',
+    'growth_plan',
+    'pro_plan'
+  ], {
+    errorMap: () => ({ message: "Invalid subscription plan" })
+  }),
+});
+
+export const cancelSubscriptionSchema = z.object({
+  reason: z.string()
+    .min(10, "Cancellation reason must be at least 10 characters")
+    .max(500, "Cancellation reason must be less than 500 characters")
+    .optional(),
+  feedback: z.string()
+    .max(1000, "Feedback must be less than 1000 characters")
+    .optional(),
+});
+
+export type UpdateSubscriptionInput = z.infer<typeof updateSubscriptionSchema>;
+export type CancelSubscriptionInput = z.infer<typeof cancelSubscriptionSchema>;
+```
+
+## Server Actions Implementation
+
+### Core Subscription Actions
+```tsx
+// src/lib/actions/subscription-actions.ts
+"use server"
+
+import { auth, clerkClient } from "@clerk/nextjs/server"
+import { revalidatePath } from "next/navigation"
+import { 
+  updateSubscriptionSchema, 
+  type UpdateSubscriptionInput 
+} from "@/lib/validations"
+import type { 
+  SubscriptionUpdateResult,
+  SubscriptionInfo,
+  BasicSubscriptionInfo,
+  PublicSubscriptionMetadata,
+  PrivateSubscriptionDetails,
+  SubscriptionPlan
+} from "@/types/subscription"
+
+/**
+ * Update user's subscription plan
+ * Updates both public and private metadata via Clerk API
+ */
+export async function updateSubscription(
+  input: UpdateSubscriptionInput
+): Promise<SubscriptionUpdateResult> {
+  try {
+    // 1. Authenticate user
+    const { userId } = await auth();
+    if (!userId) {
+      return {
+        success: false,
+        error: "Unauthorized - please sign in",
+      };
+    }
+
+    // 2. Validate input with Zod
+    const validatedInput = updateSubscriptionSchema.parse(input);
+
+    // 3. Get current user data
+    const client = await clerkClient();
+    const user = await client.users.getUser(userId);
+
+    const currentPlan = user.publicMetadata?.subscriptionPlan as SubscriptionPlan | undefined;
+    const timestamp = new Date().toISOString();
+
+    console.log('🔄 Updating subscription:', {
+      userId,
+      currentPlan,
+      newPlan: validatedInput.plan,
+      timestamp,
+    });
+
+    // 4. Prepare metadata updates
+    const publicMetadata: PublicSubscriptionMetadata = {
+      subscriptionPlan: validatedInput.plan,
+      subscriptionStatus: 'active',
+      subscriptionUpdatedAt: timestamp,
+    };
+
+    const privateMetadata: PrivateSubscriptionDetails = {
+      subscription: {
+        plan: validatedInput.plan,
+        status: 'active',
+        startDate: user.privateMetadata?.subscription?.startDate as string || timestamp,
+        lastUpdated: timestamp,
+        billingCycle: 'monthly',
+        ...(currentPlan && currentPlan !== validatedInput.plan && {
+          previousPlan: currentPlan,
+        }),
+      },
+    };
+
+    // 5. Update user metadata via Clerk API
+    await client.users.updateUser(userId, {
+      publicMetadata,
+      privateMetadata,
+    });
+
+    console.log('✅ Subscription updated successfully:', {
+      userId,
+      plan: validatedInput.plan,
+      timestamp,
+    });
+
+    // 6. Revalidate affected paths
+    revalidatePath('/dashboard');
+    revalidatePath('/pricing');
+    revalidatePath('/');
+
+    // 7. Return success result
+    return {
+      success: true,
+      data: {
+        plan: validatedInput.plan,
+        status: 'active',
+        billingCycle: 'monthly',
+        startDate: new Date(privateMetadata.subscription.startDate),
+        lastUpdated: new Date(timestamp),
+      },
+    };
+
+  } catch (error) {
+    console.error('❌ Subscription update failed:', error);
+    
+    if (error instanceof z.ZodError) {
+      return {
+        success: false,
+        error: error.errors[0].message,
+      };
+    }
+
+    return {
+      success: false,
+      error: "Failed to update subscription. Please try again.",
+    };
+  }
+}
+
+/**
+ * Get current subscription info (client-safe)
+ * Only returns basic info from public metadata
+ */
+export async function getCurrentSubscription(): Promise<BasicSubscriptionInfo | null> {
+  try {
+    const { userId } = await auth();
+    if (!userId) return null;
+
+    const client = await clerkClient();
+    const user = await client.users.getUser(userId);
+
+    const publicMeta = user.publicMetadata as Partial<PublicSubscriptionMetadata>;
+
+    if (!publicMeta?.subscriptionPlan) {
+      return {
+        plan: 'free_user_plan',
+        status: 'active',
+        updatedAt: new Date(),
+      };
+    }
+
+    return {
+      plan: publicMeta.subscriptionPlan,
+      status: publicMeta.subscriptionStatus || 'active',
+      updatedAt: new Date(publicMeta.subscriptionUpdatedAt || Date.now()),
+    };
+  } catch (error) {
+    console.error('Failed to get subscription:', error);
+    return null;
+  }
+}
+
+/**
+ * Get full subscription details (server-only)
+ * Includes sensitive information from private metadata
+ */
+export async function getFullSubscriptionDetails(): Promise<SubscriptionInfo | null> {
+  try {
+    const { userId } = await auth();
+    if (!userId) return null;
+
+    const client = await clerkClient();
+    const user = await client.users.getUser(userId);
+
+    const publicMeta = user.publicMetadata as Partial<PublicSubscriptionMetadata>;
+    const privateMeta = user.privateMetadata as Partial<PrivateSubscriptionDetails>;
+
+    if (!publicMeta?.subscriptionPlan || !privateMeta?.subscription) {
+      return {
+        plan: 'free_user_plan',
+        status: 'active',
+        billingCycle: 'monthly',
+        startDate: new Date(),
+        lastUpdated: new Date(),
+      };
+    }
+
+    return {
+      plan: privateMeta.subscription.plan,
+      status: privateMeta.subscription.status,
+      billingCycle: privateMeta.subscription.billingCycle,
+      startDate: new Date(privateMeta.subscription.startDate),
+      lastUpdated: new Date(privateMeta.subscription.lastUpdated),
+      ...(privateMeta.subscription.canceledAt && {
+        canceledAt: new Date(privateMeta.subscription.canceledAt),
+      }),
+      ...(privateMeta.subscription.scheduledDowngradeDate && {
+        scheduledDowngradeDate: new Date(privateMeta.subscription.scheduledDowngradeDate),
+      }),
+    };
+  } catch (error) {
+    console.error('Failed to get full subscription details:', error);
+    return null;
+  }
+}
+
+/**
+ * Downgrade to free plan
+ */
+export async function downgradeToFree(): Promise<SubscriptionUpdateResult> {
+  return updateSubscription({ plan: 'free_user_plan' });
+}
+
+/**
+ * Check if user can upgrade to a specific plan
+ */
+export async function canUpgradeToPlan(targetPlan: SubscriptionPlan): Promise<boolean> {
+  try {
+    const currentSub = await getCurrentSubscription();
+    if (!currentSub) return false;
+
+    const planHierarchy = ['free_user_plan', 'basic_plan', 'growth_plan', 'pro_plan'];
+    const currentIndex = planHierarchy.indexOf(currentSub.plan);
+    const targetIndex = planHierarchy.indexOf(targetPlan);
+
+    return targetIndex > currentIndex;
+  } catch (error) {
+    console.error('Failed to check upgrade eligibility:', error);
+    return false;
+  }
+}
+
+/**
+ * Cancel subscription (schedules downgrade)
+ */
+export async function cancelSubscription(
+  input: CancelSubscriptionInput
+): Promise<SubscriptionUpdateResult> {
+  try {
+    const { userId } = await auth();
+    if (!userId) {
+      return {
+        success: false,
+        error: "Unauthorized",
+      };
+    }
+
+    const client = await clerkClient();
+    const user = await client.users.getUser(userId);
+
+    const currentPlan = user.publicMetadata?.subscriptionPlan as SubscriptionPlan;
+    
+    if (currentPlan === 'free_user_plan') {
+      return {
+        success: false,
+        error: "Cannot cancel free plan",
+      };
+    }
+
+    const timestamp = new Date().toISOString();
+    
+    // Schedule downgrade for end of billing cycle (30 days)
+    const scheduledDate = new Date();
+    scheduledDate.setDate(scheduledDate.getDate() + 30);
+
+    const privateMetadata: PrivateSubscriptionDetails = {
+      subscription: {
+        ...(user.privateMetadata?.subscription as any),
+        status: 'canceled',
+        canceledAt: timestamp,
+        scheduledDowngradeDate: scheduledDate.toISOString(),
+      },
+    };
+
+    await client.users.updateUser(userId, {
+      publicMetadata: {
+        ...(user.publicMetadata as any),
+        subscriptionStatus: 'canceled',
+      },
+      privateMetadata,
+    });
+
+    console.log('✅ Subscription canceled:', {
+      userId,
+      plan: currentPlan,
+      scheduledDowngrade: scheduledDate.toISOString(),
+    });
+
+    revalidatePath('/dashboard');
+    revalidatePath('/pricing');
+
+    return {
+      success: true,
+      data: {
+        plan: currentPlan,
+        status: 'canceled',
+        billingCycle: 'monthly',
+        startDate: new Date(privateMetadata.subscription.startDate),
+        lastUpdated: new Date(timestamp),
+        canceledAt: new Date(timestamp),
+        scheduledDowngradeDate: scheduledDate,
+      },
+    };
+
+  } catch (error) {
+    console.error('❌ Subscription cancellation failed:', error);
+    return {
+      success: false,
+      error: "Failed to cancel subscription",
+    };
+  }
+}
+```
+
+## Client Component Integration
+
+### Upgrade Button Component
+```tsx
+// src/components/subscription/upgrade-button.tsx
+"use client"
+
+import { useState, useTransition } from "react"
+import { useRouter } from "next/navigation"
+import { Button } from "@/components/ui/button"
+import { updateSubscription } from "@/lib/actions/subscription-actions"
+import { Loader2 } from "lucide-react"
+import type { SubscriptionPlan } from "@/types/subscription"
+
+interface UpgradeButtonProps {
+  planId: SubscriptionPlan;
+  currentPlan?: SubscriptionPlan;
+  label?: string;
+}
+
+export function UpgradeButton({ 
+  planId, 
+  currentPlan,
+  label = "Upgrade Now" 
+}: UpgradeButtonProps) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  const isCurrentPlan = currentPlan === planId;
+  const isFree = planId === 'free_user_plan';
+
+  function handleUpgrade() {
+    setError(null);
+    
+    startTransition(async () => {
+      try {
+        const result = await updateSubscription({ plan: planId });
+        
+        if (result.success) {
+          router.push("/dashboard");
+          router.refresh();
+        } else {
+          setError(result.error);
+        }
+      } catch (error) {
+        setError("Failed to process upgrade. Please try again.");
+        console.error("Upgrade error:", error);
+      }
+    });
+  }
+
+  if (isCurrentPlan) {
+    return (
+      <Button variant="outline" disabled>
+        Current Plan
+      </Button>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      <Button 
+        onClick={handleUpgrade} 
+        disabled={isPending || isFree}
+        className="w-full"
+        variant={isFree ? "outline" : "default"}
+      >
+        {isPending ? (
+          <>
+            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            Upgrading...
+          </>
+        ) : (
+          label
+        )}
+      </Button>
+      
+      {error && (
+        <p className="text-sm text-red-600">{error}</p>
+      )}
+    </div>
+  );
+}
+```
+
+### Subscription Status Display
+```tsx
+// src/components/subscription/subscription-status.tsx
+"use client"
+
+import { useUser } from "@clerk/nextjs"
+import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { PLAN_DETAILS, PLANS } from "@/lib/billing-constants"
+import type { PublicSubscriptionMetadata } from "@/types/subscription"
+
+export function SubscriptionStatus() {
+  const { user } = useUser();
+  
+  if (!user) return null;
+
+  const metadata = user.publicMetadata as Partial<PublicSubscriptionMetadata>;
+  const plan = metadata?.subscriptionPlan || PLANS.FREE;
+  const status = metadata?.subscriptionStatus || 'active';
+  const planDetails = PLAN_DETAILS[plan];
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center justify-between">
+          <span>Current Plan</span>
+          <Badge variant={status === 'active' ? 'default' : 'secondary'}>
+            {status}
+          </Badge>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-4">
+          <div>
+            <h3 className="text-2xl font-bold">{planDetails.name}</h3>
+            <p className="text-muted-foreground">
+              ${planDetails.price}/month
+            </p>
+          </div>
+          
+          <div>
+            <p className="text-sm font-medium mb-2">Credits:</p>
+            <p className="text-2xl font-bold">{planDetails.credits}</p>
+          </div>
+
+          <div>
+            <p className="text-sm font-medium mb-2">Features:</p>
+            <ul className="space-y-1">
+              {planDetails.features.map((feature, index) => (
+                <li key={index} className="text-sm text-muted-foreground">
+                  ✓ {feature}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+```
+
+### Feature Gate Component
+```tsx
+// src/components/subscription/feature-gate.tsx
+"use client"
+
+import { useUser } from "@clerk/nextjs"
+import { ReactNode } from "react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Lock } from "lucide-react"
+import { PLANS } from "@/lib/billing-constants"
+import type { SubscriptionPlan } from "@/types/subscription"
+
+interface FeatureGateProps {
+  children: ReactNode;
+  requiredPlan: SubscriptionPlan;
+  featureName: string;
+  upgradeMessage?: string;
+}
+
+export function FeatureGate({
+  children,
+  requiredPlan,
+  featureName,
+  upgradeMessage
+}: FeatureGateProps) {
+  const { user } = useUser();
+  
+  const currentPlan = user?.publicMetadata?.subscriptionPlan as SubscriptionPlan || PLANS.FREE;
+  
+  const planHierarchy = [PLANS.FREE, PLANS.BASIC, PLANS.GROWTH, PLANS.PRO];
+  const hasAccess = planHierarchy.indexOf(currentPlan) >= planHierarchy.indexOf(requiredPlan);
+
+  if (hasAccess) {
+    return <>{children}</>;
+  }
+
+  return (
+    <Card className="border-dashed">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-muted-foreground">
+          <Lock className="w-5 h-5" />
+          <span>{featureName}</span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <p className="text-sm text-muted-foreground">
+          {upgradeMessage || `Upgrade to ${requiredPlan.replace('_', ' ')} to access this feature.`}
+        </p>
+        <Button asChild>
+          <a href="/pricing">Upgrade Now</a>
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+```
+
+## Server Component Integration
+
+### Server-Side Plan Verification
+```tsx
+// src/app/dashboard/page.tsx
+import { auth, clerkClient } from "@clerk/nextjs/server"
+import { redirect } from "next/navigation"
+import { PLANS } from "@/lib/billing-constants"
+import type { SubscriptionPlan } from "@/types/subscription"
+
+export default async function DashboardPage() {
+  const { userId } = await auth();
+  
+  if (!userId) {
+    redirect("/");
+  }
+
+  const client = await clerkClient();
+  const user = await client.users.getUser(userId);
+  
+  const plan = user.publicMetadata?.subscriptionPlan as SubscriptionPlan || PLANS.FREE;
+
+  return (
+    <div>
+      <h1>Dashboard</h1>
+      <p>Current Plan: {plan}</p>
+      
+      {/* Conditionally render features based on plan */}
+      {plan !== PLANS.FREE && (
+        <PremiumFeatures />
+      )}
+      
+      {plan === PLANS.PRO && (
+        <ProOnlyFeatures />
+      )}
+    </div>
+  );
+}
+```
+
+### Server Action with Plan Check
+```tsx
+// src/lib/actions/premium-feature.ts
+"use server"
+
+import { auth, clerkClient } from "@clerk/nextjs/server"
+import { PLANS } from "@/lib/billing-constants"
+import type { SubscriptionPlan } from "@/types/subscription"
+
+export async function executePremiumFeature() {
+  const { userId } = await auth();
+  if (!userId) {
+    return { success: false, error: "Unauthorized" };
+  }
+
+  // Verify plan server-side
+  const client = await clerkClient();
+  const user = await client.users.getUser(userId);
+  const plan = user.publicMetadata?.subscriptionPlan as SubscriptionPlan;
+
+  if (plan === PLANS.FREE) {
+    return { 
+      success: false, 
+      error: "This feature requires a paid plan" 
+    };
+  }
+
+  // Execute premium feature
+  // ... feature logic here
+
+  return { success: true, data: { /* ... */ } };
+}
+```
+
+## Best Practices & Security
+
+### 1. Public vs Private Metadata
+
+#### Use Public Metadata For:
+- ✅ UI rendering decisions
+- ✅ Client-side feature gates (with server verification)
+- ✅ Display current plan in navigation
+- ✅ Show subscription status badges
+
+#### Use Private Metadata For:
+- ✅ Billing cycle information
+- ✅ Payment history references
+- ✅ Cancellation details
+- ✅ Scheduled downgrades
+- ✅ Internal audit logs
+
+### 2. Security Rules
+
+#### Always Do:
+```tsx
+// ✅ CORRECT: Server-side verification for critical operations
+"use server"
+export async function deleteUserAccount() {
+  const { userId } = await auth();
+  const client = await clerkClient();
+  const user = await client.users.getUser(userId!);
+  
+  // Verify plan on server
+  if (user.publicMetadata?.subscriptionPlan !== PLANS.FREE) {
+    // Process refund or cancellation first
+    await processCancellation(userId);
+  }
+  
+  // Safe to proceed
+  await deleteAccount(userId);
+}
+```
+
+#### Never Do:
+```tsx
+// ❌ WRONG: Client-side check for critical operations
+"use client"
+export function DeleteAccountButton() {
+  const { user } = useUser();
+  
+  // Client-side checks can be bypassed
+  if (user?.publicMetadata?.subscriptionPlan === PLANS.PRO) {
+    // UNSAFE - do not rely on this for security
+    return <button onClick={deleteAccount}>Delete</button>;
+  }
+}
+```
+
+### 3. Error Handling
+
+```tsx
+// Comprehensive error handling
+export async function updateSubscriptionSafe(
+  input: UpdateSubscriptionInput
+): Promise<SubscriptionUpdateResult> {
+  try {
+    return await updateSubscription(input);
+  } catch (error) {
+    // Log for debugging
+    console.error('Subscription update error:', error);
+    
+    // User-friendly message
+    return {
+      success: false,
+      error: "Unable to update subscription. Please contact support.",
+    };
+  }
+}
+```
+
+## Testing
+
+### Manual Testing Checklist
+
+#### 1. Upgrade Flow
+- [ ] Navigate to `/pricing`
+- [ ] Click "Upgrade to Basic"
+- [ ] Verify loading state shows
+- [ ] Check redirect to dashboard
+- [ ] Verify Clerk Dashboard shows updated metadata
+
+#### 2. Metadata Verification
+Go to Clerk Dashboard → Users → Select User → Metadata:
+
+**Expected Public Metadata:**
+```json
+{
+  "subscriptionPlan": "basic_plan",
+  "subscriptionStatus": "active",
+  "subscriptionUpdatedAt": "2025-11-30T..."
+}
+```
+
+**Expected Private Metadata:**
+```json
+{
+  "subscription": {
+    "plan": "basic_plan",
+    "status": "active",
+    "startDate": "2025-11-30T...",
+    "lastUpdated": "2025-11-30T...",
+    "billingCycle": "monthly"
+  }
+}
+```
+
+#### 3. Feature Gates
+- [ ] Test feature access with Free plan
+- [ ] Upgrade to Basic
+- [ ] Verify new features unlocked
+- [ ] Test Pro-only features still locked
+- [ ] Upgrade to Pro
+- [ ] Verify all features accessible
+
+### Console Output Verification
+```bash
+# Expected console logs during upgrade:
+🔄 Updating subscription: {
+  userId: 'user_xxx',
+  currentPlan: 'free_user_plan',
+  newPlan: 'basic_plan',
+  timestamp: '2025-11-30T...'
+}
+
+✅ Subscription updated successfully: {
+  userId: 'user_xxx',
+  plan: 'basic_plan',
+  timestamp: '2025-11-30T...'
+}
+```
+
+## Common Integration Patterns
+
+### Pattern 1: Pricing Page with Upgrade
+```tsx
+// src/app/pricing/page.tsx
+import { auth, clerkClient } from "@clerk/nextjs/server"
+import { PricingTable } from "@/components/pricing/pricing-table"
+import type { SubscriptionPlan } from "@/types/subscription"
+
+export default async function PricingPage() {
+  const { userId } = await auth();
+  
+  let currentPlan: SubscriptionPlan = 'free_user_plan';
+  
+  if (userId) {
+    const client = await clerkClient();
+    const user = await client.users.getUser(userId);
+    currentPlan = user.publicMetadata?.subscriptionPlan as SubscriptionPlan || 'free_user_plan';
+  }
+
+  return <PricingTable currentPlan={currentPlan} />;
+}
+```
+
+### Pattern 2: Dashboard with Plan Display
+```tsx
+// src/components/dashboard/plan-overview.tsx
+import { SubscriptionStatus } from "@/components/subscription/subscription-status"
+import { Button } from "@/components/ui/button"
+
+export function PlanOverview() {
+  return (
+    <div className="grid gap-6">
+      <SubscriptionStatus />
+      
+      <div className="flex gap-4">
+        <Button asChild>
+          <a href="/pricing">Change Plan</a>
+        </Button>
+        <Button variant="outline" asChild>
+          <a href="/billing">Billing History</a>
+        </Button>
+      </div>
+    </div>
+  );
+}
+```
+
+### Pattern 3: Feature-Specific Access Control
+```tsx
+// src/app/pro-features/page.tsx
+import { auth, clerkClient } from "@clerk/nextjs/server"
+import { redirect } from "next/navigation"
+import { PLANS } from "@/lib/billing-constants"
+
+export default async function ProFeaturesPage() {
+  const { userId } = await auth();
+  
+  if (!userId) {
+    redirect("/");
+  }
+
+  const client = await clerkClient();
+  const user = await client.users.getUser(userId);
+  const plan = user.publicMetadata?.subscriptionPlan;
+
+  if (plan !== PLANS.PRO) {
+    redirect("/pricing");
+  }
+
+  return <ProFeatureContent />;
+}
+```
+
+## Troubleshooting
+
+### Issue: Metadata Not Updating
+
+**Solution:**
+```tsx
+// Ensure revalidatePath is called after updates
+await client.users.updateUser(userId, { publicMetadata, privateMetadata });
+revalidatePath('/dashboard');
+revalidatePath('/pricing');
+router.refresh(); // In client components
+```
+
+### Issue: Clerk API Rate Limits
+
+**Solution:**
+```tsx
+// Implement caching for read operations
+import { cache } from 'react';
+
+export const getCachedSubscription = cache(async () => {
+  return await getCurrentSubscription();
+});
+```
+
+### Issue: TypeScript Errors with Metadata
+
+**Solution:**
+```tsx
+// Always cast metadata with proper types
+const publicMeta = user.publicMetadata as Partial<PublicSubscriptionMetadata>;
+const plan = publicMeta?.subscriptionPlan || PLANS.FREE;
+```
+
+## Performance Optimization
+
+### 1. Caching Subscription Data
+```tsx
+// Use React cache for server components
+import { cache } from 'react';
+
+export const getSubscriptionCached = cache(async (userId: string) => {
+  const client = await clerkClient();
+  const user = await client.users.getUser(userId);
+  return user.publicMetadata?.subscriptionPlan;
+});
+```
+
+### 2. Parallel Data Fetching
+```tsx
+// Fetch user and subscription data in parallel
+const [user, subscriptionDetails] = await Promise.all([
+  client.users.getUser(userId),
+  getFullSubscriptionDetails(),
+]);
+```
+
+### 3. Minimize Client Bundle
+```tsx
+// Use server components for subscription checks
+// Only use client components for interactive upgrade buttons
+```
+
+## Forbidden Patterns
+
+- ❌ Never trust client-side subscription checks for authorization
+- ❌ Never store sensitive billing info in public metadata
+- ❌ Never skip Zod validation in server actions
+- ❌ Never expose Clerk secret key on client
+- ❌ Never hardcode plan IDs - use constants
+- ❌ Never skip error handling in subscription actions
+- ❌ Never forget to revalidate paths after updates
+
+## Required Dependencies
+
+Already installed in project:
+- `@clerk/nextjs` - Clerk authentication and user management
+- `zod` - Schema validation
+- `next` v15 - Server actions and revalidation
+- `react` v19 - useTransition and modern hooks
+
+## File Organization
+
+```
+src/
+├── types/
+│   └── subscription.ts          # All subscription types
+├── lib/
+│   ├── billing-constants.ts     # Plan configurations
+│   ├── validations.ts           # Zod schemas
+│   └── actions/
+│       └── subscription-actions.ts  # Server actions
+├── components/
+│   └── subscription/
+│       ├── upgrade-button.tsx
+│       ├── subscription-status.tsx
+│       └── feature-gate.tsx
+└── app/
+    ├── pricing/
+    │   └── page.tsx
+    └── dashboard/
+        └── page.tsx
+```
+
+## Summary
+
+This integration provides:
+- ✅ Secure subscription management via Clerk API
+- ✅ Dual metadata storage (public and private)
+- ✅ Full TypeScript type safety
+- ✅ Zod validation for all inputs
+- ✅ Comprehensive error handling
+- ✅ Client and server component patterns
+- ✅ Feature gating capabilities
+- ✅ Production-ready upgrade flows
+
+Follow these patterns for all subscription-related features in the video editor project.

@@ -6,11 +6,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { CheckCircle2, XCircle, ArrowLeft, Calendar } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { CheckCircle2, XCircle, ArrowLeft, Calendar, AlertTriangle, Lock } from "lucide-react";
 import { db } from "@/db";
 import { Video } from "@/db/schema";
 import { connectToDatabase } from "@/lib/mongodb";
 import { COLLECTIONS, type SocialMediaAccount } from "@/db/social-media-schema";
+import { getUserPlan } from "@/lib/feature-access";
+import { PLANS } from "@/lib/billing-constants";
 
 export default async function VideoListsPage() {
   const { userId } = await auth();
@@ -18,6 +21,10 @@ export default async function VideoListsPage() {
   if (!userId) {
     redirect("/sign-in");
   }
+
+  // Get user's subscription plan
+  const userPlan = await getUserPlan();
+  const isFreePlan = userPlan === PLANS.FREE;
 
   // Connect to database
   await db();
@@ -92,6 +99,30 @@ export default async function VideoListsPage() {
       </div>
 
       <Separator />
+
+      {/* Video Limit Warning for Free Plan */}
+      {isFreePlan && allVideos.length >= 2 && (
+        <Alert variant={allVideos.length >= 3 ? "destructive" : "default"} className={allVideos.length >= 3 ? "" : "border-amber-200 bg-amber-50"}>
+          <AlertTriangle className="h-4 w-4" />
+          <AlertTitle>
+            {allVideos.length >= 3 ? "Video Limit Reached" : "Approaching Video Limit"}
+          </AlertTitle>
+          <AlertDescription className="space-y-2">
+            <p>
+              {allVideos.length >= 3 
+                ? "You've reached the 3 video limit on the Free plan. Upgrade to create unlimited videos."
+                : `You have ${allVideos.length} of 3 videos. Upgrade to Basic plan for more videos and AI features.`
+              }
+            </p>
+            <Link href="/pricing">
+              <Button size="sm" variant={allVideos.length >= 3 ? "default" : "outline"} className="mt-2">
+                <Lock className="h-4 w-4 mr-2" />
+                Upgrade to Basic Plan
+              </Button>
+            </Link>
+          </AlertDescription>
+        </Alert>
+      )}
 
       {/* OAuth Status Summary */}
       <Card>

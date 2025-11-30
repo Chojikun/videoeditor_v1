@@ -156,13 +156,3 @@ export const Video: Model<IVideo> =
 
 // For backward compatibility with existing code patterns
 export const videosTable = Video;
-
-// Export Credit schema and model
-export { Credit, type ICredit, creditsTable } from "./credit-schema";
-
-// Export SpendingOperation schema and model
-export { 
-  SpendingOperation, 
-  type ISpendingOperation, 
-  spendingOperationsTable 
-} from "./spending-operations-schema";
