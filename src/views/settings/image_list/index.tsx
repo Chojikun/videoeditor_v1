@@ -123,7 +123,7 @@ export default function ImageListsPage() {
 		<div className="space-y-8">
 			{/* Header */}
 			<div className="flex flex-col space-y-4 md:flex-row md:items-center md:justify-between md:space-y-0">
-				<div className="flex items-center gap-4">
+				<div className="flex justify-between  gap-4 w-full">
 					<div>
 						<h1 className="text-3xl font-bold tracking-tight">Your Images</h1>
 						<p className="text-muted-foreground">
@@ -142,16 +142,6 @@ export default function ImageListsPage() {
 						{refreshing ? "Refreshing..." : "Refresh"}
 					</Button>
 				</div>
-				<ImageUploadForm
-					triggerButton={
-						<Button
-							size="lg"
-							className="gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white">
-							<ImagePlusIcon className="h-4 w-4" />
-							Upload New Image
-						</Button>
-					}
-				/>
 			</div>
 
 			<Separator />
@@ -182,7 +172,21 @@ export default function ImageListsPage() {
 
 			{/* Images Grid */}
 			<div className="space-y-4">
-				<h2 className="text-2xl font-semibold tracking-tight">Image Gallery</h2>
+				<div className="flex justify-between items-center">
+					<h2 className="text-2xl font-semibold tracking-tight">
+						Image Gallery
+					</h2>
+					<ImageUploadForm
+						triggerButton={
+							<Button
+								size="sm"
+								className="gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white">
+								<ImagePlusIcon className="h-4 w-4" />
+								Upload New Image
+							</Button>
+						}
+					/>
+				</div>
 
 				{loading ? (
 					<Card className="flex flex-col items-center justify-center py-12">

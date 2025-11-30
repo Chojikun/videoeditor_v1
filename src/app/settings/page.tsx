@@ -2,9 +2,9 @@
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import SocialMediaAccountsPage from "@/views/settings/social_media";
-import VideoListsPage from "../video-lists/page";
 import ImageListsPage from "@/views/settings/image_list";
 import ScheduleUploadPage from "@/views/settings/schedule_upload";
+import VideoListsPage from "@/views/settings/video_list";
 
 export default function TabsDemo() {
 	const tabs = [
@@ -12,7 +12,7 @@ export default function TabsDemo() {
 			title: "Social Media",
 			value: "social_media",
 			content: (
-				<div className="bg-background p-4 min-h-screen">
+				<div className="bg-background p-4 rounded-lg">
 					<SocialMediaAccountsPage />
 				</div>
 			),
@@ -21,7 +21,7 @@ export default function TabsDemo() {
 			title: "Video Library",
 			value: "video_library",
 			content: (
-				<div className="bg-background p-4 min-h-screen">
+				<div className="bg-background p-4 rounded-lg">
 					<VideoListsPage />
 				</div>
 			),
@@ -30,7 +30,7 @@ export default function TabsDemo() {
 			title: "Image Library",
 			value: "image_library",
 			content: (
-				<div className="bg-background p-4 min-h-screen">
+				<div className="bg-background p-4 rounded-lg">
 					<ImageListsPage />
 				</div>
 			),
@@ -39,7 +39,7 @@ export default function TabsDemo() {
 			title: "Schedule",
 			value: "schedule",
 			content: (
-				<div className="bg-background p-4 min-h-screen">
+				<div className="bg-background p-4 rounded-lg">
 					<ScheduleUploadPage />
 				</div>
 			),
@@ -59,9 +59,9 @@ export default function TabsDemo() {
 	return (
 		<div className="min-h-screen [perspective:1000px] relative b flex flex-col max-w-5xl mx-auto w-full  items-start justify-start my-20 md:my-10">
 			<Tabs defaultValue="social_media" className="w-full	">
-				<TabsList>
+				<TabsList className="mx-auto">
 					{tabs.map((tab) => (
-						<TabsTrigger key={tab.value} value={tab.value}>
+						<TabsTrigger key={tab.value} value={tab.value} className="min-w-32">
 							{tab.title}
 						</TabsTrigger>
 					))}
@@ -71,7 +71,7 @@ export default function TabsDemo() {
 						key={tab.value}
 						value={tab.value}
 						className="w-full mt-4">
-						{tab.content}
+						<div className="bg-white/5 p-2 rounded-xl">{tab.content}</div>
 					</TabsContent>
 				))}
 			</Tabs>
