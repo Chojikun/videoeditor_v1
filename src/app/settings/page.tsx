@@ -1,6 +1,6 @@
 "use client";
 
-import { Tabs } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import SocialMediaAccountsPage from "@/views/settings/social_media";
 import VideoListsPage from "../video-lists/page";
 import ImageListsPage from "@/views/settings/image_list";
@@ -12,7 +12,7 @@ export default function TabsDemo() {
 			title: "Social Media",
 			value: "social_media",
 			content: (
-				<div className="bg-background p-4">
+				<div className="bg-background p-4 min-h-screen">
 					<SocialMediaAccountsPage />
 				</div>
 			),
@@ -21,7 +21,7 @@ export default function TabsDemo() {
 			title: "Video Library",
 			value: "video_library",
 			content: (
-				<div className="bg-background p-4">
+				<div className="bg-background p-4 min-h-screen">
 					<VideoListsPage />
 				</div>
 			),
@@ -30,7 +30,7 @@ export default function TabsDemo() {
 			title: "Image Library",
 			value: "image_library",
 			content: (
-				<div className="bg-background p-4">
+				<div className="bg-background p-4 min-h-screen">
 					<ImageListsPage />
 				</div>
 			),
@@ -39,7 +39,7 @@ export default function TabsDemo() {
 			title: "Schedule",
 			value: "schedule",
 			content: (
-				<div className="bg-background p-4">
+				<div className="bg-background p-4 min-h-screen">
 					<ScheduleUploadPage />
 				</div>
 			),
@@ -57,8 +57,24 @@ export default function TabsDemo() {
 	];
 
 	return (
-		<div className="h-screen [perspective:1000px] relative b flex flex-col max-w-5xl mx-auto w-full  items-start justify-start my-20 md:my-10">
-			<Tabs tabs={tabs} contentClassName="h-full overflow-auto" />
+		<div className="min-h-screen [perspective:1000px] relative b flex flex-col max-w-5xl mx-auto w-full  items-start justify-start my-20 md:my-10">
+			<Tabs defaultValue="social_media" className="w-full	">
+				<TabsList>
+					{tabs.map((tab) => (
+						<TabsTrigger key={tab.value} value={tab.value}>
+							{tab.title}
+						</TabsTrigger>
+					))}
+				</TabsList>
+				{tabs.map((tab) => (
+					<TabsContent
+						key={tab.value}
+						value={tab.value}
+						className="w-full mt-4">
+						{tab.content}
+					</TabsContent>
+				))}
+			</Tabs>
 		</div>
 	);
 }

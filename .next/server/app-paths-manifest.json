@@ -1,10 +1,6 @@
 {
-  "/api/video-lists/route": "app/api/video-lists/route.js",
-  "/api/user-images/route": "app/api/user-images/route.js",
-  "/api/schedule-upload-data/route": "app/api/schedule-upload-data/route.js",
-  "/api/social-media-status/route": "app/api/social-media-status/route.js",
-  "/_not-found/page": "app/_not-found/page.js",
-  "/settings/page": "app/settings/page.js",
-  "/settings/social-media/page": "app/settings/social-media/page.js",
-  "/ai-generate/video-story/page": "app/ai-generate/video-story/page.js"
+  "/ai-generate/text-to-image/page": "app/ai-generate/text-to-image/page.js",
+  "/ai-generate/video-story/page": "app/ai-generate/video-story/page.js",
+  "/page": "app/page.js",
+  "/settings/page": "app/settings/page.js"
 }

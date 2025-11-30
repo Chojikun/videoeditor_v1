@@ -119,7 +119,7 @@ export default function ScheduleUploadPage() {
 	);
 
 	return (
-		<div className="container mx-auto p-6 space-y-8 min-h-screen">
+		<div className="container mx-auto p-6 space-y-8">
 			{/* Header */}
 			<div className="flex flex-col space-y-4">
 				<div className="flex flex-col space-y-2">

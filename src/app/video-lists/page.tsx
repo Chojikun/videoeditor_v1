@@ -126,7 +126,7 @@ export default function VideoListsPage() {
 		oauthStatus.tiktok || oauthStatus.youtube || oauthStatus.instagram;
 
 	return (
-		<div className="container mx-auto min-h-screen space-y-8">
+		<div className="container mx-auto space-y-8">
 			{/* Header */}
 			<div className="flex w-full items-center justify-between">
 				<div className="flex flex-col space-y-2">
