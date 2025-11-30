@@ -180,6 +180,11 @@ export async function hasAnyFeatureAccess(
  * @returns true if user has access, false otherwise
  */
 export async function hasRouteAccess(route: string): Promise<boolean> {
+	const { userId } = await auth();
+
+	if (!userId) {
+		return false;
+	}
 	const requiredFeature = ROUTE_FEATURES[route];
 
 	if (!requiredFeature) {
@@ -196,7 +201,9 @@ export async function hasRouteAccess(route: string): Promise<boolean> {
  * Returns the lowest-tier plan that includes the specified feature.
  * Useful for displaying upgrade prompts.
  */
-export function getMinimumPlanForFeature(feature: Feature): Plan | null {
+export async function getMinimumPlanForFeature(
+	feature: Feature
+): Promise<Plan | null> {
 	const planOrder: Plan[] = [PLANS.FREE, PLANS.BASIC, PLANS.GROWTH, PLANS.PRO];
 
 	for (const plan of planOrder) {
@@ -213,7 +220,9 @@ export function getMinimumPlanForFeature(feature: Feature): Plan | null {
  *
  * Returns the lowest-tier plan that grants access to the specified route.
  */
-export function getMinimumPlanForRoute(route: string): Plan | null {
+export async function getMinimumPlanForRoute(
+	route: string
+): Promise<Plan | null> {
 	const requiredFeature = ROUTE_FEATURES[route];
 
 	if (!requiredFeature) {

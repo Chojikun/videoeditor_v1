@@ -5,13 +5,13 @@ import { fal } from "@fal-ai/client";
 import { Storage } from "@google-cloud/storage";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { GeneratedImage } from "@/db/image-schema";
 import { validateGCPEnv } from "@/lib/env-validation";
 import {
 	generateImageSchema,
 	type GenerateImageInput,
 } from "@/lib/validations/image-generation";
 import type { ImageGenerationResult } from "@/types/image-generation";
+import { GeneratedImage } from "../../../../db/generated-image-schema";
 
 // Action result type
 export type TextToImageResult =
@@ -74,9 +74,9 @@ export async function generateTextToImage(
 		// 6. Generate image using fal.ai FLUX.1 [dev]
 		console.log("🔄 Generating image with fal.ai...");
 
-		let result;
+		let result: any;
 		try {
-			result = await fal.subscribe<ImageGenerationResult>("fal-ai/flux/dev", {
+			result = await fal.subscribe("fal-ai/flux/dev", {
 				input: {
 					prompt: validatedInput.prompt,
 					image_size: validatedInput.image_size,
@@ -307,7 +307,7 @@ export async function deleteGeneratedImage(imageId: string) {
 		const image = await GeneratedImage.findOne({
 			_id: imageId,
 			userId,
-		}).lean();
+		});
 
 		if (!image) {
 			return { success: false, error: "Image not found or access denied" };
@@ -315,14 +315,22 @@ export async function deleteGeneratedImage(imageId: string) {
 
 		// Delete from GCP if gcpFileName exists
 		if (image.gcpFileName) {
-			const gcpConfig = validateGCPEnv();
-			const storage = new Storage({
-				projectId: gcpConfig.GOOGLE_CLOUD_PROJECT_ID,
-				keyFilename: gcpConfig.GOOGLE_APPLICATION_CREDENTIALS,
-			});
+			try {
+				const gcpConfig = validateGCPEnv();
+				const storage = new Storage({
+					projectId: gcpConfig.GOOGLE_CLOUD_PROJECT_ID,
+					keyFilename: gcpConfig.GOOGLE_APPLICATION_CREDENTIALS,
+				});
 
-			const bucket = storage.bucket(gcpConfig.GOOGLE_CLOUD_BUCKET);
-			await bucket.file(image.gcpFileName).delete();
+				const bucket = storage.bucket(gcpConfig.GOOGLE_CLOUD_BUCKET);
+				await bucket.file(image.gcpFileName).delete();
+				console.log("✅ Image deleted from GCP:", image.gcpFileName);
+			} catch (gcpError) {
+				console.warn(
+					"⚠️ Failed to delete from GCP, continuing with DB deletion:",
+					gcpError
+				);
+			}
 		}
 
 		// Delete from database
@@ -337,6 +345,166 @@ export async function deleteGeneratedImage(imageId: string) {
 		return {
 			success: false,
 			error: error instanceof Error ? error.message : "Failed to delete image",
+		};
+	}
+}
+
+/**
+ * Get image details by ID
+ */
+export async function getGeneratedImageById(imageId: string) {
+	try {
+		const { userId } = await auth();
+		if (!userId) {
+			return { success: false, error: "Unauthorized" };
+		}
+
+		await db();
+
+		const image = await GeneratedImage.findOne({
+			_id: imageId,
+			userId,
+		}).lean();
+
+		if (!image) {
+			return { success: false, error: "Image not found" };
+		}
+
+		return {
+			success: true,
+			data: image,
+		};
+	} catch (error) {
+		console.error("Error fetching image:", error);
+		return {
+			success: false,
+			error: "Failed to fetch image details",
+		};
+	}
+}
+
+/**
+ * Search generated images by prompt
+ */
+export async function searchGeneratedImages(query: string) {
+	try {
+		const { userId } = await auth();
+		if (!userId) {
+			return { success: false, error: "Unauthorized" };
+		}
+
+		await db();
+
+		// Simple text search using regex
+		const images = await GeneratedImage.find({
+			userId,
+			prompt: { $regex: query, $options: "i" },
+		})
+			.sort({ createdAt: -1 })
+			.limit(20)
+			.lean();
+
+		return {
+			success: true,
+			data: images,
+		};
+	} catch (error) {
+		console.error("Error searching images:", error);
+		return {
+			success: false,
+			error: "Failed to search images",
+		};
+	}
+}
+
+/**
+ * Get user storage statistics
+ */
+export async function getUserStorageStats() {
+	try {
+		const { userId } = await auth();
+		if (!userId) {
+			return { success: false, error: "Unauthorized" };
+		}
+
+		await db();
+
+		const stats = await GeneratedImage.aggregate([
+			{ $match: { userId } },
+			{
+				$group: {
+					_id: null,
+					totalImages: { $sum: 1 },
+					totalSize: { $sum: "$fileSize" },
+					averageSize: { $avg: "$fileSize" },
+					formats: { $addToSet: "$outputFormat" },
+					sizes: { $addToSet: "$imageSize" },
+				},
+			},
+		]);
+
+		return {
+			success: true,
+			data: stats[0] || {
+				totalImages: 0,
+				totalSize: 0,
+				averageSize: 0,
+				formats: [],
+				sizes: [],
+			},
+		};
+	} catch (error) {
+		console.error("Error fetching storage stats:", error);
+		return {
+			success: false,
+			error: "Failed to fetch storage statistics",
+		};
+	}
+}
+
+/**
+ * Update image metadata
+ */
+export async function updateGeneratedImage(
+	imageId: string,
+	updates: {
+		prompt?: string;
+		originalFileName?: string;
+	}
+) {
+	try {
+		const { userId } = await auth();
+		if (!userId) {
+			return { success: false, error: "Unauthorized" };
+		}
+
+		await db();
+
+		const image = await GeneratedImage.findOneAndUpdate(
+			{ _id: imageId, userId },
+			{
+				...updates,
+				updatedAt: new Date(),
+			},
+			{ new: true, lean: true }
+		);
+
+		if (!image) {
+			return { success: false, error: "Image not found" };
+		}
+
+		revalidatePath("/text-to-image");
+		revalidatePath("/dashboard");
+
+		return {
+			success: true,
+			data: image,
+		};
+	} catch (error) {
+		console.error("Error updating image:", error);
+		return {
+			success: false,
+			error: "Failed to update image",
 		};
 	}
 }

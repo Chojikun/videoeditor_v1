@@ -1,0 +1,76 @@
+"use client";
+
+import { Tabs } from "@/components/ui/tabs";
+import SocialMediaAccountsPage from "@/views/settings/social_media";
+import VideoListsPage from "../video-lists/page";
+import ImageListsPage from "@/views/settings/image_list";
+import ScheduleUploadPage from "@/views/settings/schedule_upload";
+
+export default function TabsDemo() {
+	const tabs = [
+		{
+			title: "Social Media",
+			value: "social_media",
+			content: (
+				<div className="bg-background p-4">
+					<SocialMediaAccountsPage />
+				</div>
+			),
+		},
+		{
+			title: "Video Library",
+			value: "video_library",
+			content: (
+				<div className="bg-background p-4">
+					<VideoListsPage />
+				</div>
+			),
+		},
+		{
+			title: "Image Library",
+			value: "image_library",
+			content: (
+				<div className="bg-background p-4">
+					<ImageListsPage />
+				</div>
+			),
+		},
+		{
+			title: "Schedule",
+			value: "schedule",
+			content: (
+				<div className="bg-background p-4">
+					<ScheduleUploadPage />
+				</div>
+			),
+		},
+		// {
+		// 	title: "Random",
+		// 	value: "random",
+		// 	content: (
+		// 		<div className="w-full overflow-hidden relative h-full rounded-2xl p-10 text-xl md:text-4xl font-bold text-white bg-gradient-to-br from-purple-700 to-violet-900">
+		// 			<p>Random tab</p>
+		// 			<DummyContent />
+		// 		</div>
+		// 	),
+		// },
+	];
+
+	return (
+		<div className="h-screen [perspective:1000px] relative b flex flex-col max-w-5xl mx-auto w-full  items-start justify-start my-20 md:my-10">
+			<Tabs tabs={tabs} contentClassName="h-full overflow-auto" />
+		</div>
+	);
+}
+
+const DummyContent = () => {
+	return (
+		<img
+			src="/linear.webp"
+			alt="dummy image"
+			width="1000"
+			height="1000"
+			className="object-cover object-left-top h-[60%]  md:h-[90%] absolute -bottom-10 inset-x-0 w-[90%] rounded-xl mx-auto"
+		/>
+	);
+};

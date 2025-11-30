@@ -158,7 +158,7 @@ export function VideoGenerationClient() {
 	return (
 		<div className="grid grid-cols-1 lg:grid-cols-2 gap-8 ">
 			{/* Left Side - Input Form */}
-			<Card className="flex h-full flex-col bg-background border-2 border-white/50">
+			<Card className="flex h-fit flex-col bg-white/5 border border-white/50">
 				<CardHeader>
 					<CardTitle className="flex items-center gap-2">
 						🎬 Video Prompt
@@ -302,7 +302,7 @@ export function VideoGenerationClient() {
 			</Card>
 
 			{/* Right Side - Video Result */}
-			<Card className="flex flex-col bg-background border-2 border-white/50">
+			<Card className="flex flex-col bg-white/5 border border-white/50 h-fit">
 				<CardHeader>
 					<CardTitle className="flex items-center gap-2">
 						🎥 Generated Video
@@ -413,7 +413,7 @@ export function VideoGenerationClient() {
 								</div>
 							)}
 
-							{gcpUploadUrl && videoId && (
+							{/* {gcpUploadUrl && videoId && (
 								<div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
 									<div className="space-y-1">
 										<div className="flex items-center gap-2 text-sm text-green-700">
@@ -425,7 +425,7 @@ export function VideoGenerationClient() {
 										</div>
 									</div>
 								</div>
-							)}
+							)} */}
 
 							<div className="space-y-2">
 								<div className="flex justify-between text-sm">

@@ -32,12 +32,14 @@ import {
 	SparklesIcon,
 	CheckCircleIcon,
 	CloudUploadIcon,
+	TimerIcon,
 } from "lucide-react";
 import { generateVideoFromImage } from "@/lib/actions/action";
 import { uploadGeneratedVideoToGCP } from "@/lib/actions/gcp-upload";
 import type { GenerateImageToVideoInput } from "@/lib/validations";
 import Video from "next-video";
 import { FileUpload } from "@/components/ui/file-upload";
+import useSimpleReactValidator from "@/hooks/use-simple-react-validatort";
 
 export function ImageToVideoGenerator() {
 	const [isPending, startTransition] = useTransition();
@@ -52,6 +54,7 @@ export function ImageToVideoGenerator() {
 	const [uploadError, setUploadError] = useState<string | null>(null);
 	const [videoId, setVideoId] = useState<string | null>(null);
 	const fileInputRef = useRef<HTMLInputElement>(null);
+	const [validator] = useSimpleReactValidator();
 
 	// Handle image file selection
 	function handleImageUpload(event: React.ChangeEvent<HTMLInputElement>) {
@@ -83,130 +86,136 @@ export function ImageToVideoGenerator() {
 
 	// Handle form submission
 	function handleSubmit(formData: FormData) {
-		if (!imageFile) {
-			setError("Please upload an image first");
-			return;
-		}
-
-		const prompt = formData.get("prompt") as string;
-		if (!prompt?.trim()) {
-			setError("Please enter a prompt");
-			return;
-		}
-
-		setError(null);
-		setIsGenerating(true);
-		setProgress(10);
-		setGcpUploadUrl(null);
-		setIsUploadingToGCP(false);
-		setUploadError(null);
-		setVideoId(null);
-
-		startTransition(async () => {
-			try {
-				// Convert image file to data URL for server-side processing
-				const imageDataUrl = await new Promise<string>((resolve, reject) => {
-					const reader = new FileReader();
-					reader.onload = (e) => {
-						const result = e.target?.result as string;
-						if (result) {
-							resolve(result);
-						} else {
-							reject(new Error("Failed to read image file"));
-						}
-					};
-					reader.onerror = () => reject(new Error("Failed to read image file"));
-					reader.readAsDataURL(imageFile);
-				});
-
-				setProgress(40);
-
-				const input: GenerateImageToVideoInput = {
-					prompt: prompt,
-					imageUrl: imageDataUrl, // Data URL that can be processed server-side
-					aspectRatio:
-						(formData.get("aspectRatio") as "auto" | "16:9" | "9:16") || "auto",
-					resolution:
-						(formData.get("resolution") as "720p" | "1080p") || "720p",
-					generateAudio: formData.get("generateAudio") === "true",
-					duration: "8s", // Fixed at 8s for image-to-video
-				};
-
-				setProgress(60);
-
-				console.log("🎬 Starting video generation with prompt:", prompt);
-				const result = await generateVideoFromImage(input);
-
-				if (result.success) {
-					setGeneratedVideoUrl(result.data.video.url);
-					setProgress(100);
-					console.log("✅ Video generation successful!");
-
-					// Set generating to false after a short delay
-					setTimeout(() => {
-						setIsGenerating(false);
-						setProgress(0);
-					}, 1000);
-
-					// Automatically upload to GCP after successful generation
-					setIsUploadingToGCP(true);
-					setUploadError(null);
-
-					try {
-						const title = `Image-to-Video - ${prompt.substring(0, 50)}...`;
-						const uploadResult = await uploadGeneratedVideoToGCP(
-							result.data.video.url,
-							title,
-							`AI-generated video from image with prompt: ${prompt}`,
-							"AI Generated Videos",
-							"Videos created using AI image-to-video generation",
-							{
-								generationType: "image-to-video",
-								generationPrompt: prompt,
-								generationSettings: {
-									aspectRatio: input.aspectRatio,
-									resolution: input.resolution,
-									duration: input.duration,
-									generateAudio: input.generateAudio,
-								},
-								requestId: result.requestId,
-								originalVideoUrl: result.data.video.url,
-							}
-						);
-
-						if (uploadResult.success) {
-							setGcpUploadUrl(uploadResult.videoUrl);
-							setVideoId(uploadResult.videoId);
-							console.log("✅ Video uploaded to GCP and saved to database:", {
-								gcpUrl: uploadResult.videoUrl,
-								videoId: uploadResult.videoId,
-							});
-						} else {
-							setUploadError(uploadResult.error);
-							console.error("❌ GCP upload failed:", uploadResult.error);
-						}
-					} catch (uploadErr) {
-						const errorMessage =
-							uploadErr instanceof Error
-								? uploadErr.message
-								: "Failed to upload to cloud storage";
-						setUploadError(errorMessage);
-						console.error("❌ GCP upload error:", uploadErr);
-					} finally {
-						setIsUploadingToGCP(false);
-					}
-				} else {
-					throw new Error(result.error || "Failed to generate video");
-				}
-			} catch (error) {
-				console.error("❌ Video generation failed:", error);
-				setError(
-					error instanceof Error ? error.message : "Failed to generate video"
-				);
-				setIsGenerating(false);
-				setProgress(0);
+		if (validator.allValid()) {
+			if (!imageFile) {
+				setError("Please upload an image first");
+				return;
 			}
-		});
+
+			const prompt = formData.get("prompt") as string;
+			if (!prompt?.trim()) {
+				setError("Please enter a prompt");
+				return;
+			}
+
+			setError(null);
+			setIsGenerating(true);
+			setProgress(10);
+			setGcpUploadUrl(null);
+			setIsUploadingToGCP(false);
+			setUploadError(null);
+			setVideoId(null);
+
+			startTransition(async () => {
+				try {
+					// Convert image file to data URL for server-side processing
+					const imageDataUrl = await new Promise<string>((resolve, reject) => {
+						const reader = new FileReader();
+						reader.onload = (e) => {
+							const result = e.target?.result as string;
+							if (result) {
+								resolve(result);
+							} else {
+								reject(new Error("Failed to read image file"));
+							}
+						};
+						reader.onerror = () =>
+							reject(new Error("Failed to read image file"));
+						reader.readAsDataURL(imageFile);
+					});
+
+					setProgress(40);
+
+					const input: GenerateImageToVideoInput = {
+						prompt: prompt,
+						imageUrl: imageDataUrl, // Data URL that can be processed server-side
+						aspectRatio:
+							(formData.get("aspectRatio") as "auto" | "16:9" | "9:16") ||
+							"auto",
+						resolution:
+							(formData.get("resolution") as "720p" | "1080p") || "720p",
+						generateAudio: formData.get("generateAudio") === "true",
+						duration: "8s", // Fixed at 8s for image-to-video
+					};
+
+					setProgress(60);
+
+					console.log("🎬 Starting video generation with prompt:", prompt);
+					const result = await generateVideoFromImage(input);
+
+					if (result.success) {
+						setGeneratedVideoUrl(result.data.video.url);
+						setProgress(100);
+						console.log("✅ Video generation successful!");
+
+						// Set generating to false after a short delay
+						setTimeout(() => {
+							setIsGenerating(false);
+							setProgress(0);
+						}, 1000);
+
+						// Automatically upload to GCP after successful generation
+						setIsUploadingToGCP(true);
+						setUploadError(null);
+
+						try {
+							const title = `Image-to-Video - ${prompt.substring(0, 50)}...`;
+							const uploadResult = await uploadGeneratedVideoToGCP(
+								result.data.video.url,
+								title,
+								`AI-generated video from image with prompt: ${prompt}`,
+								"AI Generated Videos",
+								"Videos created using AI image-to-video generation",
+								{
+									generationType: "image-to-video",
+									generationPrompt: prompt,
+									generationSettings: {
+										aspectRatio: input.aspectRatio,
+										resolution: input.resolution,
+										duration: input.duration,
+										generateAudio: input.generateAudio,
+									},
+									requestId: result.requestId,
+									originalVideoUrl: result.data.video.url,
+								}
+							);
+
+							if (uploadResult.success) {
+								setGcpUploadUrl(uploadResult.videoUrl);
+								setVideoId(uploadResult.videoId);
+								console.log("✅ Video uploaded to GCP and saved to database:", {
+									gcpUrl: uploadResult.videoUrl,
+									videoId: uploadResult.videoId,
+								});
+							} else {
+								setUploadError(uploadResult.error);
+								console.error("❌ GCP upload failed:", uploadResult.error);
+							}
+						} catch (uploadErr) {
+							const errorMessage =
+								uploadErr instanceof Error
+									? uploadErr.message
+									: "Failed to upload to cloud storage";
+							setUploadError(errorMessage);
+							console.error("❌ GCP upload error:", uploadErr);
+						} finally {
+							setIsUploadingToGCP(false);
+						}
+					} else {
+						throw new Error(result.error || "Failed to generate video");
+					}
+				} catch (error) {
+					console.error("❌ Video generation failed:", error);
+					setError(
+						error instanceof Error ? error.message : "Failed to generate video"
+					);
+					setIsGenerating(false);
+					setProgress(0);
+				}
+			});
+		} else {
+			validator.showMessages();
+		}
 	}
 
 	// Download video function
@@ -230,7 +239,7 @@ export function ImageToVideoGenerator() {
 	return (
 		<div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
 			{/* Left Side - Input Form */}
-			<Card className="h-fit border-2 border-white/50 bg-background">
+			<Card className="h-fit border border-white/50 bg-white/5">
 				<CardHeader>
 					<CardTitle className="flex items-center gap-2">
 						<SparklesIcon className="h-5 w-5 text-violet-600" />
@@ -246,7 +255,7 @@ export function ImageToVideoGenerator() {
 							</Label>
 
 							<div className="space-y-2">
-								{/* <input
+								<input
 									ref={fileInputRef}
 									id="image"
 									type="file"
@@ -264,11 +273,11 @@ export function ImageToVideoGenerator() {
 									className="w-full gap-2">
 									<UploadIcon className="h-4 w-4" />
 									Choose Image File
-								</Button> */}
+								</Button>
 
-								<div className="w-full max-w-4xl mx-auto min-h-96 border border-dashed bg-white dark:bg-black border-neutral-200 dark:border-neutral-800 rounded-lg">
+								{/* <div className="w-full max-w-4xl mx-auto min-h-96 border border-dashed rounded-lg">
 									<FileUpload onChange={handleFileUpload} />
-								</div>
+								</div> */}
 
 								{imagePreview && (
 									<div className="relative h-48 rounded-lg border overflow-hidden">
@@ -306,6 +315,7 @@ export function ImageToVideoGenerator() {
 								disabled={isPending}
 								className="min-h-[120px] resize-none"
 							/>
+							{/* {validator.message("prompt", "Please enter an animation prompt", "required")} */}
 							<p className="text-xs text-muted-foreground">
 								Be specific about movements, camera angles, and atmosphere for
 								best results.
@@ -355,10 +365,11 @@ export function ImageToVideoGenerator() {
 						</div>
 
 						{/* Duration info (fixed for image-to-video) */}
-						<div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-							<p className="text-sm text-blue-700">
-								⏱️ <strong>Duration:</strong> All image-to-video animations are
-								8 seconds long for optimal quality.
+						<div className="bg-blue-500 border border-blue-400 rounded-lg p-3">
+							<p className="text-sm text-white">
+								<TimerIcon className="h-4 w-4 inline-block mr-1" />
+								<strong>Duration:</strong> All image to video animations are 8
+								seconds long for optimal quality.
 							</p>
 						</div>
 
@@ -431,7 +442,7 @@ export function ImageToVideoGenerator() {
 			</Card>
 
 			{/* Right Side - Generated Video Result */}
-			<Card className="h-fit border-2 border-white/50 bg-background">
+			<Card className="h-fit border border-white/50 bg-white/5">
 				<CardHeader>
 					<CardTitle className="flex items-center gap-2">
 						<VideoIcon className="h-5 w-5 text-blue-600" />

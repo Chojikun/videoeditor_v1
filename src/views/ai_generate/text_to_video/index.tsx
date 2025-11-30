@@ -1,6 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
-import { VideoGenerationClient } from "@/components/video-generation-client";
+import { VideoGenerationClient } from "@/views/ai_generate/text_to_video/components/video-generation-client";
 import { VideoGenerationErrorBoundary } from "@/views/ai_generate/video_story/components/video-error-boundary";
 import { BackgroundRippleEffect } from "@/components/ui/background-ripple-effect";
 import { HoverBorderGradient } from "@/components/ui/hover-border-gradient";

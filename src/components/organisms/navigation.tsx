@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { checkUserCredits } from "@/lib/actions/credit-actions";
+import { LiaCogSolid } from "react-icons/lia";
 
 export default function Navigation() {
 	const pathname = usePathname();
@@ -20,9 +21,7 @@ export default function Navigation() {
 	const [creditStatus, setCreditStatus] = useState<any>(null);
 
 	useEffect(() => {
-		console.log("Fetching user credits for userId:", userId);
 		checkUserCredits(userId?.toString() || "").then((res) => {
-			console.log("User credits response:", res);
 			if (res.success && res.data) {
 				setCredit(res.data.remainingCredits);
 			}
@@ -49,7 +48,7 @@ export default function Navigation() {
 							</Link>
 						))}
 					</div>
-					<div className="flex justify-end items-end">
+					<div className="flex justify-end items-end gap-4">
 						<SignedOut>
 							<HeaderAuthButtons />
 						</SignedOut>
@@ -69,6 +68,9 @@ export default function Navigation() {
 								/>
 							</div>
 						</SignedIn>
+						<Link href={AppRouting.SETTINGS.INDEX} className="mt-1">
+							<LiaCogSolid className="text-muted-foreground w-6 h-6" />
+						</Link>
 					</div>
 				</div>
 			</header>

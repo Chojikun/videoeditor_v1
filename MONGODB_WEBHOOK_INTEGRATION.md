@@ -1,24 +1,28 @@
 # MongoDB Integration - Webhook Data Storage Implementation
 
 ## Overview
+
 Implementasi koneksi MongoDB untuk menyimpan data dari Clerk webhooks, termasuk subscription changes dan audit logs.
 
 ## Changes Made
 
 ### 1. Added MongoDB Connection to All Webhook Handlers
+
 Setiap handler function sekarang memiliki:
+
 ```typescript
 async function handleEventName(evt: WebhookEvent) {
-  // Ensure MongoDB connection
-  await connectToDatabase();
-  
-  // ... rest of handler logic
+	// Ensure MongoDB connection
+	await connectToDatabase();
+
+	// ... rest of handler logic
 }
 ```
 
 #### Functions Updated:
+
 - ✅ `handleUserCreated()` - User creation events
-- ✅ `handleUserUpdated()` - User metadata updates  
+- ✅ `handleUserUpdated()` - User metadata updates
 - ✅ `handleUserDeleted()` - User deletion events
 - ✅ `handleSubscriptionCreated()` - Subscription creation
 - ✅ `handleSubscriptionUpdated()` - Subscription updates
@@ -31,24 +35,26 @@ async function handleEventName(evt: WebhookEvent) {
 - ✅ `handleSubscriptionItemUpdated()` - Plan updates
 
 ### 2. Created Subscription Changes Schema
+
 Created dedicated Mongoose schema for audit logging:
 
 **File**: `/src/db/subscription-changes-schema.ts`
 
 ```typescript
 interface ISubscriptionChange {
-  userId: string;
-  oldPlan: string | null;
-  newPlan: string | null;
-  source: string;
-  timestamp: Date;
-  metadata?: Record<string, any>;
-  createdAt: Date;
-  updatedAt: Date;
+	userId: string;
+	oldPlan: string | null;
+	newPlan: string | null;
+	source: string;
+	timestamp: Date;
+	metadata?: Record<string, any>;
+	createdAt: Date;
+	updatedAt: Date;
 }
 ```
 
 #### Schema Features:
+
 - **User Tracking**: Links changes to specific users
 - **Plan Transition**: Records old → new plan changes
 - **Source Tracking**: Identifies what triggered the change
@@ -57,22 +63,24 @@ interface ISubscriptionChange {
 - **Indexes**: Optimized queries for userId, timestamp, source
 
 ### 3. Enhanced Audit Logging Function
+
 Upgraded `logSubscriptionChange()` to save to MongoDB:
 
 ```typescript
 async function logSubscriptionChange(
-  userId: string,
-  oldPlan: string | undefined,
-  newPlan: string | undefined,
-  source: string,
-  metadata?: Record<string, any>
+	userId: string,
+	oldPlan: string | undefined,
+	newPlan: string | undefined,
+	source: string,
+	metadata?: Record<string, any>
 ) {
-  // Saves to subscription_changes collection
-  // Includes metadata for additional context
+	// Saves to subscription_changes collection
+	// Includes metadata for additional context
 }
 ```
 
 #### Supported Sources:
+
 - `clerk_user_updated` - User metadata changes
 - `subscription_created` - New subscription
 - `subscription_updated` - Subscription modifications
@@ -84,32 +92,37 @@ async function logSubscriptionChange(
 - `admin_update` - Administrative changes
 
 ### 4. Metadata Enhancement
+
 Added metadata support to capture additional context:
 
 ```typescript
 await logSubscriptionChange(
-  userId,
-  currentSubscription?.subscriptionPlan,
-  newPlan,
-  'clerk_user_updated',
-  {
-    oldStatus: currentSubscription?.subscriptionStatus,
-    newStatus: newStatus || 'active',
-    triggeredBy: 'clerk_webhook'
-  }
+	userId,
+	currentSubscription?.subscriptionPlan,
+	newPlan,
+	"clerk_user_updated",
+	{
+		oldStatus: currentSubscription?.subscriptionStatus,
+		newStatus: newStatus || "active",
+		triggeredBy: "clerk_webhook",
+	}
 );
 ```
 
 ## Database Collections
 
 ### 1. `user_subscriptions`
+
 Main subscription data (handled by existing UserSubscription model):
+
 - User subscription plans and credits
 - Monthly usage tracking
 - Plan details and status
 
 ### 2. `subscription_changes` (NEW)
+
 Audit trail for all subscription changes:
+
 - Complete history of plan changes
 - Source tracking (webhook, manual, admin)
 - Metadata context for debugging
@@ -118,12 +131,14 @@ Audit trail for all subscription changes:
 ## Connection Management
 
 ### MongoDB Connection Strategy:
+
 1. **Mongoose Connection**: Uses existing `/src/db/connect.ts`
 2. **Connection Pooling**: Optimized for Next.js environment
 3. **Error Handling**: Graceful degradation if MongoDB unavailable
 4. **Performance**: Connection reuse across webhook calls
 
 ### Connection Flow:
+
 ```typescript
 // 1. Ensure connection before any database operation
 await connectToDatabase();
@@ -139,23 +154,27 @@ await logSubscriptionChange(userId, oldPlan, newPlan, source);
 ## Benefits
 
 ### 1. Data Persistence
+
 - ✅ All webhook events now persist subscription data
 - ✅ Complete audit trail of subscription changes
 - ✅ Reliable data storage with MongoDB ACID properties
 
 ### 2. Debugging & Analytics
+
 - ✅ Full history of subscription changes
 - ✅ Source tracking for troubleshooting
 - ✅ Metadata context for complex scenarios
 - ✅ Timestamp tracking for analytics
 
 ### 3. Compliance & Security
+
 - ✅ Audit logging for subscription changes
 - ✅ Data integrity with MongoDB constraints
 - ✅ Backup and recovery capabilities
 - ✅ Data retention policies support
 
 ### 4. Performance
+
 - ✅ Connection pooling for efficiency
 - ✅ Indexed collections for fast queries
 - ✅ Optimized schema design
@@ -164,48 +183,53 @@ await logSubscriptionChange(userId, oldPlan, newPlan, source);
 ## Usage Examples
 
 ### Query Subscription History
+
 ```typescript
 // Get all changes for a user
 const changes = await SubscriptionChange.find({ userId })
-  .sort({ timestamp: -1 })
-  .limit(10);
+	.sort({ timestamp: -1 })
+	.limit(10);
 
 // Get recent plan upgrades
 const upgrades = await SubscriptionChange.find({
-  source: 'subscription_item_active',
-  timestamp: { $gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) }
+	source: "subscription_item_active",
+	timestamp: { $gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
 });
 ```
 
 ### Debugging Subscription Issues
+
 ```typescript
 // Find all changes in last 24 hours
 const recentChanges = await SubscriptionChange.find({
-  timestamp: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) }
+	timestamp: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
 }).sort({ timestamp: -1 });
 
 // Check specific user's change history
 const userHistory = await SubscriptionChange.find({ userId })
-  .populate('metadata')
-  .sort({ timestamp: -1 });
+	.populate("metadata")
+	.sort({ timestamp: -1 });
 ```
 
 ### Analytics Queries
+
 ```typescript
 // Count plan changes by source
 const changesBySource = await SubscriptionChange.aggregate([
-  { $group: { _id: '$source', count: { $sum: 1 } } },
-  { $sort: { count: -1 } }
+	{ $group: { _id: "$source", count: { $sum: 1 } } },
+	{ $sort: { count: -1 } },
 ]);
 
 // Find most active upgrade periods
 const upgradeActivity = await SubscriptionChange.aggregate([
-  { $match: { newPlan: { $ne: null } } },
-  { $group: { 
-    _id: { $dateToString: { format: "%Y-%m-%d", date: "$timestamp" } },
-    upgrades: { $sum: 1 }
-  }},
-  { $sort: { _id: -1 } }
+	{ $match: { newPlan: { $ne: null } } },
+	{
+		$group: {
+			_id: { $dateToString: { format: "%Y-%m-%d", date: "$timestamp" } },
+			upgrades: { $sum: 1 },
+		},
+	},
+	{ $sort: { _id: -1 } },
 ]);
 ```
 
@@ -224,12 +248,14 @@ CLERK_WEBHOOK_SECRET=whsec_your_webhook_secret_here
 ## Testing
 
 ### Test Webhook Data Persistence:
+
 1. **Create Test User**: Trigger user.created webhook
 2. **Update Subscription**: Change plan in Clerk dashboard
 3. **Verify Persistence**: Check MongoDB collections
 4. **Audit Trail**: Verify subscription_changes records
 
 ### Test Database Connection:
+
 1. **Connection**: Verify MongoDB connection on webhook trigger
 2. **Error Handling**: Test with invalid connection string
 3. **Performance**: Monitor connection pooling
@@ -238,17 +264,19 @@ CLERK_WEBHOOK_SECRET=whsec_your_webhook_secret_here
 ## Monitoring
 
 ### Key Metrics to Track:
+
 - ✅ Webhook processing times
 - ✅ Database connection success rates
 - ✅ Subscription change frequency
 - ✅ Error rates in audit logging
 
 ### Log Monitoring:
+
 ```bash
 # Monitor webhook processing
 docker logs -f your-app-container | grep "📬 Clerk webhook"
 
-# Monitor database connections  
+# Monitor database connections
 docker logs -f your-app-container | grep "✅ Connected to MongoDB"
 
 # Monitor subscription changes

@@ -97,12 +97,12 @@ export function TextToImageForm({ onSuccess }: TextToImageFormProps) {
 						}
 						disabled={isPending}
 						className="min-h-[120px] mt-2 text-base"
-						maxLength={2000}
+						maxLength={1000}
 					/>
 					{validator.message(
 						"prompt",
 						form?.prompt || "",
-						"required|min:20|max:2000",
+						"required|min:20|max:1000",
 						{ className: "text-red-600 text-sm mt-1" }
 					)}
 					<p className="text-xs text-muted-foreground mt-2">

@@ -9,12 +9,6 @@ import { BackgroundRippleEffect } from "@/components/ui/background-ripple-effect
 import { HoverBorderGradient } from "@/components/ui/hover-border-gradient";
 
 export default async function TextToImagePage() {
-	const { userId } = await auth();
-
-	if (!userId) {
-		redirect("/");
-	}
-
 	return (
 		<div>
 			<div className="container mx-auto relative flex w-full flex-col items-start justify-start overflow-hidden">

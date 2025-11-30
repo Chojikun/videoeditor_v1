@@ -80,7 +80,7 @@ export function VideoStoryCreatorV2() {
 		"16:9"
 	);
 	const [agentAI, setAgentAI] = useState<"veo3" | "veo3fast" | "seedance">(
-		"veo3"
+		"seedance"
 	);
 	const [resolution, setResolution] = useState<"720p" | "1080p">("720p");
 	const [generateAudio, setGenerateAudio] = useState(true);
@@ -324,7 +324,7 @@ export function VideoStoryCreatorV2() {
 	return (
 		<div className="space-y-8 px-4">
 			<div className="flex justify-center">
-				<Tabs defaultValue="veo3">
+				<Tabs defaultValue={agentAI}>
 					<TabsList>
 						<TabsTrigger
 							value="veo3"
@@ -352,7 +352,7 @@ export function VideoStoryCreatorV2() {
 			</div>
 			<div className="flex flex-col md:flex-row gap-6">
 				{/* Top Section - Input Form */}
-				<Card className="md:w-1/2 flex h-full border-2 border-white/50 bg-black">
+				<Card className="md:w-1/2 flex h-full border-2 border-white/30 bg-white/5">
 					<CardHeader>
 						<CardTitle className="flex items-center gap-2">
 							<SparklesIcon className="h-5 w-5 text-violet-600" />
@@ -501,7 +501,7 @@ export function VideoStoryCreatorV2() {
 				</Card>
 
 				{/* Scenes List - replaced table with div-grid */}
-				<Card className="w-full border-2 border-white/50 bg-black">
+				<Card className="w-full border-2 border-white/30 bg-white/5">
 					<CardHeader>
 						<CardTitle className="flex items-center gap-2">
 							<VideoIcon className="h-5 w-5 text-blue-600" />

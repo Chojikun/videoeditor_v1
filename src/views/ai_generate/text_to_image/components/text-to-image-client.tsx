@@ -9,8 +9,14 @@ import {
 	CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ImageIcon, DownloadIcon, ExternalLinkIcon } from "lucide-react";
+import {
+	ImageIcon,
+	DownloadIcon,
+	ExternalLinkIcon,
+	LoaderIcon,
+} from "lucide-react";
 import { TextToImageForm } from "@/views/ai_generate/text_to_image/components/text-to-image-form";
+import useAlertSwal2 from "@/hooks/use-alert-swal2";
 
 interface GeneratedImageData {
 	imageUrl: string;
@@ -22,31 +28,93 @@ interface GeneratedImageData {
 }
 
 export function TextToImageClient() {
+	const { successAlert, errorAlert } = useAlertSwal2();
 	const [generatedImage, setGeneratedImage] =
 		useState<GeneratedImageData | null>(null);
+	const [isDownloading, setIsDownloading] = useState(false);
 
 	async function handleDownload() {
-		if (!generatedImage?.gcpImageUrl) return;
+		if (!generatedImage?.gcpImageUrl) {
+			errorAlert({
+				title: "Download Error",
+				text: "No image available for download",
+			});
+			return;
+		}
+
+		setIsDownloading(true);
 
 		try {
-			const response = await fetch(generatedImage.gcpImageUrl);
+			// Show loading alert
+			successAlert({
+				title: "Preparing download...",
+				text: "Please wait while we prepare your image for download.",
+			});
+
+			// Create a more descriptive filename
+			const timestamp = new Date()
+				.toISOString()
+				.slice(0, 19)
+				.replace(/:/g, "-");
+			const urlParts = generatedImage.gcpImageUrl.split("/");
+			const originalFilename = urlParts[urlParts.length - 1];
+			const extension = originalFilename?.split(".").pop() || "jpg";
+			const filename = `ai-generated-${timestamp}.${extension}`;
+
+			// Fetch image with better headers
+			const response = await fetch(generatedImage.gcpImageUrl, {
+				method: "GET",
+				headers: {
+					Accept: "image/*",
+				},
+			});
+
+			if (!response.ok) {
+				throw new Error(
+					`Failed to fetch image: ${response.status} ${response.statusText}`
+				);
+			}
+
 			const blob = await response.blob();
+
+			// Verify blob size
+			if (blob.size === 0) {
+				throw new Error("Downloaded file is empty");
+			}
+
+			// Create download link
 			const url = window.URL.createObjectURL(blob);
 			const link = document.createElement("a");
 			link.href = url;
-
-			const urlParts = generatedImage.gcpImageUrl.split("/");
-			const filename =
-				urlParts[urlParts.length - 1] || `generated-image-${Date.now()}.jpg`;
 			link.download = filename;
+			link.style.display = "none";
 
+			// Force download
 			document.body.appendChild(link);
 			link.click();
 			document.body.removeChild(link);
-			window.URL.revokeObjectURL(url);
+
+			// Clean up
+			setTimeout(() => {
+				window.URL.revokeObjectURL(url);
+			}, 100);
+
+			// Success feedback
+			successAlert({
+				title: "Download Complete",
+				text: `Image downloaded successfully as ${filename}`,
+			});
 		} catch (error) {
 			console.error("Download failed:", error);
-			window.open(generatedImage.gcpImageUrl, "_blank");
+			errorAlert({
+				title: "Download Failed",
+				text: "Download failed. Opening image in new tab instead.",
+			});
+
+			// Fallback: open in new tab
+			window.open(generatedImage.gcpImageUrl, "_blank", "noopener,noreferrer");
+		} finally {
+			setIsDownloading(false);
 		}
 	}
 
@@ -54,7 +122,7 @@ export function TextToImageClient() {
 		<div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
 			{/* Left Side - Form */}
 			<div>
-				<Card className="border-2 border-white/50 bg-background">
+				<Card className="border border-white/50 bg-white/5">
 					<CardHeader>
 						<CardTitle className="text-2xl">Enter Your Prompt</CardTitle>
 						<CardDescription>
@@ -109,7 +177,7 @@ export function TextToImageClient() {
 
 			{/* Right Side - Generated Image Display */}
 			<div>
-				<Card className="border-2 border-white/50 h-full min-h-[600px] flex flex-col bg-background">
+				<Card className="border border-white/50 h-fit flex flex-col bg-white/5">
 					<CardHeader>
 						<CardTitle className="text-2xl">Generated Image</CardTitle>
 						<CardDescription>
@@ -146,7 +214,7 @@ export function TextToImageClient() {
 								</div>
 
 								{/* Image Metadata */}
-								<div className="grid grid-cols-2 gap-2 text-xs bg-white p-3 rounded-md border">
+								{/* <div className="grid grid-cols-2 gap-2 text-xs bg-white p-3 rounded-md border">
 									<div>
 										<span className="font-semibold text-muted-foreground">
 											Dimensions:
@@ -175,20 +243,29 @@ export function TextToImageClient() {
 										</span>
 										<p className="text-green-600 font-medium">Saved to GCP ✓</p>
 									</div>
-								</div>
+								</div> */}
 
 								{/* Action Buttons */}
 								<div className="flex gap-2">
 									<Button
 										onClick={handleDownload}
+										disabled={isDownloading}
 										variant="default"
-										className="flex-1 gap-2 bg-green-600 hover:bg-green-700">
-										<DownloadIcon className="h-4 w-4" />
-										Download from GCP
+										className="flex-1 gap-2 bg-green-600 hover:bg-green-700 disabled:opacity-50">
+										{isDownloading ? (
+											<LoaderIcon className="h-4 w-4 animate-spin" />
+										) : (
+											<DownloadIcon className="h-4 w-4" />
+										)}
+										{isDownloading ? "Downloading..." : "Download Image"}
 									</Button>
 									<Button
 										onClick={() =>
-											window.open(generatedImage.gcpImageUrl, "_blank")
+											window.open(
+												generatedImage.gcpImageUrl,
+												"_blank",
+												"noopener,noreferrer"
+											)
 										}
 										variant="outline"
 										className="flex-1 gap-2">
@@ -206,7 +283,7 @@ export function TextToImageClient() {
 								</Button>
 
 								{/* GCP Info */}
-								<div className="text-xs text-center space-y-1 pt-2 border-t">
+								{/* <div className="text-xs text-center space-y-1 pt-2 border-t">
 									<p className="text-green-700 font-medium">
 										✓ Image saved to your GCP bucket and database
 									</p>
@@ -216,7 +293,7 @@ export function TextToImageClient() {
 											{generatedImage.gcpImageUrl.split("/").pop()}
 										</code>
 									</p>
-								</div>
+								</div> */}
 							</div>
 						)}
 					</CardContent>

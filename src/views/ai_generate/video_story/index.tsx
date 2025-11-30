@@ -1,13 +1,7 @@
-import { auth } from "@clerk/nextjs/server";
-import { redirect } from "next/navigation";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { ArrowLeftIcon } from "lucide-react";
 import { VideoStoryCreatorV2 } from "@/views/ai_generate/video_story/components/video-story-creator-v2";
 import { VideoGenerationErrorBoundary } from "@/views/ai_generate/video_story/components/video-error-boundary";
 import { BackgroundRippleEffect } from "@/components/ui/background-ripple-effect";
 import { HoverBorderGradient } from "@/components/ui/hover-border-gradient";
-import { AppRouting } from "@/constanta/app_routing";
 
 export default async function VideoStoryPage() {
 	return (
@@ -40,16 +34,6 @@ export default async function VideoStoryPage() {
 							</div>
 						</div>
 					</div>
-					{/* <div className="flex items-center justify-between">
-						<div className="flex items-center gap-4">
-							<Link href={AppRouting.HOME}>
-								<Button variant="outline" size="sm" className="gap-2">
-									<ArrowLeftIcon className="h-4 w-4" />
-									Back to Dashboard
-								</Button>
-							</Link>
-						</div>
-					</div> */}
 					<div className="py-8">
 						<VideoStoryCreatorV2 />
 					</div>
