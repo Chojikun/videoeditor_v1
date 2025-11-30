@@ -57,7 +57,7 @@ export default function TabsDemo() {
 	];
 
 	return (
-		<div className="h-screen [perspective:1000px] relative b flex flex-col max-w-5xl mx-auto w-full  items-start justify-start my-20 md:my-10">
+		<div className="min-h-screen [perspective:1000px] relative b flex flex-col max-w-5xl mx-auto w-full  items-start justify-start my-20 md:my-10">
 			<Tabs tabs={tabs} contentClassName="h-full overflow-auto" />
 		</div>
 	);
