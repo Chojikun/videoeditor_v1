@@ -5,6 +5,7 @@ import SocialMediaAccountsPage from "@/views/settings/social_media";
 import ImageListsPage from "@/views/settings/image_list";
 import ScheduleUploadPage from "@/views/settings/schedule_upload";
 import VideoListsPage from "@/views/settings/video_list";
+import { SignedIn, SignedOut } from "@clerk/nextjs";
 
 export default function TabsDemo() {
 	const tabs = [
@@ -57,36 +58,42 @@ export default function TabsDemo() {
 	];
 
 	return (
-		<div className="min-h-screen [perspective:1000px] relative b flex flex-col max-w-5xl mx-auto w-full  items-start justify-start my-20 md:my-10">
-			<Tabs defaultValue="social_media" className="w-full	">
-				<TabsList className="mx-auto">
-					{tabs.map((tab) => (
-						<TabsTrigger key={tab.value} value={tab.value} className="min-w-32">
-							{tab.title}
-						</TabsTrigger>
-					))}
-				</TabsList>
-				{tabs.map((tab) => (
-					<TabsContent
-						key={tab.value}
-						value={tab.value}
-						className="w-full mt-4">
-						<div className="bg-white/5 p-2 rounded-xl">{tab.content}</div>
-					</TabsContent>
-				))}
-			</Tabs>
-		</div>
+		<>
+			<SignedIn>
+				<div className="min-h-screen [perspective:1000px] relative b flex flex-col max-w-5xl mx-auto w-full  items-start justify-start my-20 md:my-10">
+					<Tabs defaultValue="social_media" className="w-full	">
+						<TabsList className="mx-auto">
+							{tabs.map((tab) => (
+								<TabsTrigger
+									key={tab.value}
+									value={tab.value}
+									className="min-w-32">
+									{tab.title}
+								</TabsTrigger>
+							))}
+						</TabsList>
+						{tabs.map((tab) => (
+							<TabsContent
+								key={tab.value}
+								value={tab.value}
+								className="w-full mt-4">
+								<div className="bg-white/5 p-2 rounded-xl">{tab.content}</div>
+							</TabsContent>
+						))}
+					</Tabs>
+				</div>
+			</SignedIn>
+			<SignedOut>
+				<div className="flex flex-col items-center justify-center min-h-screen text-center px-4">
+					<h2 className="text-3xl font-bold mb-4">
+						Please Sign In to Access Settings
+					</h2>
+					<p className="text-muted-foreground max-w-md">
+						You need to be signed in to view and modify your settings. Click the
+						button below to sign in or create an account.
+					</p>
+				</div>
+			</SignedOut>
+		</>
 	);
 }
-
-const DummyContent = () => {
-	return (
-		<img
-			src="/linear.webp"
-			alt="dummy image"
-			width="1000"
-			height="1000"
-			className="object-cover object-left-top h-[60%]  md:h-[90%] absolute -bottom-10 inset-x-0 w-[90%] rounded-xl mx-auto"
-		/>
-	);
-};

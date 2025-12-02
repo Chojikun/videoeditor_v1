@@ -67,10 +67,10 @@ export default function Navigation() {
 									}}
 								/>
 							</div>
+							<Link href={AppRouting.SETTINGS.INDEX} className="mt-1">
+								<LiaCogSolid className="text-muted-foreground w-6 h-6" />
+							</Link>
 						</SignedIn>
-						<Link href={AppRouting.SETTINGS.INDEX} className="mt-1">
-							<LiaCogSolid className="text-muted-foreground w-6 h-6" />
-						</Link>
 					</div>
 				</div>
 			</header>
