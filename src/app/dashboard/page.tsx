@@ -4,12 +4,16 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { VideoIcon, BotIcon, UserIcon, Share2Icon, LockIcon, Sparkles } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Badge } from "@/components/ui/badge";
+import { VideoIcon, SparklesIcon, ImageIcon, UploadIcon, BotIcon, UserIcon, FilmIcon, Share2Icon, ListIcon, BookOpenIcon, Calendar, LockIcon, ZapIcon, Sparkles } from "lucide-react";
 import { db } from "@/db";
 import { Video } from "@/db/schema";
+import { VideoUploadForm } from "@/components/forms/video-upload-form";
+import { ImageUploadForm } from "@/components/forms/image-upload-form";
 import { getFeatureAccessSummary, getUserPlan } from "@/lib/feature-access";
-import { UpgradePromptCard } from "@/components/billing/locked-feature";
-import { PLANS } from "@/lib/billing-constants";
+import { LockedFeatureOverlay, UpgradePromptCard } from "@/components/billing/locked-feature";
+import { PLANS, getPlanName } from "@/lib/billing-constants";
 import { DashboardSidebar } from "@/components/navigation/dashboard-sidebar";
 import { getUserCredits } from "@/lib/actions/credits";
 import { formatCredits } from "@/lib/constants/credit-costs";
@@ -60,6 +64,129 @@ export default async function DashboardPage() {
               Manage your video projects and create stunning content.
             </p>
           </div>
+        </div>
+
+        {/* Quick Actions */}
+        <div className="flex flex-col space-y-2 md:flex-row md:space-y-0 md:space-x-3 md:flex-wrap">
+          {/* AI Storytelling - Available for all plans */}
+          {featureAccess.features.storytelling ? (
+            <Link href="/storytelling">
+              <Button 
+                size="lg" 
+                className="gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-lg hover:shadow-emerald-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group"
+              >
+                <BookOpenIcon className="h-4 w-4 animate-pulse" />
+                + AI Generate Storytelling
+                <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-emerald-400/20 via-teal-400/20 to-emerald-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
+              </Button>
+            </Link>
+          ) : (
+            <LockedFeatureOverlay requiredPlan={PLANS.FREE}>
+              <Button 
+                size="lg" 
+                className="gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-lg"
+              >
+                <BookOpenIcon className="h-4 w-4" />
+                + AI Generate Storytelling
+              </Button>
+            </LockedFeatureOverlay>
+          )}
+
+          {/* Text to Image - Available for all plans */}
+          {featureAccess.features.textToImage ? (
+            <Link href="/text-to-image">
+              <Button 
+                size="lg" 
+                className="gap-2 bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-700 hover:to-purple-700 text-white shadow-lg hover:shadow-pink-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group"
+              >
+                <ImageIcon className="h-4 w-4 animate-pulse" />
+                + Text to Image
+                <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-pink-400/20 via-purple-400/20 to-pink-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
+              </Button>
+            </Link>
+          ) : (
+            <LockedFeatureOverlay requiredPlan={PLANS.FREE}>
+              <Button 
+                size="lg" 
+                className="gap-2 bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow-lg"
+              >
+                <ImageIcon className="h-4 w-4" />
+                + Text to Image
+              </Button>
+            </LockedFeatureOverlay>
+          )}
+
+          {/* Text to Video - Disabled for Free, enabled for Basic+ */}
+          {featureAccess.features.textToVideo ? (
+            <Link href="/generate">
+              <Button 
+                size="lg" 
+                className="gap-2 bg-violet-600 hover:bg-violet-700 text-white shadow-lg hover:shadow-violet-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group"
+              >
+                <SparklesIcon className="h-4 w-4 animate-pulse" />
+                + Generate AI Text to Video
+                <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-violet-400/20 via-purple-400/20 to-violet-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
+              </Button>
+            </Link>
+          ) : (
+            <LockedFeatureOverlay requiredPlan={PLANS.BASIC}>
+              <Button 
+                size="lg" 
+                className="gap-2 bg-violet-600 text-white shadow-lg"
+              >
+                <SparklesIcon className="h-4 w-4" />
+                + Generate AI Text to Video
+              </Button>
+            </LockedFeatureOverlay>
+          )}
+
+          {/* Image to Video - Disabled for Free, enabled for Basic+ */}
+          {featureAccess.features.imageToVideo ? (
+            <Link href="/gen-image-to-video">
+              <Button 
+                size="lg" 
+                className="gap-2 bg-blue-600 hover:bg-blue-700 text-white shadow-lg hover:shadow-blue-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group"
+              >
+                <ImageIcon className="h-4 w-4 animate-pulse" />
+                + Generate AI Image to Video
+                <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-blue-400/20 via-sky-400/20 to-blue-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
+              </Button>
+            </Link>
+          ) : (
+            <LockedFeatureOverlay requiredPlan={PLANS.BASIC}>
+              <Button 
+                size="lg" 
+                className="gap-2 bg-blue-600 text-white shadow-lg"
+              >
+                <ImageIcon className="h-4 w-4" />
+                + Generate AI Image to Video
+              </Button>
+            </LockedFeatureOverlay>
+          )}
+
+          {/* Create Video Story - Only for Growth & Pro */}
+          {featureAccess.features.uploadVideo ? (
+            <Link href="/create-video-story">
+              <Button 
+                size="lg" 
+                className="gap-2 bg-orange-600 hover:bg-orange-700 text-white shadow-lg hover:shadow-orange-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group"
+              >
+                <FilmIcon className="h-4 w-4 animate-pulse" />
+                + Create Video Story
+                <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-orange-400/20 via-amber-400/20 to-orange-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
+              </Button>
+            </Link>
+          ) : (
+            <LockedFeatureOverlay requiredPlan={PLANS.GROWTH}>
+              <Button 
+                size="lg" 
+                className="gap-2 bg-orange-600 text-white shadow-lg"
+              >
+                <FilmIcon className="h-4 w-4" />
+                + Create Video Story
+              </Button>
+            </LockedFeatureOverlay>
+          )}
         </div>
 
       <Separator />
