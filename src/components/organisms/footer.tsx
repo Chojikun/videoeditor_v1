@@ -66,7 +66,7 @@ export default function Footer() {
 					<div className="space-y-8 xl:col-span-2">
 						<div>
 							<Link href="/" className="text-2xl font-bold">
-								AKSARA
+								Video Editor
 							</Link>
 							<p className="mt-2 text-sm text-muted-foreground max-w-xs">
 								Transform your ideas into stunning videos with AI-powered tools
@@ -153,7 +153,7 @@ export default function Footer() {
 				<div className="mt-12 py-4 border-t px-24">
 					<div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
 						<p className="text-xs text-muted-foreground">
-							© {new Date().getFullYear()} AKSARA. All rights reserved.
+							© {new Date().getFullYear()} Video Editor. All rights reserved.
 						</p>
 						<div className="flex gap-4 md:justify-end">
 							<Button variant="ghost" size="sm">

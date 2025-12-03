@@ -11,40 +11,35 @@
       "static/chunks/main-app.js",
       "static/chunks/app/ai-generate/storytelling/page.js"
     ],
-    "/ai-generate/text-to-image/page": [
+    "/ai-generate/image-to-video/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/ai-generate/text-to-image/page.js"
+      "static/chunks/app/ai-generate/image-to-video/page.js"
     ],
     "/ai-generate/video-story/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/ai-generate/video-story/page.js"
     ],
-    "/settings/page": [
+    "/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/settings/page.js"
+      "static/chunks/app/page.js"
     ],
-    "/api/video-lists/route": [
+    "/ai-generate/text-to-video/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/api/video-lists/route.js"
+      "static/chunks/app/ai-generate/text-to-video/page.js"
     ],
-    "/api/user-images/route": [
+    "/ai-generate/text-to-image/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/api/user-images/route.js"
+      "static/chunks/app/ai-generate/text-to-image/page.js"
     ],
-    "/api/schedule-upload-data/route": [
+    "/pricing/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/api/schedule-upload-data/route.js"
-    ],
-    "/api/social-media-status/route": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/api/social-media-status/route.js"
+      "static/chunks/app/pricing/page.js"
     ]
   }
 }

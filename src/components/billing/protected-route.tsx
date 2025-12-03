@@ -10,6 +10,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LockedFeatureBanner, UpgradePromptCard } from "./locked-feature";
 import { checkRouteAccessWithDetails } from "@/lib/feature-access";
 import { PLANS, type Feature } from "@/lib/billing-constants";
+import { TextHoverEffect } from "../ui/text-hover-effect";
+import { EncryptedText } from "../ui/encrypted-text";
 
 interface ProtectedRouteProps {
 	route: string;
@@ -65,7 +67,7 @@ export async function ProtectedRoute({
 
 	// Otherwise, show upgrade prompt
 	return (
-		<div className="container mx-auto p-6 max-w-4xl">
+		<div className="container mx-auto p-6">
 			<div className="space-y-6">
 				{/* Page Header */}
 				<div className="text-center space-y-2">
@@ -73,35 +75,54 @@ export async function ProtectedRoute({
 						{featureName || "Premium Feature"}
 					</h1>
 					<p className="text-muted-foreground">
-						{featureDescription ||
-							"This feature requires a premium subscription."}
+						<EncryptedText
+							text={featureDescription || "Unlock premium features now!"}
+							encryptedClassName="text-neutral-500"
+							revealedClassName=""
+							revealDelayMs={30}
+						/>
 					</p>
 				</div>
 
 				{/* Access Denied Banner */}
-				<LockedFeatureBanner
+				{/* <LockedFeatureBanner
 					featureName={featureName || "This Feature"}
 					requiredPlan={accessResult.requiredPlan || PLANS.BASIC}
 					currentPlan={accessResult.currentPlan}
 					description={accessResult.message}
-				/>
+				/> */}
 
 				{/* Upgrade Prompt */}
-				<UpgradePromptCard
-					currentPlan={accessResult.currentPlan}
-					recommendedPlan={accessResult.requiredPlan || PLANS.BASIC}
-					reason={`Upgrade to unlock ${
-						featureName || "this feature"
-					} and more.`}
-				/>
+				<div className="flex w-full items-center pt-5">
+					<UpgradePromptCard
+						currentPlan={accessResult.currentPlan}
+						recommendedPlan={accessResult.requiredPlan || PLANS.BASIC}
+						reason={`Upgrade to unlock ${
+							featureName || "this feature"
+						} and more.`}
+					/>
+					<div className="flex w-full h-full flex-col items-center">
+						<div className="flex w-full h-full items-center justify-center uppercase">
+							<TextHoverEffect text={featureName || "CREATIVE"} />
+						</div>
+						{/* <div className="px-4">
+							<EncryptedText
+								text={featureDescription || "Unlock premium features now!"}
+								encryptedClassName="text-neutral-500"
+								revealedClassName="dark:text-white text-black text-xl"
+								revealDelayMs={50}
+							/>
+						</div> */}
+					</div>
+				</div>
 
 				{/* Feature Preview (optional) */}
-				<Card className="opacity-60">
+				<Card className="opacity-80">
 					<CardHeader>
 						<CardTitle>Feature Preview</CardTitle>
 					</CardHeader>
 					<CardContent>
-						<div className="space-y-4 blur-sm select-none pointer-events-none">
+						<div className="space-y-4 blur-xs select-none pointer-events-none">
 							{children}
 						</div>
 					</CardContent>
