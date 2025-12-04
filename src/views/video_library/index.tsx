@@ -39,7 +39,7 @@ type OAuthStatus = {
 	instagram: boolean;
 };
 
-export default function VideoListsPage() {
+export default function VideoLibraryPage() {
 	const { userId } = useAuth();
 	const router = useRouter();
 	const { errorAlert } = useAlertSwal2();
@@ -53,12 +53,12 @@ export default function VideoListsPage() {
 	const [refreshing, setRefreshing] = useState(false);
 
 	// Handle authentication
-	useEffect(() => {
-		if (!userId) {
-			router.push("/sign-in");
-			return;
-		}
-	}, [userId, router]);
+	// useEffect(() => {
+	// 	if (!userId) {
+	// 		router.push("/sign-in");
+	// 		return;
+	// 	}
+	// }, [userId, router]);
 
 	// Load data on component mount
 	useEffect(() => {
@@ -126,7 +126,7 @@ export default function VideoListsPage() {
 		oauthStatus.tiktok || oauthStatus.youtube || oauthStatus.instagram;
 
 	return (
-		<div className="container mx-auto space-y-8">
+		<div className="mx-auto space-y-8 w-full">
 			{/* Header */}
 			<div className="flex w-full justify-between">
 				<div className="flex flex-col space-y-2">

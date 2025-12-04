@@ -1,65 +1,51 @@
 {
   "pages": {
-    "/layout": [
+    "/(main)/layout": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/css/app/layout.css",
-      "static/chunks/app/layout.js"
+      "static/css/app/(main)/layout.css",
+      "static/chunks/app/(main)/layout.js"
     ],
-    "/ai-generate/storytelling/page": [
+    "/(main)/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/ai-generate/storytelling/page.js"
+      "static/chunks/app/(main)/page.js"
     ],
-    "/ai-generate/image-to-video/page": [
+    "/(main)/settings/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/ai-generate/image-to-video/page.js"
+      "static/chunks/app/(main)/settings/page.js"
     ],
-    "/ai-generate/video-story/page": [
+    "/dashboard/layout": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/ai-generate/video-story/page.js"
+      "static/css/app/dashboard/layout.css",
+      "static/chunks/app/dashboard/layout.js"
     ],
-    "/page": [
+    "/dashboard/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/page.js"
+      "static/chunks/app/dashboard/page.js"
     ],
-    "/ai-generate/text-to-video/page": [
+    "/dashboard/video-library/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/ai-generate/text-to-video/page.js"
+      "static/chunks/app/dashboard/video-library/page.js"
     ],
-    "/ai-generate/text-to-image/page": [
+    "/(main)/api/video-lists/route": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/ai-generate/text-to-image/page.js"
+      "static/chunks/app/(main)/api/video-lists/route.js"
     ],
-    "/pricing/page": [
+    "/(main)/api/social-media-status/route": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/pricing/page.js"
+      "static/chunks/app/(main)/api/social-media-status/route.js"
     ],
-    "/settings/page": [
+    "/_not-found/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/settings/page.js"
-    ],
-    "/api/video-lists/route": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/api/video-lists/route.js"
-    ],
-    "/api/social-media-status/route": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/api/social-media-status/route.js"
-    ],
-    "/api/user-images/route": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/api/user-images/route.js"
+      "static/chunks/app/_not-found/page.js"
     ]
   }
 }

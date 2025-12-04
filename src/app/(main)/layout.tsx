@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ClerkProvider, SignedIn, SignedOut, UserButton } from "@clerk/nextjs";
 import { dark } from "@clerk/themes";
 import { HeaderAuthButtons } from "@/components/auth-buttons";
-import "./globals.css";
+import "../globals.css";
 import { FloatingDock } from "@/components/floating-dock";
 import Footer from "@/components/organisms/footer";
 import Navigation from "@/components/organisms/navigation";

@@ -2,9 +2,9 @@
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import SocialMediaAccountsPage from "@/views/settings/social_media";
-import ImageListsPage from "@/views/settings/image_list";
+import ImageListsPage from "@/views/image_library";
 import ScheduleUploadPage from "@/views/settings/schedule_upload";
-import VideoListsPage from "@/views/settings/video_list";
+import VideoListsPage from "@/views/video_library";
 import { SignedIn, SignedOut } from "@clerk/nextjs";
 
 export default function TabsDemo() {

@@ -1,18 +1,30 @@
 export const menuNavigation = [
+	// {
+	// 	name: "Dashboard",
+	// 	href: "/dashboard",
+	// 	isLoginRequired: true,
+	// 	hideWhenLoggedIn: false,
+	// },
 	{
-		name: "Features",
-		href: "/features",
+		name: "Home",
+		href: "/",
+		isLoginRequired: false,
+		hideWhenLoggedIn: true,
 	},
 	{
 		name: "Pricing",
 		href: "/pricing",
+		isLoginRequired: false,
+		hideWhenLoggedIn: false,
 	},
-	{
-		name: "Docs",
-		href: "/generate",
-	},
+	// {
+	// 	name: "Docs",
+	// 	href: "/generate",
+	// },
 	{
 		name: "About",
 		href: "/about",
+		isLoginRequired: false,
+		hideWhenLoggedIn: false,
 	},
 ];

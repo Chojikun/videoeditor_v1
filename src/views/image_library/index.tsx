@@ -40,7 +40,7 @@ type UserImage = {
 	updatedAt: Date;
 };
 
-export default function ImageListsPage() {
+export default function ImageLibraryPage() {
 	const { userId } = useAuth();
 	const router = useRouter();
 	const { errorAlert } = useAlertSwal2();
@@ -50,10 +50,10 @@ export default function ImageListsPage() {
 
 	// Handle authentication
 	useEffect(() => {
-		if (!userId) {
-			router.push("/sign-in");
-			return;
-		}
+		// if (!userId) {
+		// 	router.push("/sign-in");
+		// 	return;
+		// }
 	}, [userId, router]);
 
 	// Load data on component mount
@@ -120,7 +120,7 @@ export default function ImageListsPage() {
 	}
 
 	return (
-		<div className="space-y-8">
+		<div className="container mx-auto p-6 space-y-8">
 			{/* Header */}
 			<div className="flex flex-col space-y-4 md:flex-row md:items-center md:justify-between md:space-y-0">
 				<div className="flex justify-between  gap-4 w-full">
