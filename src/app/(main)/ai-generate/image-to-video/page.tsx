@@ -2,6 +2,9 @@ import ImageToVideoPage from "@/views/ai_generate/image_to_video";
 import { ProtectedRoute } from "@/components/billing/protected-route";
 import { AppRouting } from "@/constanta/app_routing";
 
+// Force dynamic rendering since this page uses authentication
+export const dynamic = 'force-dynamic';
+
 export default async function ImageToVideo() {
 	// const { userId } = await auth();
 

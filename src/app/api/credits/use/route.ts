@@ -37,6 +37,7 @@ export async function POST(request: NextRequest) {
 		}
 
 		// 4. Use credits
+		// eslint-disable-next-line react-hooks/rules-of-hooks
 		const result = await useCredits(credits, feature);
 
 		if (!result.success) {
