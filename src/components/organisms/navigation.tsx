@@ -31,11 +31,14 @@ export default function Navigation() {
 	const [creditStatus, setCreditStatus] = useState<any>(null);
 
 	useEffect(() => {
-		checkUserCredits(userId?.toString() || "").then((res) => {
-			if (res.success && res.data) {
-				setCredit(res.data.remainingCredits);
-			}
-		});
+		// Only check credits if userId exists
+		if (userId) {
+			checkUserCredits(userId.toString()).then((res) => {
+				if (res.success && res.data) {
+					setCredit(res.data.remainingCredits);
+				}
+			});
+		}
 	}, [userId]);
 	return (
 		<>

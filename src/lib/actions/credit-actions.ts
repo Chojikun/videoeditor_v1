@@ -40,6 +40,14 @@ export async function checkUserCredits(
 	requiredCredits: number = 1
 ): Promise<CreditUsageResult> {
 	try {
+		// Validate userId parameter
+		if (!userId || userId.trim() === "") {
+			return {
+				success: false,
+				error: "User ID is required",
+			};
+		}
+
 		await connectToDatabase();
 
 		let subscription = await UserSubscription.findOne({ userId });
