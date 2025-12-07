@@ -20,10 +20,12 @@ export async function GET() {
 			.lean()
 			.exec();
 
+		console.log("All Videos Fetched:", allVideos);
 		// Group videos by listTitle to get unique lists with metadata
 		const videoListsMap = new Map<
 			string,
 			{
+				id: string;
 				listTitle: string;
 				listDescription: string | null;
 				videoCount: number;
@@ -34,6 +36,7 @@ export async function GET() {
 		allVideos.forEach((video) => {
 			if (!videoListsMap.has(video.listTitle)) {
 				videoListsMap.set(video.listTitle, {
+					id: video._id.toString(),
 					listTitle: video.listTitle,
 					listDescription: video.listDescription || null,
 					videoCount: 1,

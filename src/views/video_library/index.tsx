@@ -24,9 +24,13 @@ import {
 	RefreshCwIcon,
 } from "lucide-react";
 import useAlertSwal2 from "@/hooks/use-alert-swal2";
+import { UploadMediaForm } from "@/components/forms/upload-form";
+import { AppRouting } from "@/constanta/app_routing";
+import { GlowingEffect } from "@/components/ui/glowing-effect";
 
 // Define types for our data
 type VideoList = {
+	id: string;
 	listTitle: string;
 	listDescription: string | null;
 	videoCount: number;
@@ -77,6 +81,7 @@ export default function VideoLibraryPage() {
 				throw new Error("Failed to fetch video lists");
 			}
 			const videoData = await videoResponse.json();
+			console.log("Video Lists Data:", videoData);
 			setVideoLists(videoData.videoLists || []);
 
 			// Fetch social media OAuth status
@@ -130,9 +135,9 @@ export default function VideoLibraryPage() {
 			{/* Header */}
 			<div className="flex w-full justify-between">
 				<div className="flex flex-col space-y-2">
-					<h1 className="text-3xl font-bold tracking-tight">Video Lists</h1>
+					<h1 className="text-3xl font-bold tracking-tight">Video Library</h1>
 					<p className="text-muted-foreground">
-						Manage your video lists and check upload status for social media
+						Manage your video and check upload status for social media
 						platforms.
 					</p>
 				</div>
@@ -154,7 +159,7 @@ export default function VideoLibraryPage() {
 			<Separator />
 
 			{/* OAuth Status Summary */}
-			<Card>
+			<Card className="w-2/3">
 				<CardHeader>
 					<CardTitle>Upload Status</CardTitle>
 				</CardHeader>
@@ -207,12 +212,12 @@ export default function VideoLibraryPage() {
 							</div>
 
 							<div className="mt-4 flex gap-3">
-								<Link href="/settings/social-media">
+								<Link href={AppRouting.DASHBOARD.SOCIAL_MEDIA}>
 									<Button variant="outline" size="sm">
 										Manage Social Media Accounts
 									</Button>
 								</Link>
-								<Link href="/schedule-upload">
+								<Link href={AppRouting.DASHBOARD.SCHEDULE_UPLOAD}>
 									<Button
 										variant="default"
 										size="sm"
@@ -231,9 +236,15 @@ export default function VideoLibraryPage() {
 			{/* Video Lists Table */}
 			<Card>
 				<CardHeader>
-					<CardTitle>
-						Your Video Lists ({loading ? "..." : videoLists.length})
-					</CardTitle>
+					<div className="flex justify-between">
+						<CardTitle>
+							Your Video Lists ({loading ? "..." : videoLists.length})
+						</CardTitle>
+						<UploadMediaForm
+							triggerButton={<Button>Upload New Video</Button>}
+							defaultValue="video"
+						/>
+					</div>
 				</CardHeader>
 				<CardContent>
 					{loading ? (
@@ -268,6 +279,9 @@ export default function VideoLibraryPage() {
 										</TableHead>
 										<TableHead className="text-center w-[150px]">
 											Instagram Upload
+										</TableHead>
+										<TableHead className="text-center w-[150px]">
+											Action
 										</TableHead>
 									</TableRow>
 								</TableHeader>
@@ -322,6 +336,14 @@ export default function VideoLibraryPage() {
 													</div>
 												)}
 											</TableCell>
+											<TableCell className="text-center">
+												<Link
+													href={`${AppRouting.DASHBOARD.VIDEO_EDITOR}${list.id}`}>
+													<Button variant="link" size="sm" className="p-0">
+														View & Edit
+													</Button>
+												</Link>
+											</TableCell>
 										</TableRow>
 									))}
 								</TableBody>
@@ -336,9 +358,16 @@ export default function VideoLibraryPage() {
 				(!oauthStatus.tiktok ||
 					!oauthStatus.youtube ||
 					!oauthStatus.instagram) && (
-					<Card className="border-blue-200 bg-blue-50">
-						<CardContent className="pt-6">
-							<p className="text-sm text-blue-900">
+					<Card className="relative bg-orange-600 text-white">
+						<GlowingEffect
+							spread={40}
+							glow={true}
+							disabled={false}
+							proximity={64}
+							inactiveZone={0.01}
+						/>
+						<CardContent>
+							<p className="text-sm">
 								<strong>Note:</strong> To enable uploads to a platform, you need
 								to connect your account first. Visit the{" "}
 								<Link

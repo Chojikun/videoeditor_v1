@@ -12,7 +12,7 @@ export const menuNavigation = [
 		hideWhenLoggedIn: true,
 	},
 	{
-		name: "Pricing",
+		name: "Packages",
 		href: "/pricing",
 		isLoginRequired: false,
 		hideWhenLoggedIn: false,

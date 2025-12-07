@@ -1,8 +1,9 @@
 {
   "/_not-found/page": "app/_not-found/page.js",
-  "/favicon.ico/route": "app/favicon.ico/route.js",
-  "/(main)/page": "app/(main)/page.js",
-  "/(main)/settings/page": "app/(main)/settings/page.js",
+  "/api/user-images/route": "app/api/user-images/route.js",
+  "/dashboard/image-library/page": "app/dashboard/image-library/page.js",
+  "/dashboard/video-library/page": "app/dashboard/video-library/page.js",
   "/dashboard/page": "app/dashboard/page.js",
-  "/dashboard/video-library/page": "app/dashboard/video-library/page.js"
+  "/(main)/page": "app/(main)/page.js",
+  "/(main)/ai-generate/video-story/page": "app/(main)/ai-generate/video-story/page.js"
 }

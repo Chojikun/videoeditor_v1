@@ -10,7 +10,7 @@
 	},
 	"dependencies": {
 		"@ai-sdk/openai": "^2.0.59",
-		"@clerk/nextjs": "^6.31.10",
+		"@clerk/nextjs": "^6.36.0",
 		"@clerk/themes": "^2.4.18",
 		"@fal-ai/client": "^1.7.0",
 		"@google-cloud/storage": "^7.17.2",

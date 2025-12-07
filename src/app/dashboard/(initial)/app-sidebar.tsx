@@ -1,17 +1,23 @@
+"use client";
+
 import {
+	BookOpenIcon,
 	Calendar,
+	FilmIcon,
 	Home,
 	ImageIcon,
 	Inbox,
 	LinkIcon,
 	Search,
 	Settings,
+	SparklesIcon,
 	VideoIcon,
 } from "lucide-react";
 
 import {
 	Sidebar,
 	SidebarContent,
+	SidebarFooter,
 	SidebarGroup,
 	SidebarGroupContent,
 	SidebarGroupLabel,
@@ -20,6 +26,9 @@ import {
 	SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { AppRouting } from "@/constanta/app_routing";
+import clsx from "clsx";
+import { usePathname } from "next/navigation";
+import { HoverBorderGradient } from "@/components/ui/hover-border-gradient";
 
 // Menu items.
 const items = [
@@ -45,28 +54,28 @@ const items = [
 		menu: [
 			{
 				title: "Storytelling",
-				url: AppRouting.DASHBOARD.VIDEO_LIBRARY,
-				icon: VideoIcon,
+				url: AppRouting.AI_GENERATE.STORYTELLING,
+				icon: BookOpenIcon,
 			},
 			{
 				title: "Text to Video",
-				url: AppRouting.DASHBOARD.IMAGE_LIBRARY,
-				icon: ImageIcon,
+				url: AppRouting.AI_GENERATE.TEXT_TO_VIDEO,
+				icon: SparklesIcon,
 			},
 			{
 				title: "Text to Image",
-				url: AppRouting.DASHBOARD.SCHEDULE_UPLOAD,
-				icon: Calendar,
+				url: AppRouting.AI_GENERATE.TEXT_TO_IMAGE,
+				icon: SparklesIcon,
 			},
 			{
 				title: "Image to Video",
-				url: AppRouting.DASHBOARD.SCHEDULE_UPLOAD,
-				icon: Inbox,
+				url: AppRouting.AI_GENERATE.IMAGE_TO_VIDEO,
+				icon: ImageIcon,
 			},
 			{
 				title: "Create Video Story",
-				url: AppRouting.DASHBOARD.SCHEDULE_UPLOAD,
-				icon: Search,
+				url: AppRouting.AI_GENERATE.VIDEO_STORY_CREATION,
+				icon: FilmIcon,
 			},
 		],
 	},
@@ -94,6 +103,7 @@ const items = [
 ];
 
 export function AppSidebar() {
+	const pathname = usePathname();
 	return (
 		<Sidebar>
 			<SidebarContent>
@@ -105,16 +115,21 @@ export function AppSidebar() {
 							alt="App Logo"
 							className="h-8 w-auto"
 						/>
-						<span>Video Editor</span>
+						<span className="font-semibold">Video Editor</span>
 					</div>
 					{items.map((item) => (
-						<div>
+						<div key={"menu-" + item.group}>
 							<SidebarGroupLabel>{item.title}</SidebarGroupLabel>
 							<SidebarGroupContent>
 								<SidebarMenu className="space-y-2">
 									{item.menu.map((menuItem) => (
 										<SidebarMenuItem key={menuItem.title}>
-											<SidebarMenuButton asChild>
+											<SidebarMenuButton
+												asChild
+												className={clsx({
+													"bg-white/30 text-white font-semibold":
+														pathname === menuItem.url,
+												})}>
 												<a href={menuItem.url}>
 													<menuItem.icon />
 													<span>{menuItem.title}</span>
@@ -128,6 +143,16 @@ export function AppSidebar() {
 					))}
 				</SidebarGroup>
 			</SidebarContent>
+			<SidebarFooter className="p-4 border-t border-border">
+				{/* Upgrade Packages */}
+				<HoverBorderGradient
+					containerClassName="rounded-full w-full"
+					as="button"
+					className="dark:bg-black bg-white text-black dark:text-white flex items-center justify-center w-full py-2">
+					{/* <AceternityLogo /> */}
+					<span className="text-xs">Upgrade Packages</span>
+				</HoverBorderGradient>
+			</SidebarFooter>
 		</Sidebar>
 	);
 }

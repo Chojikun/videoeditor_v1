@@ -11,11 +11,6 @@
       "static/chunks/main-app.js",
       "static/chunks/app/(main)/page.js"
     ],
-    "/(main)/settings/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/(main)/settings/page.js"
-    ],
     "/dashboard/layout": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
@@ -27,20 +22,60 @@
       "static/chunks/main-app.js",
       "static/chunks/app/dashboard/page.js"
     ],
+    "/dashboard/social-media/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/dashboard/social-media/page.js"
+    ],
     "/dashboard/video-library/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/dashboard/video-library/page.js"
     ],
-    "/(main)/api/video-lists/route": [
+    "/api/video-lists/route": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/(main)/api/video-lists/route.js"
+      "static/chunks/app/api/video-lists/route.js"
     ],
-    "/(main)/api/social-media-status/route": [
+    "/api/social-media-status/route": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/(main)/api/social-media-status/route.js"
+      "static/chunks/app/api/social-media-status/route.js"
+    ],
+    "/dashboard/editor/videos/[videoId]/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/dashboard/editor/videos/[videoId]/page.js"
+    ],
+    "/dashboard/image-library/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/dashboard/image-library/page.js"
+    ],
+    "/api/user-images/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/user-images/route.js"
+    ],
+    "/dashboard/schedule-upload/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/dashboard/schedule-upload/page.js"
+    ],
+    "/(main)/ai-generate/text-to-image/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/(main)/ai-generate/text-to-image/page.js"
+    ],
+    "/(main)/ai-generate/image-to-video/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/(main)/ai-generate/image-to-video/page.js"
+    ],
+    "/(main)/ai-generate/video-story/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/(main)/ai-generate/video-story/page.js"
     ],
     "/_not-found/page": [
       "static/chunks/webpack.js",

@@ -7,8 +7,8 @@ import { HeaderAuthButtons } from "@/components/auth-buttons";
 import "../globals.css";
 import { FloatingDock } from "@/components/floating-dock";
 import Footer from "@/components/organisms/footer";
-import Navigation from "@/components/organisms/navigation";
 import NextTopLoader from "nextjs-toploader";
+import AppNavigation from "./(initial)/app-navigation";
 
 const poppins = Poppins({
 	variable: "--font-poppins",
@@ -62,7 +62,7 @@ export default function RootLayout({
 						zIndex={1600}
 						showAtBottom={false}
 					/>
-					<Navigation />
+					<AppNavigation />
 					<main>
 						{children}
 						{/* <FloatingDock /> */}

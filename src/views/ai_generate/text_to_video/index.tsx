@@ -5,7 +5,7 @@ import { VideoGenerationErrorBoundary } from "@/views/ai_generate/video_story/co
 import { BackgroundRippleEffect } from "@/components/ui/background-ripple-effect";
 import { HoverBorderGradient } from "@/components/ui/hover-border-gradient";
 
-export default async function TextToVideoPage() {
+export default function TextToVideoPage() {
 	return (
 		<div className="min-h-screen bg-background">
 			<div className="">

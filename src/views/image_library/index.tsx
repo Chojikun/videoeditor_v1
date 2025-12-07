@@ -19,10 +19,10 @@ import {
 	ImagePlusIcon,
 	RefreshCwIcon,
 } from "lucide-react";
-import { ImageUploadForm } from "@/components/forms/image-upload-form";
 import { DeleteImageButton } from "@/components/delete-image-button";
 import { AppRouting } from "@/constanta/app_routing";
 import useAlertSwal2 from "@/hooks/use-alert-swal2";
+import { UploadMediaForm } from "@/components/forms/upload-form";
 
 // Define types for our data
 type UserImage = {
@@ -64,20 +64,20 @@ export default function ImageLibraryPage() {
 	}, [userId]);
 
 	// Add periodic refresh to catch updates from uploads/deletes
-	useEffect(() => {
-		let interval: NodeJS.Timeout;
+	// useEffect(() => {
+	// 	let interval: NodeJS.Timeout;
 
-		if (userId && !loading) {
-			// Refresh every 30 seconds to catch new uploads/deletes
-			interval = setInterval(() => {
-				loadImages();
-			}, 30000);
-		}
+	// 	if (userId && !loading) {
+	// 		// Refresh every 30 seconds to catch new uploads/deletes
+	// 		interval = setInterval(() => {
+	// 			loadImages();
+	// 		}, 30000);
+	// 	}
 
-		return () => {
-			if (interval) clearInterval(interval);
-		};
-	}, [userId, loading]);
+	// 	return () => {
+	// 		if (interval) clearInterval(interval);
+	// 	};
+	// }, [userId, loading]);
 
 	const loadImages = async () => {
 		try {
@@ -171,56 +171,44 @@ export default function ImageLibraryPage() {
 			</Card>
 
 			{/* Images Grid */}
-			<div className="space-y-4">
-				<div className="flex justify-between items-center">
-					<h2 className="text-2xl font-semibold tracking-tight">
-						Image Gallery
-					</h2>
-					<ImageUploadForm
-						triggerButton={
-							<Button
-								size="sm"
-								className="gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white">
-								<ImagePlusIcon className="h-4 w-4" />
-								Upload New Image
-							</Button>
-						}
-					/>
-				</div>
+			<Card className="flex flex-col w-full items-center justify-center">
+				<CardHeader className="w-full">
+					<div className="flex justify-between items-center w-full">
+						<h2 className="text-2xl font-semibold tracking-tight">
+							Image Gallery
+						</h2>
+						<UploadMediaForm
+							triggerButton={<Button>Upload New Image</Button>}
+							defaultValue="image"
+						/>
+					</div>
+				</CardHeader>
 
 				{loading ? (
-					<Card className="flex flex-col items-center justify-center py-12">
-						<CardContent className="text-center space-y-4">
-							<RefreshCwIcon className="h-8 w-8 animate-spin text-muted-foreground mx-auto" />
-							<p className="text-muted-foreground">Loading your images...</p>
-						</CardContent>
-					</Card>
+					<CardContent className="text-center space-y-4">
+						<RefreshCwIcon className="h-8 w-8 animate-spin text-muted-foreground mx-auto" />
+						<p className="text-muted-foreground">Loading your images...</p>
+					</CardContent>
 				) : userImages.length === 0 ? (
-					<Card className="flex flex-col items-center justify-center py-12">
-						<CardContent className="text-center space-y-4">
-							<ImageIcon className="h-12 w-12 text-muted-foreground mx-auto" />
-							<div>
-								<h3 className="text-lg font-semibold">No images yet</h3>
-								<p className="text-muted-foreground">
-									Upload your first image to get started.
-								</p>
-							</div>
-							<ImageUploadForm
-								triggerButton={
-									<Button className="gap-2">
-										<ImagePlusIcon className="h-4 w-4" />
-										Upload Image
-									</Button>
-								}
-							/>
-						</CardContent>
-					</Card>
+					<CardContent className="text-center space-y-4">
+						<ImageIcon className="h-12 w-12 text-muted-foreground mx-auto" />
+						<div>
+							<h3 className="text-lg font-semibold">No images yet</h3>
+							<p className="text-muted-foreground">
+								Upload your first image to get started.
+							</p>
+						</div>
+						<UploadMediaForm
+							triggerButton={<Button>Upload New Image</Button>}
+							defaultValue="image"
+						/>
+					</CardContent>
 				) : (
-					<div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+					<div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 px-4">
 						{userImages.map((image) => (
 							<Card
 								key={image._id}
-								className="hover:shadow-lg transition-shadow overflow-hidden group">
+								className="hover:shadow-lg transition-shadow overflow-hidden group pt-0 pb-6">
 								<div className="relative aspect-video overflow-hidden bg-muted">
 									<img
 										src={image.imageUrl}
@@ -286,7 +274,7 @@ export default function ImageLibraryPage() {
 						))}
 					</div>
 				)}
-			</div>
+			</Card>
 		</div>
 	);
 }

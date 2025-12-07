@@ -109,8 +109,8 @@ export async function generateVideoStory(
 					case "veo3fast":
 						url = "fal-ai/veo3/fast";
 						break;
-					case "seedance":
-						url = "fal-ai/see-dance";
+					case "kling":
+						url = "fal-ai/kling-video/v2.6/pro/text-to-video";
 						break;
 					default:
 						url = "fal-ai/veo3/fast";

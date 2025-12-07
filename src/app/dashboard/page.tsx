@@ -43,7 +43,7 @@ import {
 } from "@/components/billing/locked-feature";
 import { PLANS, getPlanName } from "@/lib/billing-constants";
 
-export default async function Dashboard() {
+export default async function Settings() {
 	const { userId } = await auth();
 
 	if (!userId) {

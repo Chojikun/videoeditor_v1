@@ -113,7 +113,7 @@ export const createVideoStorySchema = z.object({
 	aspectRatio: z.enum(["16:9", "9:16", "1:1"]).default("16:9"),
 	resolution: z.enum(["720p", "1080p"]).default("720p"),
 	generateAudio: z.boolean().default(true),
-	agentAI: z.enum(["veo3", "veo3fast", "seedance"]).default("veo3"), // AI agent selection
+	agentAI: z.enum(["veo3", "veo3fast", "kling"]).default("veo3"), // AI agent selection
 });
 
 // Export TypeScript type for video story
@@ -143,9 +143,9 @@ export type CombineVideoScenesInput = z.infer<typeof combineVideoScenesSchema>;
 
 // Subscription update validation schema
 export const updateSubscriptionSchema = z.object({
-  plan: z.enum(['free_user_plan', 'basic_plan', 'growth_plan', 'pro_plan'], {
-    errorMap: () => ({ message: "Invalid subscription plan" }),
-  }),
+	plan: z.enum(["free_user_plan", "basic_plan", "growth_plan", "pro_plan"], {
+		errorMap: () => ({ message: "Invalid subscription plan" }),
+	}),
 });
 
 // Export TypeScript type for subscription update

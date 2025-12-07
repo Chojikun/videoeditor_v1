@@ -79,8 +79,8 @@ export function VideoStoryCreatorV2() {
 	const [aspectRatio, setAspectRatio] = useState<"16:9" | "9:16" | "1:1">(
 		"16:9"
 	);
-	const [agentAI, setAgentAI] = useState<"veo3" | "veo3fast" | "seedance">(
-		"seedance"
+	const [agentAI, setAgentAI] = useState<"veo3" | "veo3fast" | "kling">(
+		"kling"
 	);
 	const [resolution, setResolution] = useState<"720p" | "1080p">("720p");
 	const [generateAudio, setGenerateAudio] = useState(true);
@@ -341,11 +341,11 @@ export function VideoStoryCreatorV2() {
 							Veo 3 Fast
 						</TabsTrigger>
 						<TabsTrigger
-							value="seedance"
+							value="kling"
 							className="md:min-w-36"
 							disabled={isPending || isGenerating}
-							onClick={() => setAgentAI("seedance")}>
-							Seedance 1.0
+							onClick={() => setAgentAI("kling")}>
+							Kling
 						</TabsTrigger>
 					</TabsList>
 				</Tabs>

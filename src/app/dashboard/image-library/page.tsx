@@ -1,5 +1,5 @@
 import ImageLibraryPage from "@/views/image_library";
 
-export default async function ImageListsPage() {
+export default async function ImageLibrary() {
 	return <ImageLibraryPage />;
 }

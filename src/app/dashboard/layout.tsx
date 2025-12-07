@@ -1,13 +1,8 @@
 import type { Metadata } from "next";
 import { Poppins } from "next/font/google";
-import Link from "next/link";
-import { ClerkProvider, SignedIn, SignedOut, UserButton } from "@clerk/nextjs";
+import { ClerkProvider } from "@clerk/nextjs";
 import { dark } from "@clerk/themes";
 import "../globals.css";
-import { HeaderAuthButtons } from "@/components/auth-buttons";
-import { FloatingDock } from "@/components/floating-dock";
-import Footer from "@/components/organisms/footer";
-import Navigation from "@/components/organisms/navigation";
 import NextTopLoader from "nextjs-toploader";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/app/dashboard/(initial)/app-sidebar";
@@ -68,7 +63,7 @@ export default function DashboardLayout({
 						/>
 						{/* <Navigation /> */}
 						<AppSidebar />
-						<main className="w-full min-h-screen">
+						<main className="w-full h-screen">
 							<AppNavigation />
 							<div className="px-12 py-8 mx-auto w-full">{children}</div>
 							{/* <FloatingDock /> */}

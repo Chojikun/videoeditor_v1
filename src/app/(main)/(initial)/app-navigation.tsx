@@ -2,7 +2,6 @@
 
 import { menuNavigation } from "@/constanta/menu_navigation";
 import { SignedOut, SignedIn, UserButton, useAuth } from "@clerk/nextjs";
-import { HeaderAuthButtons } from "../auth-buttons";
 import Link from "next/link";
 import {
 	BookOpenIcon,
@@ -13,7 +12,6 @@ import {
 	UploadCloudIcon,
 	MenuIcon,
 } from "lucide-react";
-import { Button } from "../ui/button";
 import { AppRouting } from "@/constanta/app_routing";
 import { cn } from "@/lib/utils";
 import { usePathname } from "next/navigation";
@@ -22,8 +20,11 @@ import { checkUserCredits } from "@/lib/actions/credit-actions";
 import { LiaCogSolid } from "react-icons/lia";
 import { IconDashboard } from "@tabler/icons-react";
 import clsx from "clsx";
+import { HeaderAuthButtons } from "@/components/auth-buttons";
+import { Button } from "@/components/ui/button";
+import { UploadMediaForm } from "@/components/forms/upload-form";
 
-export default function Navigation() {
+export default function AppNavigation() {
 	const pathname = usePathname();
 	const { userId } = useAuth();
 
@@ -85,35 +86,25 @@ export default function Navigation() {
 									}}
 								/>
 							</div>
-							<div className="hidden xl:flex">
-								<Link href={AppRouting.SETTINGS.INDEX} className="mt-1">
-									<IconDashboard className="text-muted-foreground w-6 h-6" />
-								</Link>
-							</div>
-							<div className="flex xl:hidden">
-								<Link href={AppRouting.SETTINGS.INDEX} className="mt-1">
-									<MenuIcon className="text-muted-foreground w-6 h-6" />
-								</Link>
-							</div>
 						</SignedIn>
 					</div>
 				</div>
 			</header>
 			<SignedIn>
 				<div className="hidden xl:flex flex-row space-x-3 justify-center items-center py-5 bg-transparent border-b border-border px-4 md:px-24">
-					{/* <Link href={AppRouting.DASHBOARD}>
+					<Link href={AppRouting.DASHBOARD.INDEX}>
 						<Button
 							size="default"
 							className={cn(
 								"gap-2 border border-white bg-transparent text-white shadow-lg hover:bg-black hover:text-white hover:border hover:border-white transition-all duration-200 hover:scale-105 relative overflow-hidden group",
 								{
 									"bg-white text-black hover:bg-white hover:text-black":
-										pathname === AppRouting.DASHBOARD,
+										pathname === AppRouting.DASHBOARD.INDEX,
 								}
 							)}>
 							<IconDashboard className="h-4 w-4 animate-pulse" /> Dashboard
 						</Button>
-					</Link> */}
+					</Link>
 					<Link href={AppRouting.AI_GENERATE.STORYTELLING}>
 						<Button
 							size="default"
@@ -124,8 +115,7 @@ export default function Navigation() {
 										pathname === AppRouting.AI_GENERATE.STORYTELLING,
 								}
 							)}>
-							<BookOpenIcon className="h-4 w-4 animate-pulse" />+ AI Generate
-							Storytelling
+							<BookOpenIcon className="h-4 w-4 animate-pulse" />+ Storytelling
 						</Button>
 					</Link>
 					<Link href={AppRouting.AI_GENERATE.TEXT_TO_IMAGE}>
@@ -184,19 +174,23 @@ export default function Navigation() {
 							{/* <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-orange-400/20 via-amber-400/20 to-orange-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" /> */}
 						</Button>
 					</Link>
-					<Button
-						size="default"
-						className={cn(
-							"gap-2 border border-white bg-transparent text-white shadow-lg hover:bg-black hover:text-white hover:border hover:border-white transition-all duration-200 hover:scale-105 relative overflow-hidden group"
-							// {
-							// 	"bg-white text-black hover:bg-white hover:text-black":
-							// 		pathname === AppRouting.AI_GENERATE.VIDEO_STORY_CREATION,
-							// }
-						)}>
-						<UploadCloudIcon className="h-4 w-4 animate-pulse" />
-						Upload
-						{/* <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-orange-400/20 via-amber-400/20 to-orange-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" /> */}
-					</Button>
+					<UploadMediaForm
+						triggerButton={
+							<Button
+								size="default"
+								className={cn(
+									"gap-2 border border-white bg-transparent text-white shadow-lg hover:bg-black hover:text-white hover:border hover:border-white transition-all duration-200 hover:scale-105 relative overflow-hidden group"
+									// {
+									// 	"bg-white text-black hover:bg-white hover:text-black":
+									// 		pathname === AppRouting.AI_GENERATE.VIDEO_STORY_CREATION,
+									// }
+								)}>
+								<UploadCloudIcon className="h-4 w-4 animate-pulse" />
+								Upload
+								{/* <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-orange-400/20 via-amber-400/20 to-orange-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" /> */}
+							</Button>
+						}
+					/>
 				</div>
 			</SignedIn>
 		</>
