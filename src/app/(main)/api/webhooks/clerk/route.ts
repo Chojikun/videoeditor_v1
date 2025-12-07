@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { Webhook } from "svix";
@@ -6,7 +7,6 @@ import { createOrUpdateUserSubscription } from "@/lib/actions/credit-actions";
 import { SubscriptionPlan } from "@/db/user-subscription-schema";
 import { connectToDatabase } from "@/db/connect";
 import { SubscriptionChange } from "@/db/subscription-changes-schema";
-import { PLANS } from "@/lib/billing-constants";
 
 /**
  * Clerk Webhook Handler for Billing Events
@@ -127,7 +127,7 @@ async function handleUserCreated(evt: WebhookEvent) {
 	// Ensure MongoDB connection
 	await connectToDatabase();
 
-	const userData = evt.data as { id: string; [key: string]: any };
+	const userData = evt.data as Record<string, unknown> & { id: string };
 	const userId = userData.id;
 
 	console.log(`👤 Creating subscription for new user: ${userId}`);

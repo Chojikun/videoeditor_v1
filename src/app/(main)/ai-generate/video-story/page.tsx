@@ -2,6 +2,9 @@ import { ProtectedRoute } from "@/components/billing/protected-route";
 import { AppRouting } from "@/constanta/app_routing";
 import VideoStoryPage from "@/views/ai_generate/video_story";
 
+// Force dynamic rendering since this page uses authentication
+export const dynamic = 'force-dynamic';
+
 export default async function VideoStory() {
 	// const { userId } = await auth();
 
