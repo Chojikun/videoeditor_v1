@@ -156,16 +156,20 @@ export function VideoEditorClient({
 					className={`grid w-full ${
 						hasFullEditorAccess ? "grid-cols-3" : "grid-cols-1"
 					}`}>
-					<TabsTrigger value="preview" className="gap-2">
-						<PlayIcon className="h-4 w-4" />
-						Preview
-					</TabsTrigger>
 					{hasFullEditorAccess && (
 						<>
 							<TabsTrigger value="clips" className="gap-2">
 								<PlusIcon className="h-4 w-4" />
 								Add Clips
 							</TabsTrigger>
+						</>
+					)}
+					<TabsTrigger value="preview" className="gap-2">
+						<PlayIcon className="h-4 w-4" />
+						Preview
+					</TabsTrigger>
+					{hasFullEditorAccess && (
+						<>
 							<TabsTrigger value="edit" className="gap-2">
 								<ScissorsIcon className="h-4 w-4" />
 								Edit

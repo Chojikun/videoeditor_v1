@@ -23,7 +23,7 @@ export interface IVideo extends Document {
   
   // AI Generation metadata
   aiGenerated?: boolean; // Whether this video was AI-generated
-  generationType?: 'text-to-video' | 'image-to-video' | 'manual-upload'; // Type of generation
+  generationType?: 'text-to-video' | 'image-to-video' | 'manual-upload' | 'video-composition'; // Type of generation
   generationPrompt?: string; // Original prompt used for generation
   generationSettings?: {
     aspectRatio?: string;
@@ -113,7 +113,7 @@ const videoSchema = new Schema<IVideo>(
     },
     generationType: {
       type: String,
-      enum: ['text-to-video', 'image-to-video', 'manual-upload'],
+      enum: ['text-to-video', 'image-to-video', 'manual-upload', 'video-composition'],
       default: 'manual-upload',
     },
     generationPrompt: {

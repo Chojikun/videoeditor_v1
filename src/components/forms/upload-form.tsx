@@ -145,10 +145,12 @@ export function UploadMediaForm({
 
 				<div className="flex w-full flex-col gap-6">
 					<Tabs defaultValue={defaultValue || "image"} className="w-full">
-						<TabsList className="w-full">
-							<TabsTrigger value="image">Image</TabsTrigger>
-							<TabsTrigger value="video">Video</TabsTrigger>
-						</TabsList>
+						{!defaultValue && (
+							<TabsList className="w-full">
+								<TabsTrigger value="image">Image</TabsTrigger>
+								<TabsTrigger value="video">Video</TabsTrigger>
+							</TabsList>
+						)}
 						<div className="py-4">
 							<TabsContent value="image">
 								<ImageUploadForm />

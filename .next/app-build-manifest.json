@@ -1,15 +1,56 @@
 {
-	"pages": {
-		"/(main)/layout": [
-			"static/chunks/webpack.js",
-			"static/chunks/main-app.js",
-			"static/css/app/(main)/layout.css",
-			"static/chunks/app/(main)/layout.js"
-		],
-		"/(main)/page": [
-			"static/chunks/webpack.js",
-			"static/chunks/main-app.js",
-			"static/chunks/app/(main)/page.js"
-		]
-	}
+  "pages": {
+    "/dashboard/layout": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/css/app/dashboard/layout.css",
+      "static/chunks/app/dashboard/layout.js"
+    ],
+    "/dashboard/image-library/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/dashboard/image-library/page.js"
+    ],
+    "/dashboard/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/dashboard/page.js"
+    ],
+    "/(main)/layout": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/css/app/(main)/layout.css",
+      "static/chunks/app/(main)/layout.js"
+    ],
+    "/(main)/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/(main)/page.js"
+    ],
+    "/dashboard/social-media/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/dashboard/social-media/page.js"
+    ],
+    "/dashboard/video-library/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/dashboard/video-library/page.js"
+    ],
+    "/api/video-lists/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/video-lists/route.js"
+    ],
+    "/api/social-media-status/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/social-media-status/route.js"
+    ],
+    "/dashboard/editor/videos/[videoId]/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/dashboard/editor/videos/[videoId]/page.js"
+    ]
+  }
 }
