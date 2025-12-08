@@ -15,6 +15,7 @@ import type {
   SubscriptionUpdateResult,
   SubscriptionStatus,
 } from "@/types/subscription";
+import { createOrUpdateUserSubscription } from "@/lib/services/subscription-service";
 
 /**
  * Update user subscription plan
@@ -75,13 +76,27 @@ export async function updateSubscription(input: UpdateSubscriptionInput) {
       },
     });
 
-    console.log("✅ Subscription updated successfully:", {
+    console.log("✅ Subscription updated successfully in Clerk:", {
       userId,
       plan: validatedInput.plan,
       timestamp: now,
     });
 
-    // 4. Revalidate relevant paths to reflect changes
+    // 4. Sync with MongoDB to update credits
+    try {
+      await createOrUpdateUserSubscription(
+        userId,
+        validatedInput.plan,
+        "active"
+      );
+      console.log("✅ Credits synced to MongoDB successfully");
+    } catch (mongoError) {
+      console.error("⚠️ Failed to sync credits to MongoDB:", mongoError);
+      // Don't fail the entire operation if MongoDB sync fails
+      // The webhook will catch it later
+    }
+
+    // 5. Revalidate relevant paths to reflect changes
     revalidatePath("/dashboard");
     revalidatePath("/pricing");
     revalidatePath("/");

@@ -65,114 +65,121 @@ export default async function DashboardPage() {
 
 	return (
 		<div className="container mx-auto p-6 space-y-8">
-			{/* Quick Navigation */}
-			<div className="flex items-center gap-3 flex-wrap">
-				{/* Current Plan Badge */}
-				<Badge
-					variant="outline"
-					className="px-3 py-1.5 bg-gradient-to-r from-violet-50 to-purple-50 border-violet-200 text-violet-700 font-medium">
-					<ZapIcon className="h-3 w-3 mr-1" />
-					{getPlanName(userPlan)} Plan
-				</Badge>
-
-				{/* Upload Button - Only for Growth & Pro plans */}
-				{featureAccess.features.uploadVideo ? (
-					<DropdownMenu>
-						<DropdownMenuTrigger asChild>
+			{/* Top Bar with Plan Status */}
+			<div className="flex items-center justify-between gap-4 flex-wrap">
+				{/* Quick Navigation - Left Side */}
+				<div className="flex items-center gap-3 flex-wrap">
+					{/* Upload Button - Only for Growth & Pro plans */}
+					{featureAccess.features.uploadVideo ? (
+						<DropdownMenu>
+							<DropdownMenuTrigger asChild>
+								<Button
+									variant="default"
+									className="gap-2 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white shadow-lg">
+									<UploadIcon className="h-4 w-4" />
+									Upload
+								</Button>
+							</DropdownMenuTrigger>
+							<DropdownMenuContent align="start">
+								<DropdownMenuItem asChild>
+									<ImageUploadForm
+										triggerButton={
+											<button className="cursor-pointer w-full flex items-center gap-2 px-2 py-1.5 text-sm hover:bg-accent rounded-sm">
+												<ImageIcon className="h-4 w-4" />
+												Image
+											</button>
+										}
+									/>
+								</DropdownMenuItem>
+								<DropdownMenuItem asChild>
+									<VideoUploadForm
+										triggerButton={
+											<button className="cursor-pointer w-full flex items-center gap-2 px-2 py-1.5 text-sm hover:bg-accent rounded-sm">
+												<VideoIcon className="h-4 w-4" />
+												Video
+											</button>
+										}
+									/>
+								</DropdownMenuItem>
+							</DropdownMenuContent>
+						</DropdownMenu>
+					) : (
+						<LockedFeatureOverlay requiredPlan={PLANS.GROWTH}>
 							<Button
 								variant="default"
-								className="gap-2 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white shadow-lg">
+								className="gap-2 bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-lg">
 								<UploadIcon className="h-4 w-4" />
 								Upload
 							</Button>
-						</DropdownMenuTrigger>
-						<DropdownMenuContent align="start">
-							<DropdownMenuItem asChild>
-								<ImageUploadForm
-									triggerButton={
-										<button className="cursor-pointer w-full flex items-center gap-2 px-2 py-1.5 text-sm hover:bg-accent rounded-sm">
-											<ImageIcon className="h-4 w-4" />
-											Image
-										</button>
-									}
-								/>
-							</DropdownMenuItem>
-							<DropdownMenuItem asChild>
-								<VideoUploadForm
-									triggerButton={
-										<button className="cursor-pointer w-full flex items-center gap-2 px-2 py-1.5 text-sm hover:bg-accent rounded-sm">
-											<VideoIcon className="h-4 w-4" />
-											Video
-										</button>
-									}
-								/>
-							</DropdownMenuItem>
-						</DropdownMenuContent>
-					</DropdownMenu>
-				) : (
-					<LockedFeatureOverlay requiredPlan={PLANS.GROWTH}>
-						<Button
-							variant="default"
-							className="gap-2 bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-lg">
-							<UploadIcon className="h-4 w-4" />
-							Upload
-						</Button>
-					</LockedFeatureOverlay>
-				)}
+						</LockedFeatureOverlay>
+					)}
 
-				{/* Lists Button - Only for Pro plan */}
-				{userPlan === PLANS.PRO ? (
-					<DropdownMenu>
-						<DropdownMenuTrigger asChild>
+					{/* Lists Button - Only for Pro plan */}
+					{userPlan === PLANS.PRO ? (
+						<DropdownMenu>
+							<DropdownMenuTrigger asChild>
+								<Button variant="outline" className="gap-2">
+									<ListIcon className="h-4 w-4" />
+									Lists
+								</Button>
+							</DropdownMenuTrigger>
+							<DropdownMenuContent align="start">
+								<DropdownMenuItem asChild>
+									<Link
+										href="/image-lists"
+										className="cursor-pointer w-full flex items-center gap-2">
+										<ImageIcon className="h-4 w-4" />
+										Image Lists
+									</Link>
+								</DropdownMenuItem>
+								<DropdownMenuItem asChild>
+									<Link
+										href="/video-lists"
+										className="cursor-pointer w-full flex items-center gap-2">
+										<VideoIcon className="h-4 w-4" />
+										Video Lists
+									</Link>
+								</DropdownMenuItem>
+								{featureAccess.features.scheduleUpload && (
+									<DropdownMenuItem asChild>
+										<Link
+											href="/schedule-upload"
+											className="cursor-pointer w-full flex items-center gap-2">
+											<Calendar className="h-4 w-4" />
+											Schedule Uploads
+										</Link>
+									</DropdownMenuItem>
+								)}
+							</DropdownMenuContent>
+						</DropdownMenu>
+					) : (
+						<LockedFeatureOverlay requiredPlan={PLANS.PRO}>
 							<Button variant="outline" className="gap-2">
 								<ListIcon className="h-4 w-4" />
 								Lists
 							</Button>
-						</DropdownMenuTrigger>
-						<DropdownMenuContent align="start">
-							<DropdownMenuItem asChild>
-								<Link
-									href="/image-lists"
-									className="cursor-pointer w-full flex items-center gap-2">
-									<ImageIcon className="h-4 w-4" />
-									Image Lists
-								</Link>
-							</DropdownMenuItem>
-							<DropdownMenuItem asChild>
-								<Link
-									href="/video-lists"
-									className="cursor-pointer w-full flex items-center gap-2">
-									<VideoIcon className="h-4 w-4" />
-									Video Lists
-								</Link>
-							</DropdownMenuItem>
-							{featureAccess.features.scheduleUpload && (
-								<DropdownMenuItem asChild>
-									<Link
-										href="/schedule-upload"
-										className="cursor-pointer w-full flex items-center gap-2">
-										<Calendar className="h-4 w-4" />
-										Schedule Uploads
-									</Link>
-								</DropdownMenuItem>
-							)}
-						</DropdownMenuContent>
-					</DropdownMenu>
-				) : (
-					<LockedFeatureOverlay requiredPlan={PLANS.PRO}>
-						<Button variant="outline" className="gap-2">
-							<ListIcon className="h-4 w-4" />
-							Lists
-						</Button>
-					</LockedFeatureOverlay>
-				)}
+						</LockedFeatureOverlay>
+					)}
+				</div>
 
-				<Link href="/pricing">
-					<Button variant="ghost" className="gap-2">
-						<ZapIcon className="h-4 w-4" />
-						{userPlan === PLANS.FREE ? "Upgrade Plan" : "View Plans"}
-					</Button>
-				</Link>
+				{/* Plan Status - Right Side */}
+				<div className="flex items-center gap-3">
+					{/* Current Plan Badge */}
+					<Badge
+						variant="outline"
+						className="px-3 py-1.5 bg-gradient-to-r from-violet-50 to-purple-50 border-violet-200 text-violet-700 font-medium">
+						<ZapIcon className="h-3 w-3 mr-1" />
+						{getPlanName(userPlan)} Plan
+					</Badge>
+
+					{/* View Plans Button */}
+					<Link href="/pricing">
+						<Button variant="ghost" className="gap-2">
+							<ZapIcon className="h-4 w-4" />
+							{userPlan === PLANS.FREE ? "Upgrade Plan" : "View Plans"}
+						</Button>
+					</Link>
+				</div>
 			</div>
 
 			{/* Header */}
@@ -189,17 +196,16 @@ export default async function DashboardPage() {
 						<Link href="/storytelling">
 							<Button
 								size="lg"
-								className="gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-lg hover:shadow-emerald-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group">
+								className="gap-2 border border-white bg-transparent text-white shadow-lg hover:bg-black hover:text-white hover:border hover:border-white transition-all duration-200 hover:scale-105 relative overflow-hidden group">
 								<BookOpenIcon className="h-4 w-4 animate-pulse" />
 								+ AI Generate Storytelling
-								<div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-emerald-400/20 via-teal-400/20 to-emerald-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
 							</Button>
 						</Link>
 					) : (
 						<LockedFeatureOverlay requiredPlan={PLANS.FREE}>
 							<Button
 								size="lg"
-								className="gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-lg">
+								className="gap-2 border border-white bg-transparent text-white shadow-lg">
 								<BookOpenIcon className="h-4 w-4" />+ AI Generate Storytelling
 							</Button>
 						</LockedFeatureOverlay>
@@ -210,18 +216,17 @@ export default async function DashboardPage() {
 						<Link href="/text-to-image">
 							<Button
 								size="lg"
-								className="gap-2 bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-700 hover:to-purple-700 text-white shadow-lg hover:shadow-pink-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group">
-								<ImageIcon className="h-4 w-4 animate-pulse" />
+								className="gap-2 border border-white bg-transparent text-white shadow-lg hover:bg-black hover:text-white hover:border hover:border-white transition-all duration-200 hover:scale-105 relative overflow-hidden group">
+								<SparklesIcon className="h-4 w-4 animate-pulse" />
 								+ Text to Image
-								<div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-pink-400/20 via-purple-400/20 to-pink-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
 							</Button>
 						</Link>
 					) : (
 						<LockedFeatureOverlay requiredPlan={PLANS.FREE}>
 							<Button
 								size="lg"
-								className="gap-2 bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow-lg">
-								<ImageIcon className="h-4 w-4" />+ Text to Image
+								className="gap-2 border border-white bg-transparent text-white shadow-lg">
+								<SparklesIcon className="h-4 w-4" />+ Text to Image
 							</Button>
 						</LockedFeatureOverlay>
 					)}
@@ -231,18 +236,17 @@ export default async function DashboardPage() {
 						<Link href="/generate">
 							<Button
 								size="lg"
-								className="gap-2 bg-violet-600 hover:bg-violet-700 text-white shadow-lg hover:shadow-violet-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group">
+								className="gap-2 border border-white bg-transparent text-white shadow-lg hover:bg-black hover:text-white hover:border hover:border-white transition-all duration-200 hover:scale-105 relative overflow-hidden group">
 								<SparklesIcon className="h-4 w-4 animate-pulse" />
-								+ Generate AI Text to Video
-								<div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-violet-400/20 via-purple-400/20 to-violet-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
+								+ Text to Video
 							</Button>
 						</Link>
 					) : (
 						<LockedFeatureOverlay requiredPlan={PLANS.BASIC}>
 							<Button
 								size="lg"
-								className="gap-2 bg-violet-600 text-white shadow-lg">
-								<SparklesIcon className="h-4 w-4" />+ Generate AI Text to Video
+								className="gap-2 border border-white bg-transparent text-white shadow-lg">
+								<SparklesIcon className="h-4 w-4" />+ Text to Video
 							</Button>
 						</LockedFeatureOverlay>
 					)}
@@ -252,18 +256,17 @@ export default async function DashboardPage() {
 						<Link href="/gen-image-to-video">
 							<Button
 								size="lg"
-								className="gap-2 bg-blue-600 hover:bg-blue-700 text-white shadow-lg hover:shadow-blue-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group">
+								className="gap-2 border border-white bg-transparent text-white shadow-lg hover:bg-black hover:text-white hover:border hover:border-white transition-all duration-200 hover:scale-105 relative overflow-hidden group">
 								<ImageIcon className="h-4 w-4 animate-pulse" />
-								+ Generate AI Image to Video
-								<div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-blue-400/20 via-sky-400/20 to-blue-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
+								+ Image to Video
 							</Button>
 						</Link>
 					) : (
 						<LockedFeatureOverlay requiredPlan={PLANS.BASIC}>
 							<Button
 								size="lg"
-								className="gap-2 bg-blue-600 text-white shadow-lg">
-								<ImageIcon className="h-4 w-4" />+ Generate AI Image to Video
+								className="gap-2 border border-white bg-transparent text-white shadow-lg">
+								<ImageIcon className="h-4 w-4" />+ Image to Video
 							</Button>
 						</LockedFeatureOverlay>
 					)}
@@ -273,17 +276,16 @@ export default async function DashboardPage() {
 						<Link href="/create-video-story">
 							<Button
 								size="lg"
-								className="gap-2 bg-orange-600 hover:bg-orange-700 text-white shadow-lg hover:shadow-orange-500/25 transition-all duration-200 hover:scale-105 relative overflow-hidden group">
+								className="gap-2 border border-white bg-transparent text-white shadow-lg hover:bg-black hover:text-white hover:border hover:border-white transition-all duration-200 hover:scale-105 relative overflow-hidden group">
 								<FilmIcon className="h-4 w-4 animate-pulse" />
 								+ Create Video Story
-								<div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-orange-400/20 via-amber-400/20 to-orange-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" />
 							</Button>
 						</Link>
 					) : (
 						<LockedFeatureOverlay requiredPlan={PLANS.GROWTH}>
 							<Button
 								size="lg"
-								className="gap-2 bg-orange-600 text-white shadow-lg">
+								className="gap-2 border border-white bg-transparent text-white shadow-lg">
 								<FilmIcon className="h-4 w-4" />+ Create Video Story
 							</Button>
 						</LockedFeatureOverlay>
@@ -404,40 +406,40 @@ export default async function DashboardPage() {
 					<div className="flex gap-3 flex-wrap justify-center">
 						{featureAccess.features.storytelling && (
 							<Link href="/storytelling">
-								<Button className="gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white">
-									<BookOpenIcon className="h-4 w-4" />
+								<Button className="gap-2 border border-white bg-transparent text-white shadow-lg hover:bg-black hover:text-white hover:border hover:border-white transition-all duration-200 hover:scale-105 relative overflow-hidden group">
+									<BookOpenIcon className="h-4 w-4 animate-pulse" />
 									AI Generate Storytelling
 								</Button>
 							</Link>
 						)}
 						{featureAccess.features.textToImage && (
 							<Link href="/text-to-image">
-								<Button className="gap-2 bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-700 hover:to-purple-700 text-white">
-									<ImageIcon className="h-4 w-4" />
+								<Button className="gap-2 border border-white bg-transparent text-white shadow-lg hover:bg-black hover:text-white hover:border hover:border-white transition-all duration-200 hover:scale-105 relative overflow-hidden group">
+									<SparklesIcon className="h-4 w-4 animate-pulse" />
 									Text to Image
 								</Button>
 							</Link>
 						)}
 						{featureAccess.features.textToVideo && (
 							<Link href="/generate">
-								<Button className="gap-2">
-									<SparklesIcon className="h-4 w-4" />
-									Generate AI Text to Video
+								<Button className="gap-2 border border-white bg-transparent text-white shadow-lg hover:bg-black hover:text-white hover:border hover:border-white transition-all duration-200 hover:scale-105 relative overflow-hidden group">
+									<SparklesIcon className="h-4 w-4 animate-pulse" />
+									Text to Video
 								</Button>
 							</Link>
 						)}
 						{featureAccess.features.imageToVideo && (
 							<Link href="/gen-image-to-video">
-								<Button className="gap-2" variant="outline">
-									<ImageIcon className="h-4 w-4" />
-									Generate AI Image to Video
+								<Button className="gap-2 border border-white bg-transparent text-white shadow-lg hover:bg-black hover:text-white hover:border hover:border-white transition-all duration-200 hover:scale-105 relative overflow-hidden group">
+									<ImageIcon className="h-4 w-4 animate-pulse" />
+									Image to Video
 								</Button>
 							</Link>
 						)}
 						{featureAccess.features.uploadVideo && (
 							<Link href="/create-video-story">
-								<Button className="gap-2" variant="outline">
-									<FilmIcon className="h-4 w-4" />
+								<Button className="gap-2 border border-white bg-transparent text-white shadow-lg hover:bg-black hover:text-white hover:border hover:border-white transition-all duration-200 hover:scale-105 relative overflow-hidden group">
+									<FilmIcon className="h-4 w-4 animate-pulse" />
 									Create Video Story
 								</Button>
 							</Link>

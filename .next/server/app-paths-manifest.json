@@ -1,8 +1,6 @@
 {
   "/_not-found/page": "app/_not-found/page.js",
-  "/favicon.ico/route": "app/favicon.ico/route.js",
   "/(main)/page": "app/(main)/page.js",
   "/dashboard/page": "app/dashboard/page.js",
-  "/(main)/pricing/page": "app/(main)/pricing/page.js",
-  "/(main)/settings/page": "app/(main)/settings/page.js"
+  "/(main)/pricing/page": "app/(main)/pricing/page.js"
 }

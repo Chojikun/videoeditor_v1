@@ -1,7 +1,7 @@
 "use client";
 
 import { menuNavigation } from "@/constanta/menu_navigation";
-import { SignedOut, SignedIn, UserButton, useAuth } from "@clerk/nextjs";
+import { SignedOut, SignedIn, UserButton } from "@clerk/nextjs";
 import { HeaderAuthButtons } from "../auth-buttons";
 import Link from "next/link";
 import {
@@ -17,29 +17,14 @@ import { Button } from "../ui/button";
 import { AppRouting } from "@/constanta/app_routing";
 import { cn } from "@/lib/utils";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
-import { checkUserCredits } from "@/lib/actions/credit-actions";
 import { LiaCogSolid } from "react-icons/lia";
 import { IconDashboard } from "@tabler/icons-react";
 import clsx from "clsx";
+import { useCredits } from "@/hooks/use-credits";
 
 export default function Navigation() {
 	const pathname = usePathname();
-	const { userId } = useAuth();
-
-	const [credit, setCredit] = useState<number>(0);
-	const [creditStatus, setCreditStatus] = useState<any>(null);
-
-	useEffect(() => {
-		// Only check credits if userId exists
-		if (userId) {
-			checkUserCredits(userId.toString()).then((res) => {
-				if (res.success && res.data) {
-					setCredit(res.data.remainingCredits);
-				}
-			});
-		}
-	}, [userId]);
+	const { credits, isLoading, refreshCredits } = useCredits();
 	return (
 		<>
 			<header className="border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">
@@ -77,7 +62,9 @@ export default function Navigation() {
 							<div className="flex items-center gap-2">
 								<div className="flex text-xs gap-0.5">
 									<span>Credit:</span>
-									<span>{credit}</span>
+									<span className="font-semibold">
+										{isLoading ? "..." : credits}
+									</span>
 								</div>
 								<UserButton
 									afterSignOutUrl="/"

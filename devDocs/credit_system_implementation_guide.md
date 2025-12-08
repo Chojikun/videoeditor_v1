@@ -7,14 +7,14 @@ This guide explains how to integrate the MongoDB-based credit system with AI gen
 
 | Operation | Page | Cost | Notes |
 |-----------|------|------|-------|
-| AI Storytelling | `/storytelling` | 2 credits | Per generation |
-| Text to Image | `/text-to-image` | 5 credits | Per image |
-| Text to Video | `/generate` | 10 credits | Per video |
-| Image to Video | `/gen-image-to-video` | 10 credits | Per video |
-| Video Story Creation | `/create-video-story` | 10 credits | Per prompt (multiplied by number of scenes) |
+| AI Storytelling | `/storytelling` | 5 credits | Per generation |
+| Text to Image | `/text-to-image` | 10 credits | Per image |
+| Text to Video | `/generate` | 20 credits | Per video |
+| Image to Video | `/gen-image-to-video` | 20 credits | Per video |
+| Video Story Creation | `/create-video-story` | 80 credits | Per prompt (multiplied by number of scenes) |
 | Social Media | `/social-media` | 5 credits | Per generation |
-| Upload Scheduler | `/schedule-upload` | 1 credit | Per scheduled upload |
-| Video Edit | Video editor | 1 credit | Per video edited |
+| Upload Scheduler | `/schedule-upload` | 5 credit | Per scheduled upload |
+| Video Edit | Video editor | 5 credit | Per video edited |
 
 ## Plan Credit Allocations
 
