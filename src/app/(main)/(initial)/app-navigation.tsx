@@ -1,12 +1,7 @@
 "use client";
 
 import { menuNavigation } from "@/constanta/menu_navigation";
-<<<<<<< HEAD:src/app/(main)/(initial)/app-navigation.tsx
-import { SignedOut, SignedIn, UserButton, useAuth } from "@clerk/nextjs";
-=======
 import { SignedOut, SignedIn, UserButton } from "@clerk/nextjs";
-import { HeaderAuthButtons } from "../auth-buttons";
->>>>>>> 4a629415763da5d7774a53626c9b2e9e8774bb73:src/components/organisms/navigation.tsx
 import Link from "next/link";
 import {
 	BookOpenIcon,
@@ -23,13 +18,10 @@ import { usePathname } from "next/navigation";
 import { LiaCogSolid } from "react-icons/lia";
 import { IconDashboard } from "@tabler/icons-react";
 import clsx from "clsx";
-<<<<<<< HEAD:src/app/(main)/(initial)/app-navigation.tsx
-import { HeaderAuthButtons } from "@/components/auth-buttons";
+import { useCredits } from "@/hooks/use-credits";
 import { Button } from "@/components/ui/button";
 import { UploadMediaForm } from "@/components/forms/upload-form";
-=======
-import { useCredits } from "@/hooks/use-credits";
->>>>>>> 4a629415763da5d7774a53626c9b2e9e8774bb73:src/components/organisms/navigation.tsx
+import { HeaderAuthButtons } from "@/components/auth-buttons";
 
 export default function AppNavigation() {
 	const pathname = usePathname();
