@@ -10,6 +10,7 @@ import { PLANS } from "@/lib/billing-constants";
 import Link from "next/link";
 import { updateSubscription } from "@/lib/actions/subscription-actions";
 import { useRouter } from "next/navigation";
+import { triggerSubscriptionRefresh } from "@/hooks/use-credits";
 
 interface PricingTableProps {
   userId: string | null;
@@ -58,6 +59,14 @@ export function PricingTable({ userId }: PricingTableProps) {
         const result = await updateSubscription({ plan: planId });
 
         if (result.success) {
+          console.log("✅ Subscription upgraded successfully");
+          
+          // Trigger credit refresh event for all navigation components
+          triggerSubscriptionRefresh();
+          
+          // Small delay to ensure MongoDB has updated
+          await new Promise(resolve => setTimeout(resolve, 500));
+          
           // Success - redirect to dashboard
           router.push("/dashboard");
         } else {

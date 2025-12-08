@@ -3,6 +3,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { UserSubscription } from "@/db/user-subscription-schema";
 import { connectToDatabase } from "@/db/connect";
+import { revalidatePath } from "next/cache";
 
 /**
  * Credit management result types
@@ -40,6 +41,14 @@ export async function checkUserCredits(
 	requiredCredits: number = 1
 ): Promise<CreditUsageResult> {
 	try {
+		// Validate userId parameter
+		if (!userId || userId.trim() === "") {
+			return {
+				success: false,
+				error: "User ID is required",
+			};
+		}
+
 		await connectToDatabase();
 
 		let subscription = await UserSubscription.findOne({ userId });
@@ -145,16 +154,20 @@ export async function deductUserCredits(
 			});
 		}
 
-		await subscription.save();
+	await subscription.save();
 
-		console.log("✅ Credits deducted:", {
-			userId,
-			creditsUsed: creditsToUse,
-			remaining: subscription.remainingCredits,
-			feature,
-		});
+	console.log("✅ Credits deducted:", {
+		userId,
+		creditsUsed: creditsToUse,
+		remaining: subscription.remainingCredits,
+		feature,
+	});
 
-		return {
+	// Revalidate paths to trigger UI updates
+	revalidatePath("/dashboard");
+	revalidatePath("/");
+
+	return {
 			success: true,
 			data: {
 				remainingCredits: subscription.remainingCredits,

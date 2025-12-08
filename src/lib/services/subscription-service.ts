@@ -10,6 +10,7 @@ import {
 	SubscriptionPlan,
 } from "@/db/user-subscription-schema";
 import { connectToDatabase } from "@/db/connect";
+import { revalidatePath } from "next/cache";
 
 /**
  * Get user subscription by userId
@@ -97,6 +98,10 @@ export async function createOrUpdateUserSubscription(
 			status: normalizedStatus,
 			credits: subscription.remainingCredits,
 		});
+
+		// Revalidate paths to trigger UI updates
+		revalidatePath("/dashboard");
+		revalidatePath("/");
 	} else {
 		// Create new subscription
 		subscription = new UserSubscription({
@@ -127,6 +132,10 @@ export async function createOrUpdateUserSubscription(
 			status: normalizedStatus,
 			credits: creditAllocation,
 		});
+
+		// Revalidate paths to trigger UI updates
+		revalidatePath("/dashboard");
+		revalidatePath("/");
 	}
 
 	return {

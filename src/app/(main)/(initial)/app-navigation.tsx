@@ -1,7 +1,12 @@
 "use client";
 
 import { menuNavigation } from "@/constanta/menu_navigation";
+<<<<<<< HEAD:src/app/(main)/(initial)/app-navigation.tsx
 import { SignedOut, SignedIn, UserButton, useAuth } from "@clerk/nextjs";
+=======
+import { SignedOut, SignedIn, UserButton } from "@clerk/nextjs";
+import { HeaderAuthButtons } from "../auth-buttons";
+>>>>>>> 4a629415763da5d7774a53626c9b2e9e8774bb73:src/components/organisms/navigation.tsx
 import Link from "next/link";
 import {
 	BookOpenIcon,
@@ -15,29 +20,20 @@ import {
 import { AppRouting } from "@/constanta/app_routing";
 import { cn } from "@/lib/utils";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
-import { checkUserCredits } from "@/lib/actions/credit-actions";
 import { LiaCogSolid } from "react-icons/lia";
 import { IconDashboard } from "@tabler/icons-react";
 import clsx from "clsx";
+<<<<<<< HEAD:src/app/(main)/(initial)/app-navigation.tsx
 import { HeaderAuthButtons } from "@/components/auth-buttons";
 import { Button } from "@/components/ui/button";
 import { UploadMediaForm } from "@/components/forms/upload-form";
+=======
+import { useCredits } from "@/hooks/use-credits";
+>>>>>>> 4a629415763da5d7774a53626c9b2e9e8774bb73:src/components/organisms/navigation.tsx
 
 export default function AppNavigation() {
 	const pathname = usePathname();
-	const { userId } = useAuth();
-
-	const [credit, setCredit] = useState<number>(0);
-	const [creditStatus, setCreditStatus] = useState<any>(null);
-
-	useEffect(() => {
-		checkUserCredits(userId?.toString() || "").then((res) => {
-			if (res.success && res.data) {
-				setCredit(res.data.remainingCredits);
-			}
-		});
-	}, [userId]);
+	const { credits, isLoading, refreshCredits } = useCredits();
 	return (
 		<>
 			<header className="border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">
@@ -75,7 +71,9 @@ export default function AppNavigation() {
 							<div className="flex items-center gap-2">
 								<div className="flex text-xs gap-0.5">
 									<span>Credit:</span>
-									<span>{credit}</span>
+									<span className="font-semibold">
+										{isLoading ? "..." : credits}
+									</span>
 								</div>
 								<UserButton
 									afterSignOutUrl="/"
