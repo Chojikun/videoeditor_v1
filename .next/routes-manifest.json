@@ -1,1 +1,214 @@
-{"version":3,"caseSensitive":false,"basePath":"","rewrites":{"beforeFiles":[],"afterFiles":[],"fallback":[]},"redirects":[{"source":"/:path+/","destination":"/:path+","permanent":true,"internal":true,"regex":"^(?:\\/((?:[^\\/]+?)(?:\\/(?:[^\\/]+?))*))\\/$"}],"headers":[]}
+{
+  "version": 3,
+  "pages404": true,
+  "caseSensitive": false,
+  "basePath": "",
+  "redirects": [
+    {
+      "source": "/:path+/",
+      "destination": "/:path+",
+      "internal": true,
+      "statusCode": 308,
+      "regex": "^(?:/((?:[^/]+?)(?:/(?:[^/]+?))*))/$"
+    }
+  ],
+  "headers": [],
+  "rewrites": {
+    "beforeFiles": [],
+    "afterFiles": [],
+    "fallback": []
+  },
+  "dynamicRoutes": [
+    {
+      "page": "/api/auth/callback/[platform]",
+      "regex": "^/api/auth/callback/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPplatform": "nxtPplatform"
+      },
+      "namedRegex": "^/api/auth/callback/(?<nxtPplatform>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/videos/[videoId]",
+      "regex": "^/videos/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPvideoId": "nxtPvideoId"
+      },
+      "namedRegex": "^/videos/(?<nxtPvideoId>[^/]+?)(?:/)?$"
+    }
+  ],
+  "staticRoutes": [
+    {
+      "page": "/",
+      "regex": "^/(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/(?:/)?$"
+    },
+    {
+      "page": "/_not-found",
+      "regex": "^/_not\\-found(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/_not\\-found(?:/)?$"
+    },
+    {
+      "page": "/ai-generate/image-to-video",
+      "regex": "^/ai\\-generate/image\\-to\\-video(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/ai\\-generate/image\\-to\\-video(?:/)?$"
+    },
+    {
+      "page": "/ai-generate/storytelling",
+      "regex": "^/ai\\-generate/storytelling(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/ai\\-generate/storytelling(?:/)?$"
+    },
+    {
+      "page": "/ai-generate/text-to-image",
+      "regex": "^/ai\\-generate/text\\-to\\-image(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/ai\\-generate/text\\-to\\-image(?:/)?$"
+    },
+    {
+      "page": "/ai-generate/text-to-video",
+      "regex": "^/ai\\-generate/text\\-to\\-video(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/ai\\-generate/text\\-to\\-video(?:/)?$"
+    },
+    {
+      "page": "/ai-generate/video-story",
+      "regex": "^/ai\\-generate/video\\-story(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/ai\\-generate/video\\-story(?:/)?$"
+    },
+    {
+      "page": "/dashboard",
+      "regex": "^/dashboard(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/dashboard(?:/)?$"
+    },
+    {
+      "page": "/dashboard/image-library",
+      "regex": "^/dashboard/image\\-library(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/dashboard/image\\-library(?:/)?$"
+    },
+    {
+      "page": "/dashboard/schedule-upload",
+      "regex": "^/dashboard/schedule\\-upload(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/dashboard/schedule\\-upload(?:/)?$"
+    },
+    {
+      "page": "/dashboard/social-media",
+      "regex": "^/dashboard/social\\-media(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/dashboard/social\\-media(?:/)?$"
+    },
+    {
+      "page": "/dashboard/social-media/connect/instagram",
+      "regex": "^/dashboard/social\\-media/connect/instagram(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/dashboard/social\\-media/connect/instagram(?:/)?$"
+    },
+    {
+      "page": "/dashboard/social-media/connect/tiktok",
+      "regex": "^/dashboard/social\\-media/connect/tiktok(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/dashboard/social\\-media/connect/tiktok(?:/)?$"
+    },
+    {
+      "page": "/dashboard/social-media/connect/youtube",
+      "regex": "^/dashboard/social\\-media/connect/youtube(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/dashboard/social\\-media/connect/youtube(?:/)?$"
+    },
+    {
+      "page": "/dashboard/video-library",
+      "regex": "^/dashboard/video\\-library(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/dashboard/video\\-library(?:/)?$"
+    },
+    {
+      "page": "/debug",
+      "regex": "^/debug(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/debug(?:/)?$"
+    },
+    {
+      "page": "/debug/gcp",
+      "regex": "^/debug/gcp(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/debug/gcp(?:/)?$"
+    },
+    {
+      "page": "/favicon.ico",
+      "regex": "^/favicon\\.ico(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/favicon\\.ico(?:/)?$"
+    },
+    {
+      "page": "/pricing",
+      "regex": "^/pricing(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/pricing(?:/)?$"
+    },
+    {
+      "page": "/pricing-new",
+      "regex": "^/pricing\\-new(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/pricing\\-new(?:/)?$"
+    },
+    {
+      "page": "/settings",
+      "regex": "^/settings(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/settings(?:/)?$"
+    },
+    {
+      "page": "/settings/social-media",
+      "regex": "^/settings/social\\-media(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/settings/social\\-media(?:/)?$"
+    },
+    {
+      "page": "/settings/social-media/connect/instagram",
+      "regex": "^/settings/social\\-media/connect/instagram(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/settings/social\\-media/connect/instagram(?:/)?$"
+    },
+    {
+      "page": "/settings/social-media/connect/tiktok",
+      "regex": "^/settings/social\\-media/connect/tiktok(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/settings/social\\-media/connect/tiktok(?:/)?$"
+    },
+    {
+      "page": "/settings/social-media/connect/youtube",
+      "regex": "^/settings/social\\-media/connect/youtube(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/settings/social\\-media/connect/youtube(?:/)?$"
+    },
+    {
+      "page": "/test-upload",
+      "regex": "^/test\\-upload(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/test\\-upload(?:/)?$"
+    }
+  ],
+  "dataRoutes": [],
+  "rsc": {
+    "header": "rsc",
+    "varyHeader": "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch",
+    "prefetchHeader": "next-router-prefetch",
+    "didPostponeHeader": "x-nextjs-postponed",
+    "contentTypeHeader": "text/x-component",
+    "suffix": ".rsc",
+    "prefetchSuffix": ".prefetch.rsc",
+    "prefetchSegmentHeader": "next-router-segment-prefetch",
+    "prefetchSegmentSuffix": ".segment.rsc",
+    "prefetchSegmentDirSuffix": ".segments"
+  },
+  "rewriteHeaders": {
+    "pathHeader": "x-nextjs-rewritten-path",
+    "queryHeader": "x-nextjs-rewritten-query"
+  }
+}
