@@ -7,6 +7,11 @@ import { db } from "@/db";
 import { Video } from "@/db/schema";
 import { Storage } from "@google-cloud/storage";
 import { validateGCPEnv } from "@/lib/env-validation";
+import { bundle } from "@remotion/bundler";
+import { renderMedia, selectComposition } from "@remotion/renderer";
+import path from "path";
+import fs from "fs";
+import os from "os";
 
 // Validation schema for video rendering (internal use only)
 const renderVideoSchema = z.object({
@@ -32,10 +37,14 @@ const renderVideoSchema = z.object({
 				id: z.string(),
 				videoUrl: z.string().url("Must be a valid video URL"),
 				title: z.string(),
+				startTime: z.number().optional(),
+				endTime: z.number().optional(),
+				duration: z.number().optional(), // Duration from database
 				transition: z
 					.enum(["fade", "slide", "none"])
 					.optional()
 					.default("fade"),
+				textOverlay: z.string().optional(),
 			})
 		)
 		.min(1, "At least one clip is required"),
@@ -96,55 +105,145 @@ export async function renderAndUploadVideo(
 			clipCount: validatedInput.clips.length,
 		});
 
-		// 4. For now, we'll create a simple approach:
-		//    Since we can't run FFmpeg in serverless, we'll concatenate videos using a simpler method
-		//    In production, you'd use Remotion Lambda or a dedicated video processing service
+		// 4. Render video composition using Remotion
+		console.log("🎨 Rendering video composition with Remotion...");
 
-		// Download all video clips
-		console.log("📥 Downloading video clips...");
-		const downloadedClips = await Promise.all(
-			validatedInput.clips.map(async (clip, index) => {
-				try {
-					const response = await fetch(clip.videoUrl);
-					if (!response.ok) {
-						throw new Error(
-							`Failed to download clip ${index + 1}: ${clip.title}`
-						);
-					}
-					const buffer = Buffer.from(await response.arrayBuffer());
-					console.log(
-						`✅ Downloaded clip ${index + 1}: ${clip.title} (${(
-							buffer.length /
-							1024 /
-							1024
-						).toFixed(2)} MB)`
-					);
-					return { buffer, clip };
-				} catch (error) {
-					console.error(`❌ Error downloading clip ${index + 1}:`, error);
-					throw error;
-				}
-			})
+		// Calculate duration based on clips - matching MultiVideoComposition logic
+		const totalDuration = validatedInput.clips.reduce((total, clip) => {
+			// Priority: 1. endTime-startTime, 2. database duration, 3. 8-second fallback
+			let clipDuration = 8; // Default fallback
+
+			if (clip.endTime && clip.startTime) {
+				clipDuration = clip.endTime - clip.startTime;
+			} else if (clip.duration) {
+				clipDuration = clip.duration;
+			}
+
+			console.log(`📊 Clip "${clip.title}" duration: ${clipDuration}s`);
+			return total + clipDuration;
+		}, 0);
+
+		// Create temporary directory for rendering
+		const tempDir = path.join(
+			os.tmpdir(),
+			`video-render-${userId}-${Date.now()}`
 		);
+		fs.mkdirSync(tempDir, { recursive: true });
 
-		// 5. For this MVP, we'll upload the first clip as the rendered result
-		//    In production, you'd use Remotion Lambda to actually render the composition
-		//    or FFmpeg to concatenate the videos
+		let videoBuffer: Buffer;
 
-		// TODO: Implement actual video composition with Remotion Lambda
-		// For now, we'll take the first clip as the "rendered" video
-		const firstClip = downloadedClips[0];
+		try {
+			// Ensure videos directory exists for the symlink
+			const videosDir = path.resolve(process.cwd(), "videos");
+			if (!fs.existsSync(videosDir)) {
+				fs.mkdirSync(videosDir, { recursive: true });
+			}
 
-		if (!firstClip) {
-			return { success: false, error: "No clips to render" };
+			// Bundle Remotion project
+			console.log("📦 Bundling Remotion project...");
+			const bundleLocation = await bundle({
+				entryPoint: path.resolve(process.cwd(), "src/remotion/index.ts"),
+				publicDir: path.resolve(process.cwd(), "public"),
+				webpackOverride: (config) => config,
+			});
+
+			const fps = 30;
+			const durationInFrames = Math.floor(totalDuration * fps);
+
+			console.log(
+				`⏱️  Total duration: ${totalDuration}s (${durationInFrames} frames at ${fps}fps)`
+			);
+			console.log(
+				`🎥 Clips data being sent to composition:`,
+				JSON.stringify(
+					validatedInput.clips.map((c) => ({
+						title: c.title,
+						videoUrl: c.videoUrl,
+						startTime: c.startTime,
+						endTime: c.endTime,
+						duration: c.duration,
+						clipDuration:
+							c.endTime && c.startTime
+								? c.endTime - c.startTime
+								: c.duration
+								? c.duration
+								: 8,
+					})),
+					null,
+					2
+				)
+			);
+
+			// Get composition
+			console.log("🔍 Getting composition...");
+			const comps = await selectComposition({
+				serveUrl: bundleLocation,
+				id: "MultiVideoComposition",
+				inputProps: {
+					clips: validatedInput.clips,
+					backgroundColor: "#000",
+					transitionDuration: 1,
+				},
+			});
+
+			if (!comps) {
+				throw new Error("MultiVideoComposition not found");
+			}
+
+			console.log(
+				`📋 Original composition duration: ${comps.durationInFrames} frames`
+			);
+			console.log(
+				`📋 Overriding with calculated duration: ${durationInFrames} frames`
+			);
+
+			const outputPath = path.join(
+				tempDir,
+				`${validatedInput.title.replace(/[^a-zA-Z0-9]/g, "_")}.mp4`
+			);
+
+			// Render the composition
+			console.log("🎬 Rendering composition...");
+			await renderMedia({
+				composition: comps, // Use composition as-is, duration will be calculated dynamically
+				serveUrl: bundleLocation,
+				outputLocation: outputPath,
+				inputProps: {
+					clips: validatedInput.clips,
+					backgroundColor: "#000",
+					transitionDuration: 1,
+				},
+				codec: "h264",
+				imageFormat: "jpeg",
+			});
+
+			// Read the rendered video
+			console.log("📖 Reading rendered video...");
+			videoBuffer = fs.readFileSync(outputPath);
+
+			console.log(
+				`✅ Video rendered successfully! Size: ${(
+					videoBuffer.length /
+					1024 /
+					1024
+				).toFixed(2)} MB`
+			);
+		} catch (renderError) {
+			console.error("❌ Video rendering failed:", renderError);
+			// Clean up temp files on error
+			fs.rmSync(tempDir, { recursive: true, force: true });
+			return {
+				success: false,
+				error: `Video rendering failed: ${
+					renderError instanceof Error ? renderError.message : "Unknown error"
+				}`,
+			};
 		}
 
-		console.log(
-			"⚙️ Processing video composition (using first clip for MVP)..."
-		);
-		const videoBuffer = firstClip.buffer;
+		// Clean up temp files
+		fs.rmSync(tempDir, { recursive: true, force: true });
 
-		// 6. Initialize GCP Storage
+		// 5. Initialize GCP Storage
 		const storage = new Storage({
 			projectId: gcpConfig.GOOGLE_CLOUD_PROJECT_ID,
 			keyFilename: gcpConfig.GOOGLE_APPLICATION_CREDENTIALS,
@@ -152,10 +251,10 @@ export async function renderAndUploadVideo(
 
 		const bucket = storage.bucket(gcpConfig.GOOGLE_CLOUD_BUCKET);
 
-		// 7. Create user-specific folder path
+		// 6. Create user-specific folder path
 		const userFolderPath = `videos/${userId}`;
 
-		// 8. Ensure user folder exists
+		// 7. Ensure user folder exists
 		try {
 			const gitkeepFile = bucket.file(`${userFolderPath}/.gitkeep`);
 			const [exists] = await gitkeepFile.exists();
@@ -175,14 +274,14 @@ export async function renderAndUploadVideo(
 			console.error("Error creating user folder:", error);
 		}
 
-		// 9. Generate unique filename
+		// 8. Generate unique filename
 		const timestamp = Date.now();
 		const sanitizedTitle = validatedInput.title.replace(/[^a-zA-Z0-9]/g, "_");
 		const gcpFileName = `${userFolderPath}/${timestamp}-${sanitizedTitle}-composition.mp4`;
 
 		console.log("☁️ Uploading to GCP:", gcpFileName);
 
-		// 10. Upload file to GCP
+		// 9. Upload file to GCP
 		const gcpFile = bucket.file(gcpFileName);
 
 		await gcpFile.save(videoBuffer, {
@@ -200,15 +299,15 @@ export async function renderAndUploadVideo(
 			},
 		});
 
-		// 11. Make file publicly accessible
+		// 10. Make file publicly accessible
 		await gcpFile.makePublic();
 
-		// 12. Generate public URL
+		// 11. Generate public URL
 		const publicUrl = `https://storage.googleapis.com/${gcpConfig.GOOGLE_CLOUD_BUCKET}/${gcpFileName}`;
 
 		console.log("✅ Uploaded to GCP:", publicUrl);
 
-		// 13. Connect to MongoDB and save video metadata
+		// 12. Connect to MongoDB and save video metadata
 		await db();
 
 		// Get the current maximum position for this user and list
@@ -234,24 +333,27 @@ export async function renderAndUploadVideo(
 			fileSize: videoBuffer.length,
 			contentType: "video/mp4",
 			position: nextPosition,
+			// Save the actual composition duration
+			duration: Math.min(totalDuration, 480), // Cap at 8 minutes for performance
 			// Composition metadata
 			aiGenerated: false,
-			generationType: "manual-upload", // Use valid enum value, track composition in generationSettings
+			generationType: "video-composition",
 			generationSettings: {
 				compositionType: "multi-video",
-				isVideoComposition: true, // Flag to identify this as a video composition
 				clipCount: validatedInput.clips.length,
+				totalDuration, // Store original total duration
 				clips: validatedInput.clips.map((c) => ({
 					id: c.id,
 					title: c.title,
 					transition: c.transition,
+					duration: c.endTime && c.startTime ? c.endTime - c.startTime : 8,
 				})),
 			},
 		});
 
 		console.log("💾 Saved to MongoDB:", newVideo._id.toString());
 
-		// 14. Revalidate relevant paths
+		// 13. Revalidate relevant paths
 		revalidatePath("/dashboard");
 		revalidatePath(`/lists`);
 

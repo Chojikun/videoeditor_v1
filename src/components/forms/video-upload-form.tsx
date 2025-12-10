@@ -125,7 +125,7 @@ export function VideoUploadForm({
 			{/* Video List Information */}
 			<div className="space-y-4">
 				<div className="space-y-2">
-					<Label htmlFor="listTitle">Video List Title *</Label>
+					<Label htmlFor="listTitle">Collection *</Label>
 					<Input
 						id="listTitle"
 						name="listTitle"
@@ -138,8 +138,8 @@ export function VideoUploadForm({
 					)}
 				</div>
 
-				<div className="space-y-2">
-					<Label htmlFor="listDescription">Video List Description</Label>
+				{/* <div className="space-y-2">
+					<Label htmlFor="listDescription">Collection Description</Label>
 					<Textarea
 						id="listDescription"
 						name="listDescription"
@@ -152,7 +152,7 @@ export function VideoUploadForm({
 							{fieldErrors.listDescription[0]}
 						</p>
 					)}
-				</div>
+				</div> */}
 			</div>
 
 			{/* Video Information */}

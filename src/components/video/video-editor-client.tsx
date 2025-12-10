@@ -18,8 +18,11 @@ import {
 	LayersIcon,
 	SparklesIcon,
 	LockIcon,
+	ChevronUpIcon,
+	ChevronDownIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { motion, AnimatePresence } from "framer-motion";
 import { MultiVideoPlayer } from "./multi-video-player";
 import { VideoClipSelector } from "./video-clip-selector";
 import { RenderVideoDialog } from "./render-video-dialog";
@@ -28,32 +31,57 @@ import type { SerializedVideo } from "@/types/video";
 
 interface VideoEditorClientProps {
 	video: SerializedVideo;
+	videos: SerializedVideo[];
 	hasFullEditorAccess?: boolean;
 }
 
 export function VideoEditorClient({
 	video,
+	videos,
 	hasFullEditorAccess = false,
 }: VideoEditorClientProps) {
 	const [selectedClips, setSelectedClips] = useState<VideoClip[]>([]);
 	const [activeTab, setActiveTab] = useState("clips");
 
+	console.log("🎬 VideoEditorClient rendered with video:", video);
 	// Initialize with the current video as the first clip
 	useMemo(() => {
-		if (video.videoUrl) {
+		if (video.aiGenerated) {
+			const clips = videos.map((v) => ({
+				id: v.id || crypto.randomUUID(),
+				videoUrl: v.videoUrl || "",
+				title: v.title,
+				transition: "fade" as const,
+				duration: v.duration || 8,
+				listTitle: v.listTitle || "",
+			}));
+			// Filter unique clips by ID
+			const uniqueClips = clips.filter(
+				(clip, index, arr) => arr.findIndex((c) => c.id === clip.id) === index
+			);
+			setSelectedClips(uniqueClips);
+		} else {
 			setSelectedClips([
 				{
-					id: video.id,
-					videoUrl: video.videoUrl,
+					id: video.id || crypto.randomUUID(),
+					videoUrl: video.videoUrl || "",
 					title: video.title,
 					transition: "fade",
+					duration: video.duration || 8,
+					listTitle: video.listTitle || "",
 				},
 			]);
 		}
 	}, [video]);
 
 	const addClip = (clip: VideoClip) => {
-		setSelectedClips((prev) => [...prev, clip]);
+		setSelectedClips((prev) => {
+			// Check if clip with same ID already exists
+			if (prev.some((existingClip) => existingClip.id === clip.id)) {
+				return prev; // Don't add duplicate
+			}
+			return [...prev, clip];
+		});
 	};
 
 	const removeClip = (clipId: string) => {
@@ -162,28 +190,25 @@ export function VideoEditorClient({
 								<PlusIcon className="h-4 w-4" />
 								Add Clips
 							</TabsTrigger>
-						</>
-					)}
-					<TabsTrigger value="preview" className="gap-2">
-						<PlayIcon className="h-4 w-4" />
-						Preview
-					</TabsTrigger>
-					{hasFullEditorAccess && (
-						<>
 							<TabsTrigger value="edit" className="gap-2">
 								<ScissorsIcon className="h-4 w-4" />
 								Edit
 							</TabsTrigger>
 						</>
 					)}
+					<TabsTrigger value="preview" className="gap-2">
+						<PlayIcon className="h-4 w-4" />
+						Preview
+					</TabsTrigger>
 				</TabsList>
 
 				{/* Add Clips Tab */}
 				<TabsContent value="clips" className="space-y-4">
 					<VideoClipSelector
-						currentVideoId={video.id}
+						currentVideo={video}
 						selectedClipIds={selectedClips.map((c) => c.id)}
 						onAddClip={addClip}
+						onRemoveClip={removeClip}
 					/>
 				</TabsContent>
 
@@ -220,74 +245,96 @@ export function VideoEditorClient({
 									Add clips to start editing
 								</div>
 							) : (
-								<div className="space-y-4">
-									{selectedClips.map((clip, index) => (
-										<Card key={clip.id}>
-											<CardContent className="p-4">
-												<div className="flex items-center justify-between">
-													<div className="flex-1">
-														<div className="flex items-center gap-2 mb-2">
-															<Badge variant="outline">Clip {index + 1}</Badge>
-															<h4 className="font-medium">{clip.title}</h4>
+								<div className="space-y-3">
+									<AnimatePresence mode="popLayout">
+										{selectedClips.map((clip, index) => (
+											<motion.div
+												key={clip.id}
+												layout
+												initial={{ opacity: 0, y: 20 }}
+												animate={{ opacity: 1, y: 0 }}
+												exit={{ opacity: 0, y: -20 }}
+												transition={{
+													duration: 0.3,
+													ease: "easeInOut",
+												}}
+												whileHover={{ scale: 1.02 }}
+												className="will-change-transform">
+												<Card className="transition-all duration-200 hover:shadow-md">
+													<CardContent className="p-4">
+														<div className="flex items-center justify-between">
+															<div className="flex-1">
+																<div className="flex items-center gap-2 mb-3">
+																	<motion.div
+																		initial={{ scale: 0.8 }}
+																		animate={{ scale: 1 }}
+																		transition={{ delay: index * 0.1 }}>
+																		<Badge variant="outline">
+																			Clip {index + 1}
+																		</Badge>
+																	</motion.div>
+																	<h4 className="font-medium">{clip.title}</h4>
+																</div>
+																<div className="flex justify-between items-center gap-2">
+																	<div className="flex items-center gap-2">
+																		<motion.div
+																			whileHover={{ scale: 1.05 }}
+																			whileTap={{ scale: 0.95 }}>
+																			<Button
+																				variant="outline"
+																				size="sm"
+																				onClick={() => {
+																					if (index > 0)
+																						reorderClips(index, index - 1);
+																				}}
+																				disabled={index === 0}
+																				className="gap-2 transition-all duration-200">
+																				<ChevronUpIcon className="h-4 w-4" />
+																				Move Up
+																			</Button>
+																		</motion.div>
+																		<motion.div
+																			whileHover={{ scale: 1.05 }}
+																			whileTap={{ scale: 0.95 }}>
+																			<Button
+																				variant="outline"
+																				size="sm"
+																				onClick={() => {
+																					if (index < selectedClips.length - 1)
+																						reorderClips(index, index + 1);
+																				}}
+																				disabled={
+																					index === selectedClips.length - 1
+																				}
+																				className="gap-2 transition-all duration-200">
+																				<ChevronDownIcon className="h-4 w-4" />
+																				Move Down
+																			</Button>
+																		</motion.div>
+																	</div>
+																	<motion.div
+																		whileHover={{ scale: 1.05 }}
+																		whileTap={{ scale: 0.95 }}>
+																		<Button
+																			variant="outline"
+																			size="sm"
+																			onClick={() => removeClip(clip.id)}
+																			className="text-destructive hover:bg-destructive/10 transition-all duration-200">
+																			Remove
+																		</Button>
+																	</motion.div>
+																</div>
+															</div>
 														</div>
-														<div className="flex items-center gap-2">
-															<Button
-																variant="outline"
-																size="sm"
-																onClick={() => {
-																	if (index > 0) reorderClips(index, index - 1);
-																}}
-																disabled={index === 0}>
-																Move Up
-															</Button>
-															<Button
-																variant="outline"
-																size="sm"
-																onClick={() => {
-																	if (index < selectedClips.length - 1)
-																		reorderClips(index, index + 1);
-																}}
-																disabled={index === selectedClips.length - 1}>
-																Move Down
-															</Button>
-															<Button
-																variant="outline"
-																size="sm"
-																onClick={() => removeClip(clip.id)}
-																className="text-destructive">
-																Remove
-															</Button>
-														</div>
-													</div>
-												</div>
-											</CardContent>
-										</Card>
-									))}
+													</CardContent>
+												</Card>
+											</motion.div>
+										))}
+									</AnimatePresence>
 								</div>
 							)}
 						</CardContent>
 					</Card>
-
-					{/* Export Section */}
-					{selectedClips.length > 0 && (
-						<Card>
-							<CardHeader>
-								<CardTitle className="flex items-center gap-2">
-									<SparklesIcon className="h-5 w-5" />
-									Export Video
-								</CardTitle>
-								<CardDescription>
-									Render your edited video composition
-								</CardDescription>
-							</CardHeader>
-							<CardContent>
-								<RenderVideoDialog clips={selectedClips} />
-								<p className="text-xs text-muted-foreground text-center mt-2">
-									This will create a new video with all your edits applied
-								</p>
-							</CardContent>
-						</Card>
-					)}
 				</TabsContent>
 			</Tabs>
 		</div>

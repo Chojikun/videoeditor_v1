@@ -14,7 +14,10 @@ import {
 	BotIcon,
 	UserIcon,
 } from "lucide-react";
-import { getVideoById } from "@/lib/actions/video-actions";
+import {
+	getVideoById,
+	getVideosByListTitle,
+} from "@/lib/actions/video-actions";
 import { VideoEditorClient } from "@/components/video/video-editor-client";
 import { canAccessFullVideoEditor } from "@/lib/feature-access";
 import { AppRouting } from "@/constanta/app_routing";
@@ -39,8 +42,10 @@ export default async function VideoDetailPage({
 
 	// getVideoById now returns serialized data (SerializedVideo type)
 	let video;
+	let videos = [];
 	try {
 		video = await getVideoById(params.videoId);
+		videos = await getVideosByListTitle(video.listTitle || "");
 	} catch {
 		redirect("/dashboard");
 	}
@@ -225,6 +230,7 @@ export default async function VideoDetailPage({
 			{/* Video Editor */}
 			<VideoEditorClient
 				video={video}
+				videos={videos}
 				hasFullEditorAccess={hasFullEditorAccess}
 			/>
 		</div>

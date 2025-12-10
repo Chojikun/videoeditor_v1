@@ -3,7 +3,13 @@
 import { Player, PlayerRef } from "@remotion/player";
 import { useRef, useState, useCallback, useMemo, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
 import { Slider } from "@/components/ui/slider";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -13,11 +19,13 @@ import {
 	VolumeXIcon,
 	SkipBackIcon,
 	SkipForwardIcon,
+	SparklesIcon,
 } from "lucide-react";
 import {
 	MultiVideoComposition,
 	type VideoClip,
 } from "@/remotion/compositions/MultiVideoComposition";
+import { RenderVideoDialog } from "./render-video-dialog";
 
 interface MultiVideoPlayerProps {
 	clips: VideoClip[];
@@ -40,16 +48,58 @@ export function MultiVideoPlayer({
 	const [volume, setVolume] = useState(1);
 	const [isMuted, setIsMuted] = useState(false);
 
-	// Calculate total duration based on clips
-	const totalDuration = useMemo(() => {
-		return clips.reduce((total, clip) => {
-			const clipDuration =
-				clip.endTime && clip.startTime ? clip.endTime - clip.startTime : 5;
-			return total + clipDuration;
-		}, 0);
+	// Calculate total duration and clip positions
+	const { totalDuration, clipPositions } = useMemo(() => {
+		let currentTime = 0;
+		const positions = clips.map((clip, index) => {
+			// Priority: 1. endTime-startTime, 2. database duration, 3. 8-second fallback
+			let clipDuration = 8; // Default fallback
+
+			if (clip.endTime != null && clip.startTime != null) {
+				clipDuration = clip.endTime - clip.startTime;
+			} else if (clip.duration != null && clip.duration > 0) {
+				clipDuration = clip.duration;
+			}
+
+			console.log(`🎬 Calculating duration for clip ${index + 1}:`, {
+				clip,
+			});
+
+			const startTime = currentTime;
+			const endTime = currentTime + clipDuration;
+			currentTime += clipDuration;
+
+			return {
+				index,
+				startTime,
+				endTime,
+				duration: clipDuration,
+				clip,
+			};
+		});
+
+		return {
+			totalDuration: currentTime,
+			clipPositions: positions,
+		};
 	}, [clips]);
 
 	const durationInFrames = Math.floor(totalDuration * fps);
+
+	// Debug logging for duration calculation
+	useEffect(() => {
+		console.log("🎬 MultiVideoPlayer duration calculation:", {
+			clipsCount: clips.length,
+			totalDuration,
+			durationInFrames,
+			clipPositions: clipPositions.map((p) => ({
+				index: p.index,
+				duration: p.duration,
+				startTime: p.startTime,
+				endTime: p.endTime,
+			})),
+		});
+	}, [clips.length, totalDuration, durationInFrames, clipPositions]);
 
 	// Memoize inputProps to prevent unnecessary re-renders
 	const inputProps = useMemo(
@@ -146,7 +196,25 @@ export function MultiVideoPlayer({
 		return `${mins}:${secs.toString().padStart(2, "0")}`;
 	}, []);
 
+	const jumpToClip = useCallback(
+		(clipIndex: number) => {
+			if (playerRef.current && clipPositions[clipIndex]) {
+				const targetFrame = Math.floor(
+					clipPositions[clipIndex].startTime * fps
+				);
+				playerRef.current.seekTo(targetFrame);
+				setCurrentFrame(targetFrame);
+			}
+		},
+		[clipPositions, fps]
+	);
+
 	const progress = (currentFrame / durationInFrames) * 100;
+
+	// Find current playing clip
+	const currentPlayingClip = clipPositions.find(
+		(pos) => currentTime >= pos.startTime && currentTime < pos.endTime
+	);
 
 	return (
 		<Card className={className}>
@@ -155,6 +223,11 @@ export function MultiVideoPlayer({
 					<CardTitle className="flex items-center gap-2">
 						Video Preview
 						<Badge variant="secondary">{clips.length} Clips</Badge>
+						{currentPlayingClip && (
+							<Badge variant="outline">
+								Clip {currentPlayingClip.index + 1}
+							</Badge>
+						)}
 					</CardTitle>
 					<div className="text-sm text-muted-foreground">
 						{formatTime(currentTime)} / {formatTime(totalDuration)}
@@ -179,17 +252,50 @@ export function MultiVideoPlayer({
 						controls={false}
 						loop={false}
 						clickToPlay={false}
-						onTimeUpdate={(e) => {
-							const frame = Math.floor(e.currentTime * fps);
-							setCurrentFrame(frame);
-						}}
-						onPlay={() => setIsPlaying(true)}
-						onPause={() => setIsPlaying(false)}
 					/>
 				</div>
 
 				{/* Controls */}
 				<div className="space-y-4">
+					{/* Clip Timeline */}
+					<div className="space-y-2">
+						<div className="text-sm font-medium text-muted-foreground">
+							Clip Timeline
+						</div>
+						<div className="grid gap-2">
+							{clipPositions.map((position) => (
+								<div
+									key={position.index}
+									className={`flex items-center justify-between p-2 rounded-lg border cursor-pointer hover:bg-muted/50 transition-colors ${
+										currentPlayingClip?.index === position.index
+											? "border-primary bg-primary/5"
+											: "border-muted"
+									}`}
+									onClick={() => jumpToClip(position.index)}
+									title={`Jump to ${
+										position.clip.title || `Clip ${position.index + 1}`
+									}`}>
+									<div className="flex items-center gap-2">
+										<Badge variant="outline" className="text-xs">
+											{position.index + 1}
+										</Badge>
+										<span className="text-sm font-medium truncate max-w-32">
+											{position.clip.title || `Clip ${position.index + 1}`}
+										</span>
+									</div>
+									<div className="flex items-center gap-2 text-xs text-muted-foreground">
+										<span>{formatTime(position.startTime)}</span>
+										<span>-</span>
+										<span>{formatTime(position.endTime)}</span>
+										<Badge variant="secondary" className="text-xs">
+											{formatTime(position.duration)}
+										</Badge>
+									</div>
+								</div>
+							))}
+						</div>
+					</div>
+
 					{/* Progress Bar */}
 					<Slider
 						value={[progress]}
@@ -236,6 +342,34 @@ export function MultiVideoPlayer({
 						</div>
 					</div>
 				</div>
+
+				{/* Export Section */}
+				{clips.length > 0 && (
+					<Card>
+						<CardHeader>
+							<CardTitle className="flex items-center gap-2">
+								<SparklesIcon className="h-5 w-5" />
+								Export Video
+							</CardTitle>
+							<CardDescription>
+								Render your edited video composition
+							</CardDescription>
+						</CardHeader>
+						<CardContent>
+							<RenderVideoDialog
+								clips={clipPositions.map((position) => {
+									return {
+										...position.clip,
+										duration: position.duration,
+									};
+								})}
+							/>
+							<p className="text-xs text-muted-foreground text-center mt-2">
+								This will create a new video with all your edits applied
+							</p>
+						</CardContent>
+					</Card>
+				)}
 			</CardContent>
 		</Card>
 	);
