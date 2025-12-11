@@ -28,10 +28,12 @@ import {
 	CheckIcon,
 	DownloadIcon,
 	EyeIcon,
+	PlayIcon,
 } from "lucide-react";
 import { getUserVideos } from "@/lib/actions/video-actions";
 import type { SerializedVideo } from "@/types/video";
 import { UploadMediaForm } from "../forms/upload-form";
+import { Folder } from "remotion";
 
 interface LibraryDialogProps {
 	children?: React.ReactNode;
@@ -297,7 +299,7 @@ export function LibraryDialog({
 											return (
 												<Card
 													key={file.id}
-													className={`cursor-pointer transition-all hover:shadow-md ${
+													className={`cursor-pointer transition-all hover:shadow-md relative ${
 														isSelected
 															? "border-primary ring-2 ring-primary/20"
 															: ""
@@ -307,55 +309,106 @@ export function LibraryDialog({
 														<div className="flex items-start justify-between gap-2">
 															<div className="flex-1 min-w-0">
 																<CardTitle className="text-sm line-clamp-1 flex items-center gap-2">
-																	{getFileTypeIcon(file)}
+																	<div>{getFileTypeIcon(file)}</div>
 																	{file.title}
 																</CardTitle>
-																<CardDescription className="text-xs mt-1 flex items-center gap-2">
-																	<span>{file.listTitle}</span>
-																	{getFileTypeBadge(file)}
-																	{file.duration && (
-																		<Badge
-																			variant="outline"
-																			className="text-xs">
-																			{formatDuration(file.duration)}
-																		</Badge>
-																	)}
-																	{file.fileSize && (
-																		<Badge
-																			variant="outline"
-																			className="text-xs">
-																			{formatFileSize(file.fileSize)}
-																		</Badge>
-																	)}
+																<CardDescription className="text-xs mt-1 flex justify-between items-center gap-2">
+																	<div className="flex">
+																		<FolderIcon className="h-3 w-3 mr-1 mt-0.5 text-muted-foreground" />
+																		<span>{file.listTitle}</span>
+																	</div>
+																	<div className="space-x-1">
+																		{getFileTypeBadge(file)}
+
+																		{file.fileSize && (
+																			<Badge
+																				variant="outline"
+																				className="text-xs">
+																				{formatFileSize(file.fileSize)}
+																			</Badge>
+																		)}
+																	</div>
 																</CardDescription>
 															</div>
 															{isSelected && (
-																<Badge
-																	variant="secondary"
-																	className="gap-1 shrink-0">
-																	<CheckIcon className="h-3 w-3" />
-																	Selected
-																</Badge>
+																<div className="absolute top-3 right-3">
+																	<Badge
+																		variant="secondary"
+																		className="gap-1 shrink-0">
+																		<CheckIcon className="h-3 w-3" />
+																		Selected
+																	</Badge>
+																</div>
 															)}
 														</div>
 													</CardHeader>
 													<CardContent className="pb-3">
 														<div className="space-y-2">
-															{/* Thumbnail */}
-															{file.thumbnailUrl && (
-																<div className="relative aspect-video rounded-md overflow-hidden bg-muted">
-																	{/* eslint-disable-next-line @next/next/no-img-element */}
-																	<img
-																		src={file.thumbnailUrl}
-																		alt={file.title}
-																		className="object-cover w-full h-full"
-																	/>
-																	<div className="absolute inset-0 bg-black/20 opacity-0 hover:opacity-100 transition-opacity flex items-center justify-center">
-																		<EyeIcon className="h-6 w-6 text-white" />
+															{/* Video Thumbnail */}
+															<div className="relative aspect-video rounded-md overflow-hidden bg-muted group">
+																{file.videoUrl ? (
+																	<>
+																		{file.thumbnailUrl ? (
+																			<>
+																				{/* eslint-disable-next-line @next/next/no-img-element */}
+																				<img
+																					src={file.thumbnailUrl}
+																					alt={file.title}
+																					className="object-cover w-full h-full transition-transform duration-300 group-hover:scale-105"
+																				/>
+																			</>
+																		) : (
+																			<>
+																				{/* Video element untuk generate thumbnail */}
+																				<video
+																					src={file.videoUrl}
+																					className="object-cover w-full h-full transition-transform duration-300 group-hover:scale-105"
+																					muted
+																					preload="metadata"
+																					onLoadedData={(e) => {
+																						// Set current time to get first frame
+																						const video =
+																							e.target as HTMLVideoElement;
+																						video.currentTime = 0.5;
+																					}}
+																				/>
+																			</>
+																		)}
+																		{/* Play Overlay */}
+																		<div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-all duration-300 flex items-center justify-center">
+																			<div
+																				className="bg-white/90 rounded-full p-3 transform scale-90 group-hover:scale-100 transition-transform duration-300"
+																				onClick={(e) => {
+																					e.stopPropagation();
+																					window.open(file.videoUrl!, "_blank");
+																				}}>
+																				<EyeIcon className="h-6 w-6 text-black" />
+																			</div>
+																		</div>
+																	</>
+																) : (
+																	<div className="w-full h-full flex items-center justify-center bg-muted-foreground/10">
+																		<div className="text-center">
+																			<VideoIcon className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
+																			<span className="text-xs text-muted-foreground">
+																				No Preview
+																			</span>
+																		</div>
 																	</div>
-																</div>
-															)}
-
+																)}{" "}
+																{/* Duration Badge */}
+																{file.duration && (
+																	<div className="absolute bottom-2 right-2 bg-black/80 text-white text-xs px-2 py-1 rounded">
+																		{formatDuration(file.duration)}
+																	</div>
+																)}
+																{/* Selection Indicator */}
+																{/* {isSelected && (
+																	<div className="absolute top-2 left-2 bg-primary text-primary-foreground rounded-full p-1">
+																		<CheckIcon className="h-3 w-3" />
+																	</div>
+																)} */}
+															</div>{" "}
 															{/* File Actions */}
 															<div className="flex items-center gap-2">
 																<Button
@@ -378,7 +431,7 @@ export function LibraryDialog({
 																		</>
 																	)}
 																</Button>
-																{file.videoUrl && (
+																{/* {file.videoUrl && (
 																	<Button
 																		variant="outline"
 																		size="sm"
@@ -390,9 +443,8 @@ export function LibraryDialog({
 																		title="View file">
 																		<EyeIcon className="h-4 w-4" />
 																	</Button>
-																)}
+																)} */}
 															</div>
-
 															{/* File Info */}
 															<div className="text-xs text-muted-foreground">
 																<div>

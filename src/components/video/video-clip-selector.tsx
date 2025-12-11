@@ -17,6 +17,7 @@ import {
 	VideoIcon,
 	CheckIcon,
 	XIcon,
+	EyeIcon,
 } from "lucide-react";
 import { getUserVideos } from "@/lib/actions/video-actions";
 import type { VideoClip } from "@/remotion/compositions/MultiVideoComposition";
@@ -163,14 +164,14 @@ export function VideoClipSelector({
 						</p>
 					</div>
 				) : (
-					<div className="grid gap-4 md:grid-cols-2">
+					<div className="grid gap-4 md:grid-cols-2 h-full">
 						{filteredVideos.map((video) => {
 							const isSelected = isClipSelected(video.id);
 
 							return (
 								<Card
 									key={video.id}
-									className={isSelected ? "border-primary" : ""}>
+									className={isSelected ? "flex border-primary" : ""}>
 									<CardHeader className="pb-3">
 										<div className="flex items-start justify-between gap-2">
 											<div className="flex-1 min-w-0">
@@ -199,19 +200,78 @@ export function VideoClipSelector({
 											)}
 										</div>
 									</CardHeader>
-									<CardContent className="pb-3">
-										<div className="space-y-2">
-											{video.thumbnailUrl && (
-												<div className="relative aspect-video rounded-md overflow-hidden bg-muted">
-													{/* eslint-disable-next-line @next/next/no-img-element */}
-													<img
-														src={video.thumbnailUrl}
-														alt={video.title}
-														className="object-cover w-full h-full"
-													/>
-												</div>
-											)}
-
+									<CardContent className="pb-3 h-full">
+										<div className="space-y-2 h-full">
+											<div className="relative aspect-video rounded-md overflow-hidden bg-muted group">
+												{video.videoUrl ? (
+													<>
+														{video.thumbnailUrl ? (
+															<>
+																{/* eslint-disable-next-line @next/next/no-img-element */}
+																<img
+																	src={video.thumbnailUrl}
+																	alt={video.title}
+																	className="object-cover w-full h-full transition-transform duration-300 group-hover:scale-105"
+																/>
+															</>
+														) : (
+															<>
+																{/* Video element untuk generate thumbnail */}
+																<video
+																	src={video.videoUrl}
+																	className="object-cover w-full h-full transition-transform duration-300 group-hover:scale-105"
+																	muted
+																	preload="metadata"
+																	onLoadedData={(e) => {
+																		// Set current time to get first frame
+																		const video = e.target as HTMLVideoElement;
+																		video.currentTime = 0.5;
+																	}}
+																/>
+															</>
+														)}
+														{/* Play Overlay */}
+														<div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-all duration-300 flex items-center justify-center">
+															<div
+																className="bg-white/90 rounded-full p-3 transform scale-90 group-hover:scale-100 transition-transform duration-300"
+																onClick={(e) => {
+																	e.stopPropagation();
+																	window.open(video.videoUrl!, "_blank");
+																}}>
+																<EyeIcon className="h-6 w-6 text-black" />
+															</div>
+														</div>
+													</>
+												) : (
+													<div className="w-full h-full flex items-center justify-center bg-muted-foreground/10">
+														<div className="text-center">
+															<VideoIcon className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
+															<span className="text-xs text-muted-foreground">
+																No Preview
+															</span>
+														</div>
+													</div>
+												)}{" "}
+												{/* Duration Badge */}
+												{video.duration && (
+													<div className="absolute bottom-2 right-2 bg-black/80 text-white text-xs px-2 py-1 rounded">
+														<Badge
+															variant="outline"
+															className="text-xs px-1 py-0">
+															{Math.floor(video.duration / 60)}:
+															{(video.duration % 60)
+																.toString()
+																.padStart(2, "0")}
+														</Badge>
+													</div>
+												)}
+												{/* Selection Indicator */}
+												{/* {isSelected && (
+																	<div className="absolute top-2 left-2 bg-primary text-primary-foreground rounded-full p-1">
+																		<CheckIcon className="h-3 w-3" />
+																	</div>
+																)} */}
+											</div>{" "}
 											<div className="flex items-center gap-2">
 												{isSelected ? (
 													<>
@@ -243,9 +303,8 @@ export function VideoClipSelector({
 													</Button>
 												)}
 											</div>
-
 											{/* Duration Display */}
-											<div className="text-xs text-muted-foreground text-center">
+											{/* <div className="text-xs text-muted-foreground text-center">
 												{video.duration ? (
 													<span>
 														Duration: {Math.floor(video.duration / 60)}:
@@ -259,7 +318,7 @@ export function VideoClipSelector({
 												) : (
 													<span>Duration: Unknown (default 8 seconds)</span>
 												)}
-											</div>
+											</div> */}
 										</div>
 									</CardContent>
 								</Card>

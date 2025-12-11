@@ -236,7 +236,7 @@ export function MultiVideoPlayer({
 			</CardHeader>
 			<CardContent className="space-y-4">
 				{/* Video Player */}
-				<div className="relative rounded-lg overflow-hidden bg-black">
+				<div className="relative rounded-lg overflow-hidden bg-black group">
 					<Player
 						ref={playerRef}
 						component={MultiVideoComposition}
@@ -253,10 +253,75 @@ export function MultiVideoPlayer({
 						loop={false}
 						clickToPlay={false}
 					/>
+
+					<div className="invisible group-hover:visible absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10">
+						<div className="flex items-center gap-3">
+							<Button variant="outline" size="xl" onClick={skipBackward}>
+								<SkipBackIcon className="h-8 w-8" />
+							</Button>
+							<Button variant="default" size="xl" onClick={handlePlayPause}>
+								{isPlaying ? (
+									<PauseIcon className="h-8 w-8" />
+								) : (
+									<PlayIcon className="h-8 w-8" />
+								)}
+							</Button>
+							<Button variant="outline" size="xl" onClick={skipForward}>
+								<SkipForwardIcon className="h-8 w-8" />
+							</Button>
+						</div>
+					</div>
 				</div>
 
 				{/* Controls */}
 				<div className="space-y-4">
+					{/* Progress Bar */}
+					<Slider
+						value={[progress]}
+						onValueChange={handleSeek}
+						max={100}
+						step={0.1}
+						className="cursor-pointer"
+					/>
+
+					{/* Control Buttons */}
+					<div className="flex items-center justify-between">
+						<div className="w-full"></div>
+						<div className="flex items-center w-full gap-2">
+							<Button variant="outline" size="icon" onClick={skipBackward}>
+								<SkipBackIcon className="h-4 w-4" />
+							</Button>
+							<Button variant="default" size="icon" onClick={handlePlayPause}>
+								{isPlaying ? (
+									<PauseIcon className="h-4 w-4" />
+								) : (
+									<PlayIcon className="h-4 w-4" />
+								)}
+							</Button>
+							<Button variant="outline" size="icon" onClick={skipForward}>
+								<SkipForwardIcon className="h-4 w-4" />
+							</Button>
+						</div>
+
+						{/* Volume Controls */}
+						<div className="flex items-center gap-2">
+							<Button variant="ghost" size="icon" onClick={toggleMute}>
+								{isMuted ? (
+									<VolumeXIcon className="h-4 w-4" />
+								) : (
+									<Volume2Icon className="h-4 w-4" />
+								)}
+							</Button>
+							<Slider
+								value={[volume]}
+								onValueChange={handleVolumeChange}
+								max={1}
+								step={0.1}
+								className="w-24"
+							/>
+						</div>
+					</div>
+
 					{/* Clip Timeline */}
 					<div className="space-y-2">
 						<div className="text-sm font-medium text-muted-foreground">
@@ -293,52 +358,6 @@ export function MultiVideoPlayer({
 									</div>
 								</div>
 							))}
-						</div>
-					</div>
-
-					{/* Progress Bar */}
-					<Slider
-						value={[progress]}
-						onValueChange={handleSeek}
-						max={100}
-						step={0.1}
-						className="cursor-pointer"
-					/>
-
-					{/* Control Buttons */}
-					<div className="flex items-center justify-between">
-						<div className="flex items-center gap-2">
-							<Button variant="outline" size="icon" onClick={skipBackward}>
-								<SkipBackIcon className="h-4 w-4" />
-							</Button>
-							<Button variant="default" size="icon" onClick={handlePlayPause}>
-								{isPlaying ? (
-									<PauseIcon className="h-4 w-4" />
-								) : (
-									<PlayIcon className="h-4 w-4" />
-								)}
-							</Button>
-							<Button variant="outline" size="icon" onClick={skipForward}>
-								<SkipForwardIcon className="h-4 w-4" />
-							</Button>
-						</div>
-
-						{/* Volume Controls */}
-						<div className="flex items-center gap-2">
-							<Button variant="ghost" size="icon" onClick={toggleMute}>
-								{isMuted ? (
-									<VolumeXIcon className="h-4 w-4" />
-								) : (
-									<Volume2Icon className="h-4 w-4" />
-								)}
-							</Button>
-							<Slider
-								value={[volume]}
-								onValueChange={handleVolumeChange}
-								max={1}
-								step={0.1}
-								className="w-24"
-							/>
 						</div>
 					</div>
 				</div>
