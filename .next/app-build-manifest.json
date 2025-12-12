@@ -6,11 +6,6 @@
       "static/css/app/dashboard/layout.css",
       "static/chunks/app/dashboard/layout.js"
     ],
-    "/dashboard/editor/videos/[videoId]/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/editor/videos/[videoId]/page.js"
-    ],
     "/dashboard/video-library/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
@@ -26,10 +21,10 @@
       "static/chunks/main-app.js",
       "static/chunks/app/api/social-media-status/route.js"
     ],
-    "/dashboard/page": [
+    "/dashboard/editor/videos/[videoId]/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/page.js"
+      "static/chunks/app/dashboard/editor/videos/[videoId]/page.js"
     ],
     "/dashboard/image-library/page": [
       "static/chunks/webpack.js",
@@ -40,11 +35,6 @@
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/api/user-images/route.js"
-    ],
-    "/dashboard/social-media/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/social-media/page.js"
     ],
     "/_not-found/page": [
       "static/chunks/webpack.js",
