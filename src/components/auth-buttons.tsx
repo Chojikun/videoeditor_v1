@@ -4,6 +4,8 @@ import { SignIn, SignUp } from "@clerk/nextjs";
 import { dark } from "@clerk/themes";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger, DialogTitle } from "@/components/ui/dialog";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 interface AuthButtonsProps {
   showSignIn?: boolean;
@@ -18,10 +20,14 @@ export function AuthButtons({
   variant = "default",
   size = "default" 
 }: AuthButtonsProps) {
+  const router = useRouter();
+  const [signInOpen, setSignInOpen] = useState(false);
+  const [signUpOpen, setSignUpOpen] = useState(false);
+
   return (
     <div className="flex flex-col sm:flex-row gap-4 justify-center">
       {showSignIn && (
-        <Dialog>
+        <Dialog open={signInOpen} onOpenChange={setSignInOpen}>
           <DialogTrigger asChild>
             <Button variant={variant === "default" ? "default" : "outline"} size={size}>
               Sign In
@@ -33,6 +39,10 @@ export function AuthButtons({
               routing="hash"
               forceRedirectUrl="/dashboard"
               signUpForceRedirectUrl="/dashboard"
+              fallbackRedirectUrl="/dashboard"
+              signUpFallbackRedirectUrl="/dashboard"
+              afterSignInUrl="/dashboard"
+              afterSignUpUrl="/dashboard"
               appearance={{
                 baseTheme: dark,
                 elements: {
@@ -55,7 +65,7 @@ export function AuthButtons({
       )}
       
       {showSignUp && (
-        <Dialog>
+        <Dialog open={signUpOpen} onOpenChange={setSignUpOpen}>
           <DialogTrigger asChild>
             <Button variant={variant === "default" ? "outline" : "default"} size={size}>
               Sign Up
@@ -67,6 +77,10 @@ export function AuthButtons({
               routing="hash"
               forceRedirectUrl="/dashboard"
               signInForceRedirectUrl="/dashboard"
+              fallbackRedirectUrl="/dashboard"
+              signInFallbackRedirectUrl="/dashboard"
+              afterSignInUrl="/dashboard"
+              afterSignUpUrl="/dashboard"
               appearance={{
                 baseTheme: dark,
                 elements: {
@@ -96,9 +110,12 @@ interface HeaderAuthButtonsProps {
 }
 
 export function HeaderAuthButtons({ className }: HeaderAuthButtonsProps) {
+  const [signInOpen, setSignInOpen] = useState(false);
+  const [signUpOpen, setSignUpOpen] = useState(false);
+
   return (
     <div className={`flex items-center space-x-4 ${className || ""}`}>
-      <Dialog>
+      <Dialog open={signInOpen} onOpenChange={setSignInOpen}>
         <DialogTrigger asChild>
           <Button variant="outline">
             Sign In
@@ -110,6 +127,10 @@ export function HeaderAuthButtons({ className }: HeaderAuthButtonsProps) {
             routing="hash"
             forceRedirectUrl="/dashboard"
             signUpForceRedirectUrl="/dashboard"
+            fallbackRedirectUrl="/dashboard"
+            signUpFallbackRedirectUrl="/dashboard"
+            afterSignInUrl="/dashboard"
+            afterSignUpUrl="/dashboard"
             appearance={{
               baseTheme: dark,
               elements: {
@@ -130,7 +151,7 @@ export function HeaderAuthButtons({ className }: HeaderAuthButtonsProps) {
         </DialogContent>
       </Dialog>
       
-      <Dialog>
+      <Dialog open={signUpOpen} onOpenChange={setSignUpOpen}>
         <DialogTrigger asChild>
           <Button>
             Sign Up
@@ -142,6 +163,10 @@ export function HeaderAuthButtons({ className }: HeaderAuthButtonsProps) {
             routing="hash"
             forceRedirectUrl="/dashboard"
             signInForceRedirectUrl="/dashboard"
+            fallbackRedirectUrl="/dashboard"
+            signInFallbackRedirectUrl="/dashboard"
+            afterSignInUrl="/dashboard"
+            afterSignUpUrl="/dashboard"
             appearance={{
               baseTheme: dark,
               elements: {

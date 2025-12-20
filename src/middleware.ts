@@ -8,14 +8,19 @@ const isProtectedRoute = createRouteMatcher([
 ]);
 
 export default clerkMiddleware(async (auth, req) => {
-	// if (isProtectedRoute(req)) {
-	//   const { userId } = await auth();
-	//   // If not authenticated, redirect to home page (which has sign-in)
-	//   if (!userId) {
-	//     const signInUrl = new URL("/", req.url);
-	//     return NextResponse.redirect(signInUrl);
-	//   }
-	// }
+	if (isProtectedRoute(req)) {
+		const { userId } = await auth();
+		// If not authenticated, redirect to home page (which has sign-in)
+		if (!userId) {
+			const homeUrl = new URL("/", req.url);
+			return NextResponse.redirect(homeUrl);
+		}
+	}
+}, {
+	// Disable default Clerk redirects to /sign-in and /sign-up
+	// Since we're using modal-based authentication
+	signInUrl: "/",
+	signUpUrl: "/",
 });
 
 export const config = {
