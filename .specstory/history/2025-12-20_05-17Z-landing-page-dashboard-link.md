@@ -146,7 +146,267 @@ I need to check the HeroSection to see where the Home and Pricing links are styl
 
 ---
 
+Let me check the hero section to see the navigation structure:
 
+---
+
+<tool-use data-tool-type="read" data-tool-name="read_file">
+<details><summary>Tool use: **read_file** • Read file: src/views/landing/section/hero_section.landing.tsx</summary>
+
+</details>
+</tool-use>
+
+---
+
+Let me search for the navigation header with Home, Dashboard, Pricing, About links:
+
+---
+
+<tool-use data-tool-type="search" data-tool-name="codebase_search">
+<details>
+                <summary>Tool use: **codebase_search** • Searched codebase "Home Dashboard Pricing About navigation header navbar" • **14** results</summary>
+            
+| File | Lines |
+|------|-------|
+| `src/constanta/menu_navigation.ts` | L29 |
+| `src/components/organisms/navigation.tsx` | L22-193 |
+| `src/app/dashboard/(initial)/app-navigation.tsx` | L47 |
+| `src/components/organisms/navigation.tsx` | L193 |
+| `src/views/landing/index.tsx` | L96 |
+| `src/app/dashboard/page.tsx` | L15-552 |
+| `src/app/dashboard/page.tsx` | L43-552 |
+| `src/components/organisms/footer.tsx` | L172 |
+| `src/app/dashboard/layout.tsx` | L21-80 |
+| `src/views/dashboard/index.tsx` | L43-554 |
+| `src/app/dashboard/layout.tsx` | L80 |
+| `src/app/dashboard/(initial)/app-sidebar.tsx` | L24-132 |
+| `src/constanta/app_routing.ts` | L28 |
+| `src/app/(main)/layout.tsx` | L18-74 |
+
+</details>
+</tool-use>
+
+---
+
+Perfect! I found it. The navigation uses `menuNavigation` from `src/constanta/menu_navigation.ts` and is rendered in `src/components/organisms/navigation.tsx`. The Dashboard link is commented out in the menu navigation. I need to:
+
+1. Uncomment the Dashboard link in `menu_navigation.ts`
+2. Remove the temporary Dashboard button from the landing page
+
+Let me make these changes:
+
+---
+
+<tool-use data-tool-type="write" data-tool-name="search_replace">
+
+<details><summary>Tool use: **search_replace** • Edit file: src/constanta/menu_navigation.ts</summary>
+
+**Chunk 1**
+Lines added: undefined, lines removed: 6
+
+```diff
+@@ -1,9 +1,3 @@
+  export const menuNavigation = [
+- 	// {
+- 	// 	name: "Dashboard",
+- 	// 	href: "/dashboard",
+- 	// 	isLoginRequired: true,
+- 	// 	hideWhenLoggedIn: false,
+- 	// },
+  	{
+  		name: "Home",
+```
+
+**Chunk 2**
+Lines added: 6, lines removed: undefined
+
+```diff
+@@ -12,4 +6,10 @@
+  		hideWhenLoggedIn: true,
+  	},
++ 	{
++ 		name: "Dashboard",
++ 		href: "/dashboard",
++ 		isLoginRequired: true,
++ 		hideWhenLoggedIn: false,
++ 	},
+  	{
+  		name: "Pricing",
+```
+
+</details>
+
+</tool-use>
+
+---
+
+Now let me remove the temporary Dashboard button from the landing page and clean it up:
+
+---
+
+<tool-use data-tool-type="write" data-tool-name="search_replace">
+
+<details><summary>Tool use: **search_replace** • Edit file: src/views/landing/index.tsx</summary>
+
+**Chunk 1**
+Lines added: undefined, lines removed: 2
+
+```diff
+@@ -1,4 +1,2 @@
+- import Link from "next/link";
+- import { Button } from "@/components/ui/button";
+  import { FeatureSection } from "./section/feature_section.landing";
+  import { HeroSection } from "./section/hero_section.landing";
+```
+
+**Chunk 2**
+Lines added: undefined, lines removed: 82
+
+```diff
+@@ -8,86 +6,4 @@
+  	return (
+  		&lt;div className=""&gt;
+- 			{/* Quick Navigation */}
+- 			&lt;div className="flex items-center justify-end gap-3 p-4"&gt;
+- 				&lt;Link href="/dashboard"&gt;
+- 					&lt;Button variant="default"&gt;
+- 						Dashboard
+- 					&lt;/Button&gt;
+- 				&lt;/Link&gt;
+- 			&lt;/div&gt;
+- 			{/* &lt;div className="flex items-center gap-3"&gt;
+-                 &lt;DropdownMenu&gt;
+-                     &lt;DropdownMenuTrigger asChild&gt;
+-                         &lt;Button
+-                             variant="default"
+-                             className="gap-2 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white shadow-lg"&gt;
+-                             &lt;UploadIcon className="h-4 w-4" /&gt;
+-                             Upload
+-                         &lt;/Button&gt;
+-                     &lt;/DropdownMenuTrigger&gt;
+-                     &lt;DropdownMenuContent align="start"&gt;
+-                         &lt;DropdownMenuItem asChild&gt;
+-                             &lt;ImageUploadForm
+-                                 triggerButton={
+-                                     &lt;button className="cursor-pointer w-full flex items-center gap-2 px-2 py-1.5 text-sm hover:bg-accent rounded-sm"&gt;
+-                                         &lt;ImageIcon className="h-4 w-4" /&gt;
+-                                         Image
+-                                     &lt;/button&gt;
+-                                 }
+-                             /&gt;
+-                         &lt;/DropdownMenuItem&gt;
+-                         &lt;DropdownMenuItem asChild&gt;
+-                             &lt;VideoUploadForm
+-                                 triggerButton={
+-                                     &lt;button className="cursor-pointer w-full flex items-center gap-2 px-2 py-1.5 text-sm hover:bg-accent rounded-sm"&gt;
+-                                         &lt;VideoIcon className="h-4 w-4" /&gt;
+-                                         Video
+-                                     &lt;/button&gt;
+-                                 }
+-                             /&gt;
+-                         &lt;/DropdownMenuItem&gt;
+-                     &lt;/DropdownMenuContent&gt;
+-                 &lt;/DropdownMenu&gt;
+-                 &lt;DropdownMenu&gt;
+-                     &lt;DropdownMenuTrigger asChild&gt;
+-                         &lt;Button variant="outline" className="gap-2"&gt;
+-                             &lt;ListIcon className="h-4 w-4" /&gt;
+-                             Lists
+-                         &lt;/Button&gt;
+-                     &lt;/DropdownMenuTrigger&gt;
+-                     &lt;DropdownMenuContent align="start"&gt;
+-                         &lt;DropdownMenuItem asChild&gt;
+-                             &lt;Link
+-                                 href="/image-lists"
+-                                 className="cursor-pointer w-full flex items-center gap-2"&gt;
+-                                 &lt;ImageIcon className="h-4 w-4" /&gt;
+-                                 Image Lists
+-                             &lt;/Link&gt;
+-                         &lt;/DropdownMenuItem&gt;
+-                         &lt;DropdownMenuItem asChild&gt;
+-                             &lt;Link
+-                                 href="/video-lists"
+-                                 className="cursor-pointer w-full flex items-center gap-2"&gt;
+-                                 &lt;VideoIcon className="h-4 w-4" /&gt;
+-                                 Video Lists
+-                             &lt;/Link&gt;
+-                         &lt;/DropdownMenuItem&gt;
+-                         &lt;DropdownMenuItem asChild&gt;
+-                             &lt;Link
+-                                 href="/schedule-upload"
+-                                 className="cursor-pointer w-full flex items-center gap-2"&gt;
+-                                 &lt;Calendar className="h-4 w-4" /&gt;
+-                                 Schedule Uploads
+-                             &lt;/Link&gt;
+-                         &lt;/DropdownMenuItem&gt;
+-                     &lt;/DropdownMenuContent&gt;
+-                 &lt;/DropdownMenu&gt;
+-                 &lt;Link href="/pricing"&gt;
+-                     &lt;Button variant="ghost" className="gap-2"&gt;
+-                         View Plans &amp; Pricing
+-                     &lt;/Button&gt;
+-                 &lt;/Link&gt;
+-             &lt;/div&gt; */}
+- 
+  			&lt;HeroSection /&gt;
+  			&lt;FeatureSection /&gt;
+```
+
+</details>
+
+</tool-use>
+
+---
+
+Perfect! Now let me check for any linting errors:
+
+---
+
+<tool-use data-tool-type="generic" data-tool-name="read_lints">
+<details>
+          <summary>Tool use: **read_lints** • Read lints for 2 files</summary>
+      
+Lint paths:
+
+- `src/constanta/menu_navigation.ts`
+- `src/views/landing/index.tsx`
+
+Lint results
+
+
+**No lint errors found**
+</details>
+</tool-use>
+
+---
+
+Excellent! I've successfully refactored the Dashboard link to match the same style as Home, Pricing, and About links. Here's what I did:
+
+## Changes Made:
+
+### 1. **Updated `src/constanta/menu_navigation.ts`**
+   - Uncommented the Dashboard navigation item
+   - Positioned it between Home and Pricing in the navigation order: **Home → Dashboard → Pricing → About**
+   - Kept the same configuration:
+     - `isLoginRequired: true` (only visible when logged in)
+     - `hideWhenLoggedIn: false` (visible when logged in)
+
+### 2. **Cleaned up `src/views/landing/index.tsx`**
+   - Removed the temporary Dashboard button and its imports
+   - Removed unused imports (`Link`, `Button`)
+   - Cleaned up all commented-out code
+   - Simplified the component to just render the three main sections
+
+## Result:
+
+The Dashboard link now appears in the main navigation header (rendered by `src/components/organisms/navigation.tsx`) with the exact same styling as Home, Pricing, and About:
+
+- **Style**: `text-sm font-medium text-muted-foreground hover:text-foreground transition-colors`
+- **Active state**: Bold and highlighted when on the current page
+- **Position**: Between Home and Dashboard in the navigation order
+- **Visibility**: Automatically shown/hidden based on authentication state
+
+The navigation is consistent, follows the project's patterns, and integrates seamlessly with the existing navigation system! ✨
 
 ---
 

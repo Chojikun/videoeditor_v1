@@ -569,7 +569,7 @@ export async function updateSubscriptionPlan(
 		// 8. Update Clerk metadata
 		try {
 			const { clerkClient } = await import("@clerk/nextjs/server");
-			const client = await clerkClient();
+			const client = clerkClient();
 
 			await client.users.updateUser(userId, {
 				publicMetadata: {

@@ -114,7 +114,7 @@ export async function getUserPlan(): Promise<Plan> {
 			return PLANS.FREE;
 		}
 
-		const client = await clerkClient();
+		const client = clerkClient();
 		const user = await client.users.getUser(userId);
 
 		// Get the active subscription from Clerk metadata

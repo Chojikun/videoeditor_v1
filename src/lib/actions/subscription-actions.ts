@@ -48,7 +48,7 @@ export async function updateSubscription(input: UpdateSubscriptionInput) {
     });
 
     // 3. Update user's metadata using Clerk API
-    const client = await clerkClient();
+    const client = clerkClient();
     const now = new Date().toISOString();
     
     // Prepare public metadata
@@ -147,7 +147,7 @@ export async function getCurrentSubscription() {
   }
 
   try {
-    const client = await clerkClient();
+    const client = clerkClient();
     const user = await client.users.getUser(userId);
     
     const currentPlan = (user.publicMetadata?.subscriptionPlan as string) || PLANS.FREE;
@@ -194,7 +194,7 @@ export async function getFullSubscriptionDetails() {
   }
 
   try {
-    const client = await clerkClient();
+    const client = clerkClient();
     const user = await client.users.getUser(userId);
     
     // Public metadata
