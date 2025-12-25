@@ -6,7 +6,9 @@
 		"dev": "next dev & npx next-video sync -w",
 		"build": "next build",
 		"start": "next start",
-		"lint": "eslint"
+		"lint": "eslint",
+		"clean-build-prod": "npm run clean && npm ci --production && npm run build",
+  		"clean": "rm -rf node_modules package-lock.json && npm cache clean --force"
 	},
 	"dependencies": {
 		"@ai-sdk/openai": "^2.0.59",
