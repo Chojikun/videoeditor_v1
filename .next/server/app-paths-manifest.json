@@ -1,7 +1,9 @@
 {
   "/_not-found/page": "app/_not-found/page.js",
-  "/api/user-images/route": "app/api/user-images/route.js",
+  "/dashboard/page": "app/dashboard/page.js",
   "/dashboard/video-library/page": "app/dashboard/video-library/page.js",
+  "/dashboard/social-media/page": "app/dashboard/social-media/page.js",
+  "/(main)/settings/social-media/connect/instagram/page": "app/(main)/settings/social-media/connect/instagram/page.js",
   "/dashboard/editor/videos/[videoId]/page": "app/dashboard/editor/videos/[videoId]/page.js",
-  "/dashboard/image-library/page": "app/dashboard/image-library/page.js"
+  "/(main)/page": "app/(main)/page.js"
 }
