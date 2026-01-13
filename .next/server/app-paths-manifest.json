@@ -1,7 +1,7 @@
 {
   "/(main)/page": "app/(main)/page.js",
   "/dashboard/page": "app/dashboard/page.js",
-  "/dashboard/social-media/page": "app/dashboard/social-media/page.js",
   "/dashboard/video-library/page": "app/dashboard/video-library/page.js",
+  "/dashboard/social-media/page": "app/dashboard/social-media/page.js",
   "/dashboard/image-library/page": "app/dashboard/image-library/page.js"
 }

@@ -8,7 +8,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useCredits } from "@/hooks/use-credits";
 
 export default function AppNavigation() {
-	const { credits, isLoading, refreshCredits } = useCredits();
+	const { credits, isLoading } = useCredits();
 	return (
 		<>
 			<header className="border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 right-0 z-50">

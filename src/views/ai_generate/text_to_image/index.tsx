@@ -1,9 +1,3 @@
-import { auth } from "@clerk/nextjs/server";
-import { redirect } from "next/navigation";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { ArrowLeftIcon, ImageIcon, HomeIcon } from "lucide-react";
 import { TextToImageClient } from "@/views/ai_generate/text_to_image/components/text-to-image-client";
 import { BackgroundRippleEffect } from "@/components/ui/background-ripple-effect";
 import { HoverBorderGradient } from "@/components/ui/hover-border-gradient";
