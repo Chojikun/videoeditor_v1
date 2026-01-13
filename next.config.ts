@@ -4,6 +4,12 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Temporarily disable ESLint during production build
   // TODO: Fix all linting errors and re-enable
+  output: "standalone",
+  // Opsional: Matikan indikator dev di pojok kanan bawah jika terbawa
+  devIndicators: {
+    appIsrStatus: false,
+  },
+  
   eslint: {
     ignoreDuringBuilds: true,
   },
