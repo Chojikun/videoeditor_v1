@@ -22,6 +22,11 @@
       "static/chunks/main-app.js",
       "static/chunks/app/dashboard/page.js"
     ],
+    "/dashboard/social-media/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/dashboard/social-media/page.js"
+    ],
     "/dashboard/video-library/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
@@ -37,20 +42,15 @@
       "static/chunks/main-app.js",
       "static/chunks/app/api/social-media-status/route.js"
     ],
-    "/dashboard/social-media/page": [
+    "/dashboard/image-library/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/social-media/page.js"
+      "static/chunks/app/dashboard/image-library/page.js"
     ],
-    "/(main)/settings/social-media/connect/instagram/page": [
+    "/api/user-images/route": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/(main)/settings/social-media/connect/instagram/page.js"
-    ],
-    "/dashboard/editor/videos/[videoId]/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/editor/videos/[videoId]/page.js"
+      "static/chunks/app/api/user-images/route.js"
     ],
     "/_not-found/page": [
       "static/chunks/webpack.js",

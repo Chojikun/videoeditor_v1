@@ -10,18 +10,10 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-	PlusIcon,
-	SearchIcon,
-	VideoIcon,
-	CheckIcon,
-	XIcon,
-	EyeIcon,
-} from "lucide-react";
+import { PlusIcon, VideoIcon, CheckIcon, XIcon, EyeIcon } from "lucide-react";
 import { getUserVideos } from "@/lib/actions/video-actions";
 import type { VideoClip } from "@/remotion/compositions/MultiVideoComposition";
 import type { SerializedVideo } from "@/types/video";
-import { UploadMediaForm } from "../forms/upload-form";
 import { LibraryDialog } from "../molecules";
 
 interface VideoClipSelectorProps {

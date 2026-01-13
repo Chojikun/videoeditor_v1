@@ -1,9 +1,7 @@
 "use client";
 
 import { useAuth } from "@clerk/nextjs";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -13,14 +11,8 @@ import {
 	CardTitle,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import {
-	ImageIcon,
-	ArrowLeftIcon,
-	ImagePlusIcon,
-	RefreshCwIcon,
-} from "lucide-react";
+import { ImageIcon, RefreshCwIcon } from "lucide-react";
 import { DeleteImageButton } from "@/components/delete-image-button";
-import { AppRouting } from "@/constanta/app_routing";
 import useAlertSwal2 from "@/hooks/use-alert-swal2";
 import { UploadMediaForm } from "@/components/forms/upload-form";
 
@@ -42,19 +34,10 @@ type UserImage = {
 
 export default function ImageLibraryPage() {
 	const { userId } = useAuth();
-	const router = useRouter();
 	const { errorAlert } = useAlertSwal2();
 	const [userImages, setUserImages] = useState<UserImage[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [refreshing, setRefreshing] = useState(false);
-
-	// Handle authentication
-	useEffect(() => {
-		// if (!userId) {
-		// 	router.push("/sign-in");
-		// 	return;
-		// }
-	}, [userId, router]);
 
 	// Load data on component mount
 	useEffect(() => {
@@ -63,28 +46,14 @@ export default function ImageLibraryPage() {
 		}
 	}, [userId]);
 
-	// Add periodic refresh to catch updates from uploads/deletes
-	// useEffect(() => {
-	// 	let interval: NodeJS.Timeout;
-
-	// 	if (userId && !loading) {
-	// 		// Refresh every 30 seconds to catch new uploads/deletes
-	// 		interval = setInterval(() => {
-	// 			loadImages();
-	// 		}, 30000);
-	// 	}
-
-	// 	return () => {
-	// 		if (interval) clearInterval(interval);
-	// 	};
-	// }, [userId, loading]);
-
 	const loadImages = async () => {
 		try {
 			setLoading(true);
 
 			// Fetch user images data
-			const response = await fetch("/api/user-images");
+			const response = await fetch("/api/user-images", {
+				next: { revalidate: 60 },
+			});
 			if (!response.ok) {
 				throw new Error("Failed to fetch images");
 			}

@@ -76,7 +76,21 @@ export default function VideoLibraryPage() {
 			setLoading(true);
 
 			// Fetch video lists data
-			const videoResponse = await fetch("/api/video-lists");
+			const fetchVideo = fetch("/api/video-lists", {
+				next: { revalidate: 60 },
+				// cache: "no-store",
+			});
+
+			// Fetch social media OAuth status
+			const fetchSocial = fetch("/api/social-media-status", {
+				next: { revalidate: 120 },
+			});
+
+			const [videoResponse, oauthResponse] = await Promise.all([
+				fetchVideo,
+				fetchSocial,
+			]);
+
 			if (!videoResponse.ok) {
 				throw new Error("Failed to fetch video lists");
 			}
@@ -84,8 +98,6 @@ export default function VideoLibraryPage() {
 			console.log("Video Lists Data:", videoData);
 			setVideoLists(videoData.videoLists || []);
 
-			// Fetch social media OAuth status
-			const oauthResponse = await fetch("/api/social-media-status");
 			if (!oauthResponse.ok) {
 				throw new Error("Failed to fetch OAuth status");
 			}
