@@ -13,8 +13,8 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
 ENV NEXT_TELEMETRY_DISABLED=1
-ARG MONGODB_URI
-ENV MONGODB_URI=$MONGODB_URI
+ARG MONGODB_KEY
+ENV MONGODB_KEY=$MONGODB_KEY
 
 RUN npm run build
 
