@@ -97,7 +97,7 @@ export function VideoGenerationClient() {
 						try {
 							const title = `Generated Video - ${input.prompt.substring(
 								0,
-								50
+								50,
 							)}...`;
 							const uploadResult = await uploadGeneratedVideoToGCP(
 								result.videoUrl,
@@ -118,7 +118,7 @@ export function VideoGenerationClient() {
 									},
 									requestId: result.requestId,
 									originalVideoUrl: result.videoUrl,
-								}
+								},
 							);
 
 							if (uploadResult.success) {
@@ -185,10 +185,10 @@ export function VideoGenerationClient() {
 									"prompt",
 									(
 										document.querySelector(
-											'textarea[name="prompt"]'
+											'textarea[name="prompt"]',
 										) as HTMLTextAreaElement
 									)?.value,
-									"required|min:10|max:500"
+									"required|min:10|max:500",
 								)}
 							</span>
 						</div>
@@ -322,7 +322,7 @@ export function VideoGenerationClient() {
 						</div>
 					)}
 
-					{isPending && (
+					{isPending && !result && (
 						<div className="flex-1 flex items-center justify-center">
 							<div className="text-center">
 								<div className="text-6xl mb-4 animate-pulse">🎬</div>
@@ -379,13 +379,13 @@ export function VideoGenerationClient() {
 									onError={(e) => {
 										console.error("next-video playback error:", e);
 										setError(
-											"Video playback failed. Please try downloading the video instead."
+											"Video playback failed. Please try downloading the video instead.",
 										);
 									}}
 									onLoadStart={() => console.log("next-video: Loading started")}
 									onCanPlay={() =>
 										console.log(
-											"next-video: Can play - optimized delivery ready"
+											"next-video: Can play - optimized delivery ready",
 										)
 									}
 									aria-label="Generated AI video preview"
@@ -433,8 +433,8 @@ export function VideoGenerationClient() {
 									<span>
 										{result.data.video.file_size
 											? `${(result.data.video.file_size / 1024 / 1024).toFixed(
-													2
-											  )} MB`
+													2,
+												)} MB`
 											: "Unknown"}
 									</span>
 								</div>

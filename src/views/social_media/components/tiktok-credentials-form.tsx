@@ -65,7 +65,7 @@ export function TikTokCredentialsForm() {
 				const accountsResult = await getSocialMediaAccounts();
 				if (accountsResult.success) {
 					const tiktokAccount = accountsResult.data.find(
-						(acc) => acc.platform === "tiktok"
+						(acc) => acc.platform === "tiktok",
 					);
 					if (tiktokAccount?.id) {
 						setSavedAccountId(tiktokAccount.id);
@@ -73,7 +73,7 @@ export function TikTokCredentialsForm() {
 				}
 			} catch (error) {
 				setError(
-					error instanceof Error ? error.message : "Failed to save credentials"
+					error instanceof Error ? error.message : "Failed to save credentials",
 				);
 			}
 		});
@@ -92,7 +92,7 @@ export function TikTokCredentialsForm() {
 			try {
 				const result = await validatePlatformConnection(
 					savedAccountId,
-					"tiktok"
+					"tiktok",
 				);
 
 				if (!result.success) {
@@ -108,14 +108,14 @@ export function TikTokCredentialsForm() {
 				setError(
 					error instanceof Error
 						? error.message
-						: "Failed to validate connection"
+						: "Failed to validate connection",
 				);
 			}
 		});
 	};
 
 	const handleGoBack = () => {
-		router.push(AppRouting.SETTINGS.INDEX);
+		router.push(AppRouting.DASHBOARD.SOCIAL_MEDIA);
 	};
 
 	return (

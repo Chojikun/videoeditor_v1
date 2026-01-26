@@ -1,11 +1,11 @@
 {
-  "version": 4,
-  "routes": {},
-  "dynamicRoutes": {},
-  "notFoundRoutes": [],
-  "preview": {
-    "previewModeId": "8881d65392927041d7ac5d732a12da4e",
-    "previewModeSigningKey": "a9f5932eb2a0a1c821a9a3fb05b4ff7604d32b787af22fd16503f613496ba39c",
-    "previewModeEncryptionKey": "c6d0b5c6090309adb5d0d0e5dba43d0847c30c5ad2f3ef28eb26eb830f01841a"
-  }
+	"version": 4,
+	"routes": {},
+	"dynamicRoutes": {},
+	"notFoundRoutes": [],
+	"preview": {
+		"previewModeId": "a2851f6cad3b376b915a112659204f64",
+		"previewModeSigningKey": "55b93e6b4645f16b8550787e67c648f89730ff2b6a839c6600a2f75a7f15a774",
+		"previewModeEncryptionKey": "323fd3f6ff755549b1d440434a27171efde933fcf4f1b71d5a5e914e04d51ee0"
+	}
 }

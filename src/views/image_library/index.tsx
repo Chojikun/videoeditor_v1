@@ -34,6 +34,8 @@ type UserImage = {
 
 export default function ImageLibraryPage() {
 	const { userId } = useAuth();
+
+	console.log("🚀 Rendering ImageLibraryPage for user:", userId);
 	const { errorAlert } = useAlertSwal2();
 	const [userImages, setUserImages] = useState<UserImage[]>([]);
 	const [loading, setLoading] = useState(true);

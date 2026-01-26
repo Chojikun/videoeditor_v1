@@ -40,7 +40,7 @@ export function InstagramCredentialsForm() {
 		const appSecret = formData.get("appSecret") as string;
 		const accessToken = formData.get("accessToken") as string;
 		const instagramBusinessAccountId = formData.get(
-			"instagramBusinessAccountId"
+			"instagramBusinessAccountId",
 		) as string;
 		const facebookPageId = formData.get("facebookPageId") as string;
 		const expiresIn = parseInt(formData.get("expiresIn") as string) || 5184000;
@@ -64,14 +64,14 @@ export function InstagramCredentialsForm() {
 				setSuccess(
 					`Instagram credentials saved successfully! Username: @${
 						result.data?.username || "Unknown"
-					}`
+					}`,
 				);
 
 				// Fetch the account to get its ID
 				const accountsResult = await getSocialMediaAccounts();
 				if (accountsResult.success) {
 					const instagramAccount = accountsResult.data.find(
-						(acc) => acc.platform === "instagram"
+						(acc) => acc.platform === "instagram",
 					);
 					if (instagramAccount?.id) {
 						setSavedAccountId(instagramAccount.id);
@@ -79,7 +79,7 @@ export function InstagramCredentialsForm() {
 				}
 			} catch (error) {
 				setError(
-					error instanceof Error ? error.message : "Failed to save credentials"
+					error instanceof Error ? error.message : "Failed to save credentials",
 				);
 			}
 		});
@@ -98,7 +98,7 @@ export function InstagramCredentialsForm() {
 			try {
 				const result = await validatePlatformConnection(
 					savedAccountId,
-					"instagram"
+					"instagram",
 				);
 
 				if (!result.success) {
@@ -114,14 +114,14 @@ export function InstagramCredentialsForm() {
 				setError(
 					error instanceof Error
 						? error.message
-						: "Failed to validate connection"
+						: "Failed to validate connection",
 				);
 			}
 		});
 	};
 
 	const handleGoBack = () => {
-		router.push(AppRouting.SETTINGS.INDEX);
+		router.push(AppRouting.DASHBOARD.SOCIAL_MEDIA);
 	};
 
 	return (
