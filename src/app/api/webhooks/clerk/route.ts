@@ -114,7 +114,7 @@ export async function POST(req: NextRequest) {
 				success: false,
 				error: "Failed to process webhook",
 			},
-			{ status: 500 }
+			{ status: 500 },
 		);
 	}
 }
@@ -136,7 +136,7 @@ async function handleUserCreated(evt: WebhookEvent) {
 	const result = await createOrUpdateUserSubscription(
 		userId,
 		"free_user_plan",
-		"active"
+		"active",
 	);
 
 	if (result.success) {
@@ -144,7 +144,7 @@ async function handleUserCreated(evt: WebhookEvent) {
 	} else {
 		console.error(
 			`❌ Failed to create subscription for user ${userId}:`,
-			result.error
+			result.error,
 		);
 		throw new Error(result.error);
 	}
@@ -192,9 +192,8 @@ async function handleUserUpdated(evt: WebhookEvent) {
 	}
 
 	// Get current subscription from MongoDB to compare
-	const { getUserSubscription } = await import(
-		"@/lib/services/subscription-service"
-	);
+	const { getUserSubscription } =
+		await import("@/lib/services/subscription-service");
 	const currentSubscription = await getUserSubscription(userId as string);
 
 	// Check if plan actually changed
@@ -216,7 +215,7 @@ async function handleUserUpdated(evt: WebhookEvent) {
 		const result = await createOrUpdateUserSubscription(
 			userId,
 			newPlan,
-			newStatus || "active"
+			newStatus || "active",
 		);
 
 		if (result.success) {
@@ -226,7 +225,7 @@ async function handleUserUpdated(evt: WebhookEvent) {
 			await updateCreditsForPlanChange(
 				userId,
 				currentSubscription?.subscriptionPlan,
-				newPlan
+				newPlan,
 			);
 
 			// Log the change for audit purposes
@@ -239,12 +238,12 @@ async function handleUserUpdated(evt: WebhookEvent) {
 					oldStatus: currentSubscription?.subscriptionStatus,
 					newStatus: newStatus || "active",
 					triggeredBy: "clerk_webhook",
-				}
+				},
 			);
 		} else {
 			console.error(
 				`❌ Failed to update subscription for user ${userId}:`,
-				result.error
+				result.error,
 			);
 			throw new Error(result.error);
 		}
@@ -267,9 +266,8 @@ async function handleUserDeleted(evt: WebhookEvent) {
 	console.log(`👤 Handling user deletion: ${userId}`);
 
 	// Get current subscription
-	const { getUserSubscription } = await import(
-		"@/lib/services/subscription-service"
-	);
+	const { getUserSubscription } =
+		await import("@/lib/services/subscription-service");
 	const subscription = await getUserSubscription(userId);
 
 	if (subscription) {
@@ -277,7 +275,7 @@ async function handleUserDeleted(evt: WebhookEvent) {
 		const result = await createOrUpdateUserSubscription(
 			userId,
 			subscription.subscriptionPlan,
-			"cancelled"
+			"cancelled",
 		);
 
 		if (result.success) {
@@ -285,7 +283,7 @@ async function handleUserDeleted(evt: WebhookEvent) {
 		} else {
 			console.error(
 				`❌ Failed to cancel subscription for user ${userId}:`,
-				result.error
+				result.error,
 			);
 		}
 	}
@@ -316,7 +314,7 @@ async function handleSubscriptionCreated(evt: WebhookEvent) {
 	const result = await createOrUpdateUserSubscription(
 		userId,
 		"free_user_plan",
-		"active"
+		"active",
 	);
 
 	if (result.success) {
@@ -329,7 +327,7 @@ async function handleSubscriptionCreated(evt: WebhookEvent) {
 			userId,
 			undefined,
 			"free_user_plan",
-			"subscription_created"
+			"subscription_created",
 		);
 	} else {
 		console.error(`❌ Failed to create subscription record:`, result.error);
@@ -347,20 +345,159 @@ async function handleSubscriptionUpdated(evt: WebhookEvent) {
 
 	const subscriptionData = evt.data as {
 		id: string;
-		payer: { id: string };
+		payer: { id: string; user_id: string };
+		status?: string;
+		items?: Array<{
+			plan: { id: string; name: string };
+			status: string;
+		}>;
 		[key: string]: any;
 	};
 
-	const userId = subscriptionData.payer.id;
+	const userId = subscriptionData.payer.user_id || subscriptionData.payer.id;
 	console.log(`💳 Subscription updated for user: ${userId}`);
+	console.log(`💳 Subscription data: ${JSON.stringify(subscriptionData)}`);
 
-	// Log the update - specific plan changes will be handled by subscriptionItem events
-	await logSubscriptionChange(
-		userId,
-		undefined,
-		undefined,
-		"subscription_updated"
-	);
+	try {
+		// Get current subscription from MongoDB to compare
+		const { getUserSubscription } =
+			await import("@/lib/services/subscription-service");
+		const currentSubscription = await getUserSubscription(userId);
+
+		// Check if subscription has active items with plans
+		const activeItems =
+			subscriptionData.items?.filter((item) => item.status === "upcoming") ||
+			[];
+
+		if (activeItems.length > 0) {
+			// Get the first active plan (assuming one active plan per user)
+			const activePlan = activeItems[0];
+			const planId = activePlan.plan.id;
+			const planName = activePlan.plan.name;
+
+			console.log(`🎯 Active plan found: ${planName} (${planId})`);
+
+			// Map Clerk plan to our subscription plan
+			const newSubscriptionPlan = mapClerkPlanToSubscriptionPlan(
+				planId,
+				planName,
+			);
+
+			if (newSubscriptionPlan) {
+				// Check if plan actually changed
+				const planChanged =
+					!currentSubscription ||
+					currentSubscription.subscriptionPlan !== newSubscriptionPlan;
+
+				if (planChanged) {
+					console.log(
+						`🔄 Plan change detected: ${currentSubscription?.subscriptionPlan || "none"} → ${newSubscriptionPlan}`,
+					);
+
+					// Update subscription in MongoDB
+					const result = await createOrUpdateUserSubscription(
+						userId,
+						newSubscriptionPlan,
+						"active",
+					);
+
+					if (result.success) {
+						console.log(`✅ Subscription updated for user: ${userId}`);
+
+						// Update credits based on new plan
+						await updateCreditsForPlanChange(
+							userId,
+							currentSubscription?.subscriptionPlan,
+							newSubscriptionPlan,
+						);
+
+						// Log the change for audit purposes
+						await logSubscriptionChange(
+							userId,
+							currentSubscription?.subscriptionPlan,
+							newSubscriptionPlan,
+							"subscription_updated",
+							{
+								planId,
+								planName,
+								triggeredBy: "clerk_webhook",
+							},
+						);
+					} else {
+						console.error(
+							`❌ Failed to update subscription for user ${userId}:`,
+							result.error,
+						);
+						throw new Error(result.error);
+					}
+				} else {
+					console.log(`🔕 No plan changes detected for user: ${userId}`);
+
+					// Even if plan didn't change, ensure subscription is active
+					if (
+						currentSubscription &&
+						currentSubscription.subscriptionStatus !== "active"
+					) {
+						const result = await createOrUpdateUserSubscription(
+							userId,
+							currentSubscription.subscriptionPlan,
+							"active",
+						);
+
+						if (result.success) {
+							console.log(
+								`✅ Subscription status updated to active for user: ${userId}`,
+							);
+						}
+					}
+				}
+			} else {
+				console.warn(`⚠️ Could not map plan: ${planName} (${planId})`);
+			}
+		} else {
+			console.log(`🔕 No active subscription items found for user: ${userId}`);
+
+			// If no active items, user might have cancelled - revert to free plan
+			if (
+				currentSubscription &&
+				currentSubscription.subscriptionPlan !== "free_user_plan"
+			) {
+				console.log(
+					`🔄 Reverting user ${userId} to free plan (no active items)`,
+				);
+
+				const result = await createOrUpdateUserSubscription(
+					userId,
+					"free_user_plan",
+					"active",
+				);
+
+				if (result.success) {
+					console.log(`✅ User ${userId} reverted to free plan`);
+
+					// Update credits to free plan allocation
+					await updateCreditsForPlanChange(
+						userId,
+						currentSubscription.subscriptionPlan,
+						"free_user_plan",
+					);
+
+					await logSubscriptionChange(
+						userId,
+						currentSubscription.subscriptionPlan,
+						"free_user_plan",
+						"subscription_updated_no_active_items",
+					);
+				}
+			}
+		}
+	} catch (error) {
+		console.error(
+			`❌ Error in handleSubscriptionUpdated for user ${userId}:`,
+			error,
+		);
+		throw error;
+	}
 }
 
 /**
@@ -381,21 +518,20 @@ async function handleSubscriptionActive(evt: WebhookEvent) {
 	console.log(`💳 Subscription became active for user: ${userId}`);
 
 	// Get current subscription and update status to active
-	const { getUserSubscription } = await import(
-		"@/lib/services/subscription-service"
-	);
+	const { getUserSubscription } =
+		await import("@/lib/services/subscription-service");
 	const currentSubscription = await getUserSubscription(userId);
 
 	if (currentSubscription) {
 		const result = await createOrUpdateUserSubscription(
 			userId,
 			currentSubscription.subscriptionPlan,
-			"active"
+			"active",
 		);
 
 		if (result.success) {
 			console.log(
-				`✅ Subscription status updated to active for user: ${userId}`
+				`✅ Subscription status updated to active for user: ${userId}`,
 			);
 		}
 	}
@@ -419,21 +555,20 @@ async function handleSubscriptionPastDue(evt: WebhookEvent) {
 	console.log(`⚠️ Subscription past due for user: ${userId}`);
 
 	// Get current subscription and update status to past_due (we'll treat as inactive)
-	const { getUserSubscription } = await import(
-		"@/lib/services/subscription-service"
-	);
+	const { getUserSubscription } =
+		await import("@/lib/services/subscription-service");
 	const currentSubscription = await getUserSubscription(userId);
 
 	if (currentSubscription) {
 		const result = await createOrUpdateUserSubscription(
 			userId,
 			currentSubscription.subscriptionPlan,
-			"inactive"
+			"inactive",
 		);
 
 		if (result.success) {
 			console.log(
-				`✅ Subscription status updated to inactive (past due) for user: ${userId}`
+				`✅ Subscription status updated to inactive (past due) for user: ${userId}`,
 			);
 		}
 	}
@@ -469,7 +604,7 @@ async function handleSubscriptionItemActive(evt: WebhookEvent) {
 	}
 
 	console.log(
-		`🎯 Subscription item active - User: ${userId}, Plan: ${planName} (${planId})`
+		`🎯 Subscription item active - User: ${userId}, Plan: ${planName} (${planId})`,
 	);
 
 	// Map Clerk plan to our subscription plan
@@ -479,12 +614,12 @@ async function handleSubscriptionItemActive(evt: WebhookEvent) {
 		const result = await createOrUpdateUserSubscription(
 			userId,
 			subscriptionPlan,
-			"active"
+			"active",
 		);
 
 		if (result.success) {
 			console.log(
-				`✅ User ${userId} subscription updated to ${subscriptionPlan}`
+				`✅ User ${userId} subscription updated to ${subscriptionPlan}`,
 			);
 
 			// Update credits for new active plan
@@ -494,7 +629,7 @@ async function handleSubscriptionItemActive(evt: WebhookEvent) {
 				userId,
 				undefined,
 				subscriptionPlan,
-				"subscription_item_active"
+				"subscription_item_active",
 			);
 		}
 	}
@@ -526,20 +661,19 @@ async function handleSubscriptionItemCanceled(evt: WebhookEvent) {
 	console.log(
 		`❌ Subscription item canceled - User: ${userId}, Plan: ${
 			planName || "unknown"
-		}`
+		}`,
 	);
 
 	// Get current subscription
-	const { getUserSubscription } = await import(
-		"@/lib/services/subscription-service"
-	);
+	const { getUserSubscription } =
+		await import("@/lib/services/subscription-service");
 	const currentSubscription = await getUserSubscription(userId);
 
 	if (currentSubscription) {
 		const result = await createOrUpdateUserSubscription(
 			userId,
 			currentSubscription.subscriptionPlan,
-			"cancelled"
+			"cancelled",
 		);
 
 		if (result.success) {
@@ -549,14 +683,14 @@ async function handleSubscriptionItemCanceled(evt: WebhookEvent) {
 			await updateCreditsForPlanChange(
 				userId,
 				currentSubscription.subscriptionPlan,
-				"free_user_plan"
+				"free_user_plan",
 			);
 
 			await logSubscriptionChange(
 				userId,
 				currentSubscription.subscriptionPlan,
 				undefined,
-				"subscription_item_canceled"
+				"subscription_item_canceled",
 			);
 		}
 	}
@@ -588,19 +722,19 @@ async function handleSubscriptionItemEnded(evt: WebhookEvent) {
 	console.log(
 		`🏁 Subscription item ended - User: ${userId}, Plan: ${
 			planName || "unknown"
-		}`
+		}`,
 	);
 
 	// When a paid plan ends, user typically reverts to free plan
 	const result = await createOrUpdateUserSubscription(
 		userId,
 		"free_user_plan",
-		"active"
+		"active",
 	);
 
 	if (result.success) {
 		console.log(
-			`✅ User ${userId} reverted to free plan after subscription ended`
+			`✅ User ${userId} reverted to free plan after subscription ended`,
 		);
 
 		// Reset credits to free plan allocation
@@ -610,7 +744,7 @@ async function handleSubscriptionItemEnded(evt: WebhookEvent) {
 			userId,
 			planName,
 			"free_user_plan",
-			"subscription_item_ended"
+			"subscription_item_ended",
 		);
 	}
 }
@@ -641,25 +775,24 @@ async function handleSubscriptionItemPastDue(evt: WebhookEvent) {
 	console.log(
 		`⚠️ Subscription item past due - User: ${userId}, Plan: ${
 			planName || "unknown"
-		}`
+		}`,
 	);
 
 	// Get current subscription and mark as inactive
-	const { getUserSubscription } = await import(
-		"@/lib/services/subscription-service"
-	);
+	const { getUserSubscription } =
+		await import("@/lib/services/subscription-service");
 	const currentSubscription = await getUserSubscription(userId);
 
 	if (currentSubscription) {
 		const result = await createOrUpdateUserSubscription(
 			userId,
 			currentSubscription.subscriptionPlan,
-			"inactive"
+			"inactive",
 		);
 
 		if (result.success) {
 			console.log(
-				`✅ Subscription marked inactive (past due) for user: ${userId}`
+				`✅ Subscription marked inactive (past due) for user: ${userId}`,
 			);
 		}
 	}
@@ -693,20 +826,19 @@ async function handleSubscriptionItemUpdated(evt: WebhookEvent) {
 	console.log(
 		`🔄 Subscription item updated - User: ${userId}, Plan: ${
 			planName || "unknown"
-		}`
+		}`,
 	);
 
 	// This typically happens on renewal - ensure subscription is still active
-	const { getUserSubscription } = await import(
-		"@/lib/services/subscription-service"
-	);
+	const { getUserSubscription } =
+		await import("@/lib/services/subscription-service");
 	const currentSubscription = await getUserSubscription(userId);
 
 	if (currentSubscription) {
 		const result = await createOrUpdateUserSubscription(
 			userId,
 			currentSubscription.subscriptionPlan,
-			"active"
+			"active",
 		);
 
 		if (result.success) {
@@ -715,14 +847,14 @@ async function handleSubscriptionItemUpdated(evt: WebhookEvent) {
 			// Reset credits for subscription renewal/update
 			await resetCreditsForRenewal(
 				userId,
-				currentSubscription.subscriptionPlan
+				currentSubscription.subscriptionPlan,
 			);
 
 			await logSubscriptionChange(
 				userId,
 				undefined,
 				undefined,
-				"subscription_item_updated"
+				"subscription_item_updated",
 			);
 		}
 	}
@@ -737,7 +869,7 @@ async function handleSubscriptionItemUpdated(evt: WebhookEvent) {
  */
 function mapClerkPlanToSubscriptionPlan(
 	planId: string,
-	planName: string
+	planName: string,
 ): SubscriptionPlan | null {
 	// Convert to lowercase for comparison
 	const lowerPlanId = planId.toLowerCase();
@@ -781,7 +913,7 @@ function getCreditAllocationForPlan(planType: string): number {
 async function updateCreditsForPlanChange(
 	userId: string,
 	oldPlan: string | undefined,
-	newPlan: string
+	newPlan: string,
 ) {
 	try {
 		// Ensure MongoDB connection
@@ -796,7 +928,7 @@ async function updateCreditsForPlanChange(
 		console.log(
 			`🔄 Updating credits for user ${userId}: ${
 				oldPlan || "none"
-			} → ${newPlan}`
+			} → ${newPlan}`,
 		);
 
 		// Import UserSubscription model
@@ -819,7 +951,7 @@ async function updateCreditsForPlanChange(
 				subscription.remainingCredits = creditAllocation;
 				subscription.usedCredits = 0; // Reset usage on upgrade
 				console.log(
-					`✅ Credits reset for upgrade: ${creditAllocation} credits allocated`
+					`✅ Credits reset for upgrade: ${creditAllocation} credits allocated`,
 				);
 			} else {
 				// Plan change between paid plans
@@ -828,27 +960,27 @@ async function updateCreditsForPlanChange(
 					const creditDifference = creditAllocation - oldCreditAllocation;
 					subscription.remainingCredits += creditDifference;
 					console.log(
-						`✅ Credits added for upgrade: +${creditDifference} credits (${subscription.remainingCredits} total remaining)`
+						`✅ Credits added for upgrade: +${creditDifference} credits (${subscription.remainingCredits} total remaining)`,
 					);
 				} else if (creditAllocation < oldCreditAllocation) {
 					// Downgrading to lower plan - cap remaining credits
 					const maxAllowedCredits = creditAllocation - currentUsedCredits;
 					subscription.remainingCredits = Math.max(
 						0,
-						Math.min(subscription.remainingCredits, maxAllowedCredits)
+						Math.min(subscription.remainingCredits, maxAllowedCredits),
 					);
 					console.log(
-						`✅ Credits capped for downgrade: ${subscription.remainingCredits} remaining credits`
+						`✅ Credits capped for downgrade: ${subscription.remainingCredits} remaining credits`,
 					);
 				} else {
 					// Same tier - just refresh to new limit
 					const newRemainingCredits = Math.max(
 						0,
-						creditAllocation - currentUsedCredits
+						creditAllocation - currentUsedCredits,
 					);
 					subscription.remainingCredits = newRemainingCredits;
 					console.log(
-						`✅ Credits adjusted for plan change: ${newRemainingCredits} remaining credits`
+						`✅ Credits adjusted for plan change: ${newRemainingCredits} remaining credits`,
 					);
 				}
 			}
@@ -857,7 +989,7 @@ async function updateCreditsForPlanChange(
 			subscription.creditResetDate = new Date(
 				new Date().getFullYear(),
 				new Date().getMonth() + 1,
-				1
+				1,
 			);
 
 			subscription.updatedAt = new Date();
@@ -890,7 +1022,7 @@ async function resetCreditsForRenewal(userId: string, planType: string) {
 		const creditAllocation = getCreditAllocationForPlan(planType);
 
 		console.log(
-			`🔄 Resetting credits for renewal - User: ${userId}, Plan: ${planType}`
+			`🔄 Resetting credits for renewal - User: ${userId}, Plan: ${planType}`,
 		);
 
 		// Import UserSubscription model
@@ -909,7 +1041,7 @@ async function resetCreditsForRenewal(userId: string, planType: string) {
 			subscription.creditResetDate = new Date(
 				new Date().getFullYear(),
 				new Date().getMonth() + 1,
-				1
+				1,
 			);
 
 			subscription.updatedAt = new Date();
@@ -937,7 +1069,7 @@ async function logSubscriptionChange(
 	oldPlan: string | undefined,
 	newPlan: string | undefined,
 	source: string,
-	metadata?: Record<string, any>
+	metadata?: Record<string, any>,
 ) {
 	try {
 		// Ensure MongoDB connection

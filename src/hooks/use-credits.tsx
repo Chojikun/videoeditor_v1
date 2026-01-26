@@ -26,8 +26,9 @@ export function useCredits() {
 			setIsLoading(true);
 			setError(null);
 			const result = await checkUserCredits(userId.toString());
-			
+
 			if (result.success && result.data) {
+				console.log("✅ Fetched user credits:", userId, result.data);
 				setCredits(result.data.remainingCredits);
 			} else {
 				setError(result.error || "Failed to fetch credits");

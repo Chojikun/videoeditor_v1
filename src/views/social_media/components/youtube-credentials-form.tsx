@@ -60,14 +60,14 @@ export function YouTubeCredentialsForm() {
 				setSuccess(
 					`YouTube credentials saved successfully! Channel: ${
 						result.data?.channelName || "Unknown"
-					}`
+					}`,
 				);
 
 				// Fetch the account to get its ID
 				const accountsResult = await getSocialMediaAccounts();
 				if (accountsResult.success) {
 					const youtubeAccount = accountsResult.data.find(
-						(acc) => acc.platform === "youtube"
+						(acc) => acc.platform === "youtube",
 					);
 					if (youtubeAccount?.id) {
 						setSavedAccountId(youtubeAccount.id);
@@ -75,7 +75,7 @@ export function YouTubeCredentialsForm() {
 				}
 			} catch (error) {
 				setError(
-					error instanceof Error ? error.message : "Failed to save credentials"
+					error instanceof Error ? error.message : "Failed to save credentials",
 				);
 			}
 		});
@@ -94,7 +94,7 @@ export function YouTubeCredentialsForm() {
 			try {
 				const result = await validatePlatformConnection(
 					savedAccountId,
-					"youtube"
+					"youtube",
 				);
 
 				if (!result.success) {
@@ -110,14 +110,14 @@ export function YouTubeCredentialsForm() {
 				setError(
 					error instanceof Error
 						? error.message
-						: "Failed to validate connection"
+						: "Failed to validate connection",
 				);
 			}
 		});
 	};
 
 	const handleGoBack = () => {
-		router.push(AppRouting.SETTINGS.INDEX);
+		router.push(AppRouting.DASHBOARD.SOCIAL_MEDIA);
 	};
 
 	return (

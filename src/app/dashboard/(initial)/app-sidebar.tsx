@@ -29,6 +29,7 @@ import { AppRouting } from "@/constanta/app_routing";
 import clsx from "clsx";
 import { usePathname } from "next/navigation";
 import { HoverBorderGradient } from "@/components/ui/hover-border-gradient";
+import { APP_ENV } from "@/constanta/app_environment";
 
 // Menu items.
 const items = [
@@ -110,12 +111,8 @@ export function AppSidebar() {
 				<SidebarGroup className="space-y-6">
 					{/* Logo */}
 					<div className="flex items-center px-4 h-14 border-b border-border mb-4 space-x-2">
-						<img
-							src="/logo/logo_black.png"
-							alt="App Logo"
-							className="h-8 w-auto"
-						/>
-						<span className="font-semibold">Video Editor</span>
+						<img src="/vercel.svg" alt="App Logo" className="h-8 w-auto" />
+						<span className="font-semibold">{APP_ENV.NAME}</span>
 					</div>
 					{items.map((item) => (
 						<div key={"menu-" + item.group}>

@@ -22,7 +22,7 @@ export default async function TikTokConnectPage() {
 	return (
 		<div className="max-w-5xl mx-auto py-8">
 			<div className="">
-				<Link href={AppRouting.SETTINGS.INDEX}>
+				<Link href={AppRouting.DASHBOARD.SOCIAL_MEDIA}>
 					<div className="border-2 rounded-md px-4 py-2 mb-6 inline-block text-sm cursor-pointer">
 						<ArrowLeft className="inline-block mr-2" size={16} />
 						Back to Settings
