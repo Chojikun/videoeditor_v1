@@ -10,6 +10,17 @@ export default async function DebugPage() {
   const { userId } = await auth()
   const envValidation = validateEnvironmentVariables()
   const falStatus = getFalApiKeyStatus()
+
+  const envCheck = {
+    DATABASE_URL: process.env.DATABASE_URL ? "Set (Hidden)" : "Not Set",
+    CLERK_SECRET_KEY: process.env.CLERK_SECRET_KEY ? "Set (Hidden)" : "Not Set",
+    // Tampilkan full value hanya jika benar-benar perlu debugging (HATI-HATI)
+    ALL_ENV: process.env 
+  };
+
+  console.log("🚨🚨🚨 DEBUG ENV START 🚨🚨🚨");
+  console.log(JSON.stringify(envCheck, null, 2));
+  console.log("🚨🚨🚨 DEBUG ENV END 🚨🚨🚨");
   
   // Test database connection
   let dbStatus = { 
