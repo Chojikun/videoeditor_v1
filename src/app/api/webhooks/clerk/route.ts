@@ -7,6 +7,7 @@ import { createOrUpdateUserSubscription } from "@/lib/actions/credit-actions";
 import { SubscriptionPlan } from "@/db/user-subscription-schema";
 import { connectToDatabase } from "@/db/connect";
 import { SubscriptionChange } from "@/db/subscription-changes-schema";
+import { APP_ENV } from "@/constanta/app_environment";
 
 /**
  * Clerk Webhook Handler for Billing Events
@@ -33,7 +34,7 @@ export async function POST(req: NextRequest) {
 	const body = JSON.stringify(payload);
 
 	// Create a new Svix instance with your secret.
-	const wh = new Webhook(process.env.CLERK_WEBHOOK_SECRET || "");
+	const wh = new Webhook(APP_ENV.CLERK_WEBHOOK_SECRET);
 
 	let evt: WebhookEvent;
 

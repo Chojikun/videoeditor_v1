@@ -4,6 +4,7 @@ export const APP_ENV = {
 	// Clerk Keys
 	CLERK_PUBLIC_KEY: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || "",
 	CLERK_SECRET_KEY: process.env.CLERK_SECRET_KEY || "",
+	CLERK_WEBHOOK_SECRET: process.env.CLERK_WEBHOOK_SECRET || "",
 
 	// Gemini API Key
 	GEMINI_API_KEY: process.env.GEMINI_API_KEY || "",
@@ -43,6 +44,4 @@ export const APP_ENV = {
 	PAYPAL_CLIENT_ID: process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID || "",
 
 	DATABSE_URL: process.env.DATABASE_URL || "",
-
-	CLERK_WEBHOOK_SECRET: process.env.CLERK_WEBHOOK_SECRET || "",
 };
