@@ -1,5 +1,5 @@
 import { VideoStoryCreatorV2 } from "@/views/ai_generate/video_story/components/video-story-creator-v2";
-import { VideoGenerationErrorBoundary } from "@/views/ai_generate/video_story/components/video-error-boundary";
+import { VideoGenerationErrorBoundary } from "@/views/ai_generate/video_story/context/video-error-boundary";
 import { BackgroundRippleEffect } from "@/components/ui/background-ripple-effect";
 import { HoverBorderGradient } from "@/components/ui/hover-border-gradient";
 

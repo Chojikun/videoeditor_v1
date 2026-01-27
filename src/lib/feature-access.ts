@@ -117,6 +117,8 @@ export async function getUserPlan(): Promise<Plan> {
 		const client = await clerkClient();
 		const user = await client.users.getUser(userId);
 
+		console.log("Fetching plan for userId:", user);
+
 		// Get the active subscription from Clerk metadata
 		const activePlan = user.publicMetadata?.subscriptionPlan as Plan;
 
@@ -162,7 +164,7 @@ export async function hasFeatureAccess(feature: Feature): Promise<boolean> {
  */
 export async function hasAnyFeatureAccess(
 	features: Feature[],
-	requireAll = false
+	requireAll = false,
 ): Promise<boolean> {
 	const userFeatures = await getUserFeatures();
 
@@ -202,7 +204,7 @@ export async function hasRouteAccess(route: string): Promise<boolean> {
  * Useful for displaying upgrade prompts.
  */
 export async function getMinimumPlanForFeature(
-	feature: Feature
+	feature: Feature,
 ): Promise<Plan | null> {
 	const planOrder: Plan[] = [PLANS.FREE, PLANS.BASIC, PLANS.GROWTH, PLANS.PRO];
 
@@ -221,7 +223,7 @@ export async function getMinimumPlanForFeature(
  * Returns the lowest-tier plan that grants access to the specified route.
  */
 export async function getMinimumPlanForRoute(
-	route: string
+	route: string,
 ): Promise<Plan | null> {
 	const requiredFeature = ROUTE_FEATURES[route];
 
@@ -303,11 +305,11 @@ export interface AccessControlResult {
  * Useful for showing upgrade prompts with specific plan recommendations.
  */
 export async function checkFeatureAccessWithDetails(
-	feature: Feature
+	feature: Feature,
 ): Promise<AccessControlResult> {
 	const currentPlan = await getUserPlan();
 	const hasAccess = await hasFeatureAccess(feature);
-	const requiredPlan = getMinimumPlanForFeature(feature);
+	const requiredPlan = await getMinimumPlanForFeature(feature);
 
 	return {
 		hasAccess,
@@ -324,11 +326,11 @@ export async function checkFeatureAccessWithDetails(
  * Comprehensive Route Access Check with Metadata
  */
 export async function checkRouteAccessWithDetails(
-	route: string
+	route: string,
 ): Promise<AccessControlResult> {
 	const currentPlan = await getUserPlan();
 	const hasAccess = await hasRouteAccess(route);
-	const requiredPlan = getMinimumPlanForRoute(route);
+	const requiredPlan = await getMinimumPlanForRoute(route);
 	const requiredFeature = ROUTE_FEATURES[route];
 
 	return {

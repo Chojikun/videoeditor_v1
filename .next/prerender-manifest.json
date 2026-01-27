@@ -1,4 +1,5 @@
 {
+<<<<<<< HEAD
 	"version": 4,
 	"routes": {},
 	"dynamicRoutes": {},
@@ -9,3 +10,15 @@
 		"previewModeEncryptionKey": "323fd3f6ff755549b1d440434a27171efde933fcf4f1b71d5a5e914e04d51ee0"
 	}
 }
+=======
+  "version": 4,
+  "routes": {},
+  "dynamicRoutes": {},
+  "notFoundRoutes": [],
+  "preview": {
+    "previewModeId": "e525a7d60d4accf11c4f9de7bb59f8e7",
+    "previewModeSigningKey": "fa68be5d10db539f62c8c6180183b63a9322c756bc6fecd470e014655cdf392d",
+    "previewModeEncryptionKey": "da38016047b9f490e7eca9e5b27a3076de7f1b763c63684d002802fe893518f8"
+  }
+}
+>>>>>>> 0aced29ec95e688b6001a2a7fcffcc459700a625

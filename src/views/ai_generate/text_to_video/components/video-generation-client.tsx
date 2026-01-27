@@ -24,7 +24,7 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { generateVideoFromPrompt } from "@/lib/actions/action";
+import { generateVideoFromPrompt } from "@/views/ai_generate/text_to_video/context/text-to-video-action";
 import { uploadGeneratedVideoToGCP } from "@/lib/actions/gcp-upload";
 import type {
 	GenerateVideoInput,
@@ -33,8 +33,12 @@ import type {
 import { DownloadIcon, CloudUploadIcon } from "lucide-react";
 import Video from "next-video";
 import useSimpleReactValidator from "@/hooks/use-simple-react-validatort";
+import { useCredits } from "@/hooks/use-credits";
+import { Plan } from "@/lib/billing-constants";
+import { useCreditCheck } from "@/hooks/use-credit-check";
 
 export function VideoGenerationClient() {
+	const { credits, plan } = useCredits();
 	const [isPending, startTransition] = useTransition();
 	const [error, setError] = useState<string | null>(null);
 	const [result, setResult] = useState<VideoGenerationResult | null>(null);
@@ -43,10 +47,24 @@ export function VideoGenerationClient() {
 	const [isUploadingToGCP, setIsUploadingToGCP] = useState(false);
 	const [uploadError, setUploadError] = useState<string | null>(null);
 	const [videoId, setVideoId] = useState<string | null>(null);
+	const [form, setForm] = useState<GenerateVideoInput>({
+		prompt: "",
+		aspect_ratio: "16:9",
+		duration: "8s",
+		resolution: "720p",
+		enhance_prompt: true,
+		auto_fix: true,
+		generate_audio: true,
+	});
 
 	const [validator] = useSimpleReactValidator();
 
-	function handleSubmit(formData: FormData) {
+	const { checkCredits, CreditCheckModal } = useCreditCheck({
+		credits: credits || 0,
+		plan: plan as Plan,
+	});
+
+	function handleSubmit() {
 		if (validator.allValid()) {
 			setError(null);
 			setResult(null);
@@ -56,18 +74,7 @@ export function VideoGenerationClient() {
 			setUploadError(null);
 			setVideoId(null);
 
-			const input: GenerateVideoInput = {
-				prompt: formData.get("prompt") as string,
-				aspect_ratio:
-					(formData.get("aspect_ratio") as "16:9" | "9:16" | "1:1") || "16:9",
-				duration: "8s",
-				resolution: (formData.get("resolution") as "720p" | "1080p") || "720p",
-				negative_prompt:
-					(formData.get("negative_prompt") as string) || undefined,
-				enhance_prompt: formData.get("enhance_prompt") === "on",
-				auto_fix: true,
-				generate_audio: formData.get("generate_audio") === "on",
-			};
+			const input: GenerateVideoInput = form;
 
 			startTransition(async () => {
 				try {
@@ -167,7 +174,13 @@ export function VideoGenerationClient() {
 				</CardHeader>
 				<CardContent className="flex-1 flex flex-col">
 					<form
-						action={handleSubmit}
+						action={() => {
+							checkCredits("text-to-video").then((canProceed) => {
+								if (canProceed) {
+									handleSubmit();
+								}
+							});
+						}}
 						className="flex flex-col h-full space-y-6">
 						<div className="">
 							<label className="block text-sm font-medium mb-3">
@@ -176,18 +189,17 @@ export function VideoGenerationClient() {
 							<Textarea
 								name="prompt"
 								placeholder="A serene sunset over a calm ocean with gentle waves, golden hour lighting, cinematic shot..."
-								// required
+								value={form.prompt}
 								disabled={isPending}
 								className="h-32 resize-none"
+								onChange={(e) =>
+									setForm((prev) => ({ ...prev, prompt: e.target.value }))
+								}
 							/>
 							<span className="text-sm text-red-500">
 								{validator.message(
 									"prompt",
-									(
-										document.querySelector(
-											'textarea[name="prompt"]',
-										) as HTMLTextAreaElement
-									)?.value,
+									form.prompt,
 									"required|min:10|max:500",
 								)}
 							</span>
@@ -200,7 +212,10 @@ export function VideoGenerationClient() {
 								</label>
 								<Select
 									name="aspect_ratio"
-									defaultValue="16:9"
+									value={form.aspect_ratio}
+									onValueChange={(value) =>
+										setForm((prev) => ({ ...prev, aspect_ratio: value as any }))
+									}
 									disabled={isPending}>
 									<SelectTrigger className="w-full">
 										<SelectValue />
@@ -233,7 +248,10 @@ export function VideoGenerationClient() {
 								</label>
 								<Select
 									name="resolution"
-									defaultValue="720p"
+									value={form.resolution}
+									onValueChange={(value) =>
+										setForm((prev) => ({ ...prev, resolution: value as any }))
+									}
 									disabled={isPending}>
 									<SelectTrigger className="w-full">
 										<SelectValue />
@@ -250,7 +268,13 @@ export function VideoGenerationClient() {
 									<input
 										type="checkbox"
 										name="enhance_prompt"
-										defaultChecked
+										checked={form.enhance_prompt}
+										onChange={(e) =>
+											setForm((prev) => ({
+												...prev,
+												enhance_prompt: e.target.checked,
+											}))
+										}
 										disabled={isPending}
 										className="rounded"
 									/>
@@ -260,7 +284,13 @@ export function VideoGenerationClient() {
 									<input
 										type="checkbox"
 										name="generate_audio"
-										defaultChecked
+										checked={form.generate_audio}
+										onChange={(e) =>
+											setForm((prev) => ({
+												...prev,
+												generate_audio: e.target.checked,
+											}))
+										}
 										disabled={isPending}
 										className="rounded"
 									/>
@@ -276,6 +306,13 @@ export function VideoGenerationClient() {
 							<Textarea
 								name="negative_prompt"
 								placeholder="blurry, low quality, distorted..."
+								value={form.negative_prompt || ""}
+								onChange={(e) =>
+									setForm((prev) => ({
+										...prev,
+										negative_prompt: e.target.value,
+									}))
+								}
 								disabled={isPending}
 								className="h-20 resize-none"
 							/>
@@ -482,6 +519,8 @@ export function VideoGenerationClient() {
 					)}
 				</CardContent>
 			</Card>
+
+			<CreditCheckModal />
 		</div>
 	);
 }

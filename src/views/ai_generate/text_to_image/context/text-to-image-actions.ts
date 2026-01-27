@@ -12,6 +12,7 @@ import {
 } from "@/lib/validations/image-generation";
 import type { ImageGenerationResult } from "@/types/image-generation";
 import { GeneratedImage } from "../../../../db/generated-image-schema";
+import { CreditRepository } from "@/repositories/credit-repository";
 
 // Action result type
 export type TextToImageResult =
@@ -38,7 +39,7 @@ export type TextToImageResult =
  * Then uploads it to GCP bucket and saves metadata to MongoDB
  */
 export async function generateTextToImage(
-	input: GenerateImageInput
+	input: GenerateImageInput,
 ): Promise<TextToImageResult> {
 	try {
 		// 1. Authentication
@@ -223,6 +224,8 @@ export async function generateTextToImage(
 		revalidatePath("/text-to-image");
 		revalidatePath("/dashboard");
 
+		await CreditRepository.deductCredits(userId, "text-to-image", 1);
+
 		console.log("✅ Text-to-image generation complete:", {
 			imageId: newImage._id.toString(),
 			gcpUrl: publicUrl,
@@ -328,7 +331,7 @@ export async function deleteGeneratedImage(imageId: string) {
 			} catch (gcpError) {
 				console.warn(
 					"⚠️ Failed to delete from GCP, continuing with DB deletion:",
-					gcpError
+					gcpError,
 				);
 			}
 		}
@@ -470,7 +473,7 @@ export async function updateGeneratedImage(
 	updates: {
 		prompt?: string;
 		originalFileName?: string;
-	}
+	},
 ) {
 	try {
 		const { userId } = await auth();
@@ -486,7 +489,7 @@ export async function updateGeneratedImage(
 				...updates,
 				updatedAt: new Date(),
 			},
-			{ new: true, lean: true }
+			{ new: true, lean: true },
 		);
 
 		if (!image) {

@@ -6,9 +6,10 @@ import { HomeIcon } from "lucide-react";
 import { AppRouting } from "@/constanta/app_routing";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useCredits } from "@/hooks/use-credits";
+import { getPlanName, Plan } from "@/lib/billing-constants";
 
 export default function AppNavigation() {
-	const { credits, isLoading } = useCredits();
+	const { credits, isLoading, plan } = useCredits();
 	return (
 		<>
 			<header className="border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 right-0 z-50">
@@ -25,12 +26,19 @@ export default function AppNavigation() {
 							</Link>
 						</div>
 						<div className="flex items-center gap-2">
-							<div className="flex text-xs gap-0.5">
-								<span>Credit:</span>
-								<span className="font-semibold">
-									{isLoading ? "..." : credits}
-								</span>
-							</div>
+							{isLoading ? (
+								"..."
+							) : (
+								<div className="flex flex-col items-end">
+									<div className="flex text-xs gap-0.5">
+										<span>Credit:</span>
+										<span className="font-semibold">{credits}</span>
+									</div>
+									<div className="flex text-xs gap-0.5">
+										<span>{getPlanName(plan as Plan)}</span>
+									</div>
+								</div>
+							)}
 							<UserButton
 								afterSignOutUrl="/"
 								appearance={{

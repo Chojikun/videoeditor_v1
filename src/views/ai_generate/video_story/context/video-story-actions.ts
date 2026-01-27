@@ -18,6 +18,7 @@ import {
 	type CreateVideoStoryInput,
 } from "@/lib/validations";
 import { uploadGeneratedVideoToGCP } from "../../../../lib/actions/gcp-upload";
+import { CreditRepository } from "@/repositories/credit-repository";
 
 // Configure fal.ai client
 fal.config({
@@ -57,7 +58,7 @@ export type VideoStoryGenerationResult =
  * Generates a complete video story from scene prompts
  */
 export async function generateVideoStory(
-	input: CreateVideoStoryInput
+	input: CreateVideoStoryInput,
 ): Promise<VideoStoryGenerationResult> {
 	try {
 		// 1. Authenticate user
@@ -70,7 +71,7 @@ export async function generateVideoStory(
 		if (!process.env.FAL_KEY) {
 			console.error("❌ FAL_KEY environment variable is missing");
 			throw new Error(
-				"API configuration is missing. Please check your environment variables."
+				"API configuration is missing. Please check your environment variables.",
 			);
 		}
 
@@ -97,7 +98,7 @@ export async function generateVideoStory(
 			const sceneNumber = i + 1;
 
 			console.log(
-				`🎥 Generating Scene ${sceneNumber}/${validatedInput.scenes.length}: "${scene.prompt}"`
+				`🎥 Generating Scene ${sceneNumber}/${validatedInput.scenes.length}: "${scene.prompt}"`,
 			);
 
 			try {
@@ -118,7 +119,7 @@ export async function generateVideoStory(
 				}
 				// Generate video for this scene using fal.ai
 				console.log(
-					`⏳ Subscribing to FAL endpoint: ${url} for Scene ${sceneNumber}`
+					`⏳ Subscribing to FAL endpoint: ${url} for Scene ${sceneNumber}`,
 				);
 				const result = await fal.subscribe(url, {
 					input: {
@@ -135,7 +136,7 @@ export async function generateVideoStory(
 						if (update.status === "IN_PROGRESS") {
 							console.log(
 								`📹 Scene ${sceneNumber} progress:`,
-								update.logs?.map((log) => log.message).join(", ")
+								update.logs?.map((log) => log.message).join(", "),
 							);
 						}
 					},
@@ -153,7 +154,7 @@ export async function generateVideoStory(
 
 				console.log(
 					`✅ Scene ${sceneNumber} generated successfully:`,
-					result.data.video.url
+					result.data.video.url,
 				);
 
 				// Upload to GCP
@@ -174,25 +175,25 @@ export async function generateVideoStory(
 						},
 						requestId: result.requestId,
 						originalVideoUrl: result.data.video.url,
-					}
+					},
 				);
 
 				if (gcpUploadResult.success) {
 					uploadedCount++;
 					console.log(
 						`☁️ Scene ${sceneNumber} uploaded to GCP:`,
-						gcpUploadResult.videoUrl
+						gcpUploadResult.videoUrl,
 					);
 				} else {
 					console.error(
 						`❌ Scene ${sceneNumber} GCP upload failed:`,
-						gcpUploadResult.error
+						gcpUploadResult.error,
 					);
 				}
 
 				console.log(
 					`✅ Scene ${sceneNumber} processing complete. GCP URL:`,
-					gcpUploadResult.success ? gcpUploadResult.videoUrl : "N/A"
+					gcpUploadResult.success ? gcpUploadResult.videoUrl : "N/A",
 				);
 
 				sceneResults.push({
@@ -223,7 +224,7 @@ export async function generateVideoStory(
 
 				console.error(
 					`❌ Scene ${sceneNumber} generation failed:`,
-					sceneError instanceof Error ? sceneError : "Failed to generate scene"
+					sceneError instanceof Error ? sceneError : "Failed to generate scene",
 				);
 
 				return {
@@ -252,6 +253,8 @@ export async function generateVideoStory(
 			uploadedToGCP: uploadedCount,
 			totalDuration: `${totalDuration}s`,
 		});
+
+		await CreditRepository.deductCredits(userId, "video-story-creation", 1);
 
 		return {
 			success: true,
@@ -285,7 +288,7 @@ export async function regenerateScene(
 		aspectRatio: "16:9" | "9:16" | "1:1";
 		resolution: "720p" | "1080p";
 		generateAudio: boolean;
-	}
+	},
 ): Promise<SceneGenerationResult> {
 	try {
 		const { userId } = await auth();
@@ -315,7 +318,7 @@ export async function regenerateScene(
 				if (update.status === "IN_PROGRESS") {
 					console.log(
 						`📹 Scene ${sceneNumber} progress:`,
-						update.logs?.map((log) => log.message).join(", ")
+						update.logs?.map((log) => log.message).join(", "),
 					);
 				}
 			},
@@ -348,7 +351,7 @@ export async function regenerateScene(
 				},
 				requestId: result.requestId,
 				originalVideoUrl: result.data.video.url,
-			}
+			},
 		);
 
 		return {
