@@ -38,7 +38,7 @@ export async function getUserSubscription(userId: string) {
 export async function createOrUpdateUserSubscription(
 	userId: string,
 	planType: string = "free_user_plan",
-	status?: string
+	status?: string,
 ) {
 	await connectToDatabase();
 
@@ -85,7 +85,7 @@ export async function createOrUpdateUserSubscription(
 				// If downgrading, cap remaining credits
 				subscription.remainingCredits = Math.min(
 					subscription.remainingCredits,
-					creditAllocation
+					creditAllocation,
 				);
 			}
 		}
@@ -166,7 +166,7 @@ function normalizePlanType(planType: string): string {
 	// If already in correct format, return as-is
 	if (
 		["free_user_plan", "basic_plan", "growth_plan", "pro_plan"].includes(
-			normalized
+			normalized,
 		)
 	) {
 		return normalized;
@@ -174,7 +174,7 @@ function normalizePlanType(planType: string): string {
 
 	// Default to free plan if unknown
 	console.warn(
-		`⚠️ Unknown plan type: ${planType}, defaulting to free_user_plan`
+		`⚠️ Unknown plan type: ${planType}, defaulting to free_user_plan`,
 	);
 	return "free_user_plan";
 }
@@ -210,7 +210,7 @@ function getCurrentMonth(): string {
  */
 export async function canUserAccessFeature(
 	userId: string,
-	feature: string
+	feature: string,
 ): Promise<boolean> {
 	await connectToDatabase();
 
@@ -251,7 +251,7 @@ export async function getSubscriptionStatus(userId: string): Promise<string> {
  */
 export async function updateSubscriptionStatus(
 	userId: string,
-	status: "active" | "inactive" | "cancelled" | "expired"
+	status: "active" | "inactive" | "cancelled" | "expired",
 ): Promise<void> {
 	await connectToDatabase();
 
@@ -269,7 +269,7 @@ export async function updateSubscriptionStatus(
 		console.log(`✅ Subscription status updated for user ${userId}: ${status}`);
 	} else {
 		console.warn(
-			`⚠️ No subscription found for user ${userId} to update status`
+			`⚠️ No subscription found for user ${userId} to update status`,
 		);
 	}
 }

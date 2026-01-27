@@ -18,6 +18,7 @@ export const AppRouting = {
 		VIDEO_EDITOR: `/dashboard/editor/videos/`,
 		IMAGE_LIBRARY: `/dashboard/image-library`,
 		SCHEDULE_UPLOAD: `/dashboard/schedule-upload`,
+		LOGS: `/dashboard/logs`,
 		// STORYTELLING: `/dashboard/storytelling`,
 		// TEXT_TO_IMAGE: `/dashboard/text-to-image`,
 		// TEXT_TO_VIDEO: `/dashboard/text-to-video`,

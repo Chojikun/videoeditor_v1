@@ -13,10 +13,13 @@ import {
 } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { Progress } from "@/components/ui/progress";
-import { generateTextToImage } from "@/views/ai_generate/text_to_image/components/text-to-image-actions";
+import { generateTextToImage } from "@/views/ai_generate/text_to_image/context/text-to-image-actions";
 import type { GenerateImageInput } from "@/lib/validations/image-generation";
 import { SparklesIcon } from "lucide-react";
 import useSimpleReactValidator from "@/hooks/use-simple-react-validatort";
+import { useCredits } from "@/hooks/use-credits";
+import { Plan } from "@/lib/billing-constants";
+import { useCreditCheck } from "@/hooks/use-credit-check";
 
 interface TextToImageFormProps {
 	onSuccess?: (
@@ -27,11 +30,12 @@ interface TextToImageFormProps {
 			height: number;
 			seed: number;
 			fileSize: number;
-		}
+		},
 	) => void;
 }
 
 export function TextToImageForm({ onSuccess }: TextToImageFormProps) {
+	const { credits, plan } = useCredits();
 	const [isPending, startTransition] = useTransition();
 	const [error, setError] = useState<string | null>(null);
 	const [inferenceSteps, setInferenceSteps] = useState(28);
@@ -47,7 +51,12 @@ export function TextToImageForm({ onSuccess }: TextToImageFormProps) {
 		output_format: "jpeg",
 	});
 
-	function handleSubmit(formData: FormData) {
+	const { checkCredits, CreditCheckModal } = useCreditCheck({
+		credits: credits || 0,
+		plan: plan as Plan,
+	});
+
+	function handleSubmit() {
 		setError(null);
 
 		if (validator.allValid()) {
@@ -77,7 +86,15 @@ export function TextToImageForm({ onSuccess }: TextToImageFormProps) {
 
 	return (
 		<div className="space-y-6">
-			<form action={handleSubmit} className="space-y-6">
+			<form
+				action={() => {
+					checkCredits("text-to-image").then((canProceed) => {
+						if (canProceed) {
+							handleSubmit();
+						}
+					});
+				}}
+				className="space-y-6">
 				{/* Prompt Input */}
 				<div>
 					<Label htmlFor="prompt" className="text-base font-semibold">
@@ -103,7 +120,7 @@ export function TextToImageForm({ onSuccess }: TextToImageFormProps) {
 						"prompt",
 						form?.prompt || "",
 						"required|min:20|max:1000",
-						{ className: "text-red-600 text-sm mt-1" }
+						{ className: "text-red-600 text-sm mt-1" },
 					)}
 					<p className="text-xs text-muted-foreground mt-2">
 						Maximum 2000 characters. Be detailed and specific for best results.
@@ -268,6 +285,8 @@ export function TextToImageForm({ onSuccess }: TextToImageFormProps) {
 					</div>
 				)}
 			</form>
+
+			<CreditCheckModal />
 		</div>
 	);
 }

@@ -44,7 +44,7 @@ import {
 import {
 	generateVideoStory,
 	type SceneGenerationResult,
-} from "@/views/ai_generate/video_story/components/video-story-generation";
+} from "@/views/ai_generate/video_story/context/video-story-actions";
 import { CombinedVideoPlayer } from "@/components/video/combined-video-player";
 import { combineVideoScenes } from "@/lib/actions/combine-video-scenes";
 import useAlertSwal2 from "@/hooks/use-alert-swal2";
@@ -52,6 +52,9 @@ import useSimpleReactValidator from "@/hooks/use-simple-react-validatort";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
+import { useCredits } from "@/hooks/use-credits";
+import { Plan } from "@/lib/billing-constants";
+import { useCreditCheck } from "@/hooks/use-credit-check";
 
 type SceneInput = {
 	id: string;
@@ -59,6 +62,7 @@ type SceneInput = {
 };
 
 export function VideoStoryCreatorV2() {
+	const { credits, plan } = useCredits();
 	const alert = useAlertSwal2();
 	const [validator, forceUpdate] = useSimpleReactValidator();
 	const [isPending, startTransition] = useTransition();
@@ -77,10 +81,10 @@ export function VideoStoryCreatorV2() {
 	>([]);
 	const [generationComplete, setGenerationComplete] = useState(false);
 	const [aspectRatio, setAspectRatio] = useState<"16:9" | "9:16" | "1:1">(
-		"16:9"
+		"16:9",
 	);
 	const [agentAI, setAgentAI] = useState<"veo3" | "veo3fast" | "kling">(
-		"kling"
+		"kling",
 	);
 	const [resolution, setResolution] = useState<"720p" | "1080p">("720p");
 	const [generateAudio, setGenerateAudio] = useState(true);
@@ -88,6 +92,11 @@ export function VideoStoryCreatorV2() {
 	// Combined video state
 	const [isCombining, setIsCombining] = useState(false);
 	const [combinedVideoUrl, setCombinedVideoUrl] = useState<string | null>(null);
+
+	const { checkCredits, CreditCheckModal } = useCreditCheck({
+		credits: credits || 0,
+		plan: plan as Plan,
+	});
 
 	// Add new scene
 	function addScene() {
@@ -118,7 +127,7 @@ export function VideoStoryCreatorV2() {
 	// Update scene prompt
 	function updateScenePrompt(id: string, prompt: string) {
 		setScenes(
-			scenes.map((scene) => (scene.id === id ? { ...scene, prompt } : scene))
+			scenes.map((scene) => (scene.id === id ? { ...scene, prompt } : scene)),
 		);
 		// Clear field errors when user types
 		if (fieldErrors[`scenes.${scenes.findIndex((s) => s.id === id)}.prompt`]) {
@@ -211,7 +220,7 @@ export function VideoStoryCreatorV2() {
 							setError(
 								error instanceof Error
 									? error.message
-									: "Failed to generate video story"
+									: "Failed to generate video story",
 							);
 							alert.errorAlert({
 								title: "Generation Failed",
@@ -229,7 +238,7 @@ export function VideoStoryCreatorV2() {
 					setError(
 						error instanceof Error
 							? error.message
-							: "Failed to generate video story"
+							: "Failed to generate video story",
 					);
 					alert.errorAlert({
 						title: "Generation Failed",
@@ -261,7 +270,7 @@ export function VideoStoryCreatorV2() {
 		}
 
 		const successfulScenes = generatedScenes.filter(
-			(s) => s.status === "success" && s.gcpUrl
+			(s) => s.status === "success" && s.gcpUrl,
 		);
 
 		if (successfulScenes.length === 0) {
@@ -305,7 +314,7 @@ export function VideoStoryCreatorV2() {
 		} catch (error) {
 			console.error("❌ Failed to combine videos:", error);
 			setError(
-				error instanceof Error ? error.message : "Failed to combine videos"
+				error instanceof Error ? error.message : "Failed to combine videos",
 			);
 		} finally {
 			setIsCombining(false);
@@ -526,7 +535,7 @@ export function VideoStoryCreatorV2() {
 									const fieldErrorKey = `scenes.${index}.prompt`;
 									const hasError = fieldErrors[fieldErrorKey];
 									const generatedScene = generatedScenes.find(
-										(s) => s.sceneNumber === index + 1
+										(s) => s.sceneNumber === index + 1,
 									);
 									const isReady =
 										generatedScene?.status === "success" &&
@@ -569,7 +578,7 @@ export function VideoStoryCreatorV2() {
 														{validator.message(
 															`scenes`,
 															scene.prompt,
-															"required|min:10|max:500"
+															"required|min:10|max:500",
 														)}
 													</span>
 													{hasError && (
@@ -635,7 +644,7 @@ export function VideoStoryCreatorV2() {
 															isReady &&
 															downloadScene(
 																generatedScene.gcpUrl!,
-																generatedScene.sceneNumber
+																generatedScene.sceneNumber,
 															)
 														}
 														className="w-full gap-2">
@@ -761,7 +770,11 @@ export function VideoStoryCreatorV2() {
 				<div className="">
 					<Button
 						onClick={() => {
-							handleSubmit();
+							checkCredits("video-story-creation").then((canProceed) => {
+								if (canProceed) {
+									handleSubmit();
+								}
+							});
 						}}
 						disabled={
 							isPending ||
@@ -783,7 +796,7 @@ export function VideoStoryCreatorV2() {
 									isGenerating ||
 									!videoTitle.trim() ||
 									scenes.some((s) => !s.prompt.trim()),
-							}
+							},
 						)}
 						size="lg">
 						{isPending || isGenerating ? (
@@ -800,6 +813,8 @@ export function VideoStoryCreatorV2() {
 					</Button>
 				</div>
 			</div>
+
+			<CreditCheckModal />
 		</div>
 	);
 }

@@ -23,6 +23,7 @@ import { getFeatureAccessSummary, getUserPlan } from "@/lib/feature-access";
 import { UpgradePromptCard } from "@/components/billing/locked-feature";
 import { PLANS, getPlanName } from "@/lib/billing-constants";
 import { AppRouting } from "@/constanta/app_routing";
+import { getSubscriptionData } from "@/lib/actions/credit-actions";
 
 // Cache this page for 60 seconds
 export const revalidate = 60;
@@ -37,7 +38,7 @@ const getCachedUserVideos = unstable_cache(
 	{
 		revalidate: 60,
 		tags: ["videos"],
-	}
+	},
 );
 
 export default async function Settings() {
@@ -52,17 +53,23 @@ export default async function Settings() {
 
 	// Get user's feature access
 	const featureAccess = await getFeatureAccessSummary();
-	const userPlan = await getUserPlan();
 
-	// Get user's credit information (placeholder for now)
-	const userCredits = {
-		credits: 1000,
-		planCredits: 400,
-		purchasedCredits: 600,
-		creditsUsed: 150,
-		totalCreditsUsed: 850,
-		nextResetDate: new Date(2026, 1, 15),
-	};
+	// Get user's credit information from server-side
+	const creditResult = await getSubscriptionData(userId);
+	const userPlan = creditResult.subscriptionData.subscriptionPlan || PLANS.FREE;
+	const userCredits =
+		creditResult.success && creditResult.subscriptionData
+			? {
+					credits: creditResult.subscriptionData.remainingCredits || 0,
+					planCredits: creditResult.subscriptionData.totalCredits || 0,
+					purchasedCredits: 0, // This would need to be added to the schema if needed
+					creditsUsed: creditResult.subscriptionData.usedCredits || 0,
+					totalCreditsUsed: creditResult.subscriptionData.usedCredits || 0,
+					nextResetDate:
+						creditResult.subscriptionData.creditResetDate ||
+						new Date(2026, 1, 15),
+				}
+			: null;
 
 	// Calculate statistics
 	const totalVideos = userVideos.length;
@@ -273,8 +280,8 @@ export default async function Settings() {
 									{userCredits.creditsUsed > 0 && userCredits.planCredits > 0
 										? Math.round(
 												(userCredits.creditsUsed / userCredits.planCredits) *
-													100
-										  )
+													100,
+											)
 										: 0}
 									%
 								</div>
@@ -284,13 +291,27 @@ export default async function Settings() {
 								<div className="text-lg font-semibold text-gray-600">
 									{userCredits.nextResetDate
 										? new Date(userCredits.nextResetDate).toLocaleDateString(
-												"id-ID",
-												{ day: "numeric", month: "short" }
-										  )
+												"en-US",
+												{ day: "numeric", month: "short" },
+											)
 										: "TBD"}
 								</div>
 								<p className="text-xs text-muted-foreground">Next Reset</p>
 							</div>
+						</div>
+					</CardContent>
+				</Card>
+			)}
+
+			{/* Credit Error Fallback */}
+			{!userCredits && !creditResult.success && (
+				<Card className="hover:shadow-md transition-all duration-200 border-orange-200 bg-orange-50">
+					<CardContent className="p-6">
+						<div className="flex items-center gap-2 text-orange-700">
+							<Activity className="h-5 w-5" />
+							<p className="text-sm">
+								Unable to load credit information. Please refresh the page.
+							</p>
 						</div>
 					</CardContent>
 				</Card>
@@ -383,33 +404,37 @@ export default async function Settings() {
 			{/* Action Cards */}
 
 			{/* Upgrade Prompt - Show for Free and Basic plans */}
-			{(userPlan === PLANS.FREE || userPlan === PLANS.BASIC) && (
-				<UpgradePromptCard
-					currentPlan={userPlan}
-					recommendedPlan={userPlan === PLANS.FREE ? PLANS.BASIC : PLANS.GROWTH}
-					reason={
-						userPlan === PLANS.FREE
-							? "Unlock AI video generation and more features"
-							: "Unlock video uploads and full editor access"
-					}
-					benefits={
-						userPlan === PLANS.FREE
-							? [
-									"400 AI generation credits",
-									"AI Text-to-Video generation",
-									"AI Image-to-Video generation",
-									"Priority support",
-							  ]
-							: [
-									"800 AI generation credits",
-									"Upload your own videos",
-									"Full video editor access",
-									"Create video stories",
-									"Priority support",
-							  ]
-					}
-				/>
-			)}
+			<div>
+				{(userPlan === PLANS.FREE || userPlan === PLANS.BASIC) && (
+					<UpgradePromptCard
+						currentPlan={userPlan}
+						recommendedPlan={
+							userPlan === PLANS.FREE ? PLANS.BASIC : PLANS.GROWTH
+						}
+						reason={
+							userPlan === PLANS.FREE
+								? "Unlock AI video generation and more features"
+								: "Unlock video uploads and full editor access"
+						}
+						benefits={
+							userPlan === PLANS.FREE
+								? [
+										"400 AI generation credits",
+										"AI Text-to-Video generation",
+										"AI Image-to-Video generation",
+										"Priority support",
+									]
+								: [
+										"800 AI generation credits",
+										"Upload your own videos",
+										"Full video editor access",
+										"Create video stories",
+										"Priority support",
+									]
+						}
+					/>
+				)}
+			</div>
 
 			{/* Quick Actions */}
 			{/* <Card className="bg-gradient-to-r from-violet-50 to-purple-50 border-violet-200">

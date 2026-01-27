@@ -22,10 +22,11 @@ import { useCredits } from "@/hooks/use-credits";
 import { Button } from "@/components/ui/button";
 import { UploadMediaForm } from "@/components/forms/upload-form";
 import { HeaderAuthButtons } from "@/components/auth-buttons";
+import { getPlanName, Plan } from "@/lib/billing-constants";
 
 export default function AppNavigation() {
 	const pathname = usePathname();
-	const { credits, isLoading, refreshCredits } = useCredits();
+	const { credits, isLoading, refreshCredits, plan } = useCredits();
 	return (
 		<>
 			<header className="border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">
@@ -49,7 +50,7 @@ export default function AppNavigation() {
 										// hidden:
 										// 	item.hideWhenLoggedIn ||
 										// 	(item.isLoginRequired && !userId),
-									}
+									},
 								)}>
 								{item.name}
 							</Link>
@@ -61,12 +62,20 @@ export default function AppNavigation() {
 						</SignedOut>
 						<SignedIn>
 							<div className="flex items-center gap-2">
-								<div className="flex text-xs gap-0.5">
-									<span>Credit:</span>
-									<span className="font-semibold">
-										{isLoading ? "..." : credits}
-									</span>
-								</div>
+								{isLoading ? (
+									"..."
+								) : (
+									<div className="flex flex-col items-end">
+										<div className="flex text-xs gap-0.5">
+											<span>Credit:</span>
+											<span className="font-semibold">{credits}</span>
+										</div>
+										<div className="flex text-xs gap-0.5">
+											<span>{getPlanName(plan as Plan)}</span>
+										</div>
+									</div>
+								)}
+
 								<UserButton
 									afterSignOutUrl="/"
 									appearance={{
@@ -90,7 +99,7 @@ export default function AppNavigation() {
 								{
 									"bg-white text-black hover:bg-white hover:text-black":
 										pathname === AppRouting.DASHBOARD.INDEX,
-								}
+								},
 							)}>
 							<IconDashboard className="h-4 w-4 animate-pulse" /> Dashboard
 						</Button>
@@ -103,7 +112,7 @@ export default function AppNavigation() {
 								{
 									"bg-white text-black hover:bg-white hover:text-black":
 										pathname === AppRouting.AI_GENERATE.STORYTELLING,
-								}
+								},
 							)}>
 							<BookOpenIcon className="h-4 w-4 animate-pulse" />+ Storytelling
 						</Button>
@@ -116,7 +125,7 @@ export default function AppNavigation() {
 								{
 									"bg-white text-black hover:bg-white hover:text-black":
 										pathname === AppRouting.AI_GENERATE.TEXT_TO_IMAGE,
-								}
+								},
 							)}>
 							<SparklesIcon className="h-4 w-4 animate-pulse" />+ Text to Image
 							{/* <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-pink-400/20 via-purple-400/20 to-pink-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" /> */}
@@ -130,7 +139,7 @@ export default function AppNavigation() {
 								{
 									"bg-white text-black hover:bg-white hover:text-black":
 										pathname === AppRouting.AI_GENERATE.TEXT_TO_VIDEO,
-								}
+								},
 							)}>
 							<SparklesIcon className="h-4 w-4 animate-pulse" />+ Text to Video
 							{/* <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-violet-400/20 via-purple-400/20 to-violet-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" /> */}
@@ -144,7 +153,7 @@ export default function AppNavigation() {
 								{
 									"bg-white text-black hover:bg-white hover:text-black":
 										pathname === AppRouting.AI_GENERATE.IMAGE_TO_VIDEO,
-								}
+								},
 							)}>
 							<ImageIcon className="h-4 w-4 animate-pulse" />+ Image to Video
 							{/* <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-blue-400/20 via-sky-400/20 to-blue-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" /> */}
@@ -158,7 +167,7 @@ export default function AppNavigation() {
 								{
 									"bg-white text-black hover:bg-white hover:text-black":
 										pathname === AppRouting.AI_GENERATE.VIDEO_STORY_CREATION,
-								}
+								},
 							)}>
 							<FilmIcon className="h-4 w-4 animate-pulse" />+ Create Video Story
 							{/* <div className="absolute inset-0 -top-2 -bottom-2 bg-gradient-to-r from-orange-400/20 via-amber-400/20 to-orange-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl" /> */}
@@ -169,7 +178,7 @@ export default function AppNavigation() {
 							<Button
 								size="default"
 								className={cn(
-									"gap-2 border border-white bg-transparent text-white shadow-lg hover:bg-black hover:text-white hover:border hover:border-white transition-all duration-200 hover:scale-105 relative overflow-hidden group"
+									"gap-2 border border-white bg-transparent text-white shadow-lg hover:bg-black hover:text-white hover:border hover:border-white transition-all duration-200 hover:scale-105 relative overflow-hidden group",
 									// {
 									// 	"bg-white text-black hover:bg-white hover:text-black":
 									// 		pathname === AppRouting.AI_GENERATE.VIDEO_STORY_CREATION,

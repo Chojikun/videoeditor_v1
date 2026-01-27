@@ -4,6 +4,7 @@ import {
 	BookOpenIcon,
 	Calendar,
 	FilmIcon,
+	History,
 	Home,
 	ImageIcon,
 	Inbox,
@@ -98,6 +99,18 @@ const items = [
 				title: "Schedule Upload",
 				url: AppRouting.DASHBOARD.SCHEDULE_UPLOAD,
 				icon: Calendar,
+			},
+		],
+	},
+
+	{
+		group: "Settings",
+		title: "Settings",
+		menu: [
+			{
+				title: "Logs",
+				url: AppRouting.DASHBOARD.LOGS,
+				icon: History,
 			},
 		],
 	},

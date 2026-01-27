@@ -11,6 +11,7 @@ import { checkUserCredits } from "@/lib/actions/credit-actions";
 export function useCredits() {
 	const { userId } = useAuth();
 	const [credits, setCredits] = useState<number>(0);
+	const [subscriptionPlan, setSubscriptionPlan] = useState<string | null>(null);
 	const [isLoading, setIsLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 
@@ -30,6 +31,7 @@ export function useCredits() {
 			if (result.success && result.data) {
 				console.log("✅ Fetched user credits:", userId, result.data);
 				setCredits(result.data.remainingCredits);
+				setSubscriptionPlan(result.data.subscriptionPlan || null);
 			} else {
 				setError(result.error || "Failed to fetch credits");
 				console.error("Failed to fetch credits:", result.error);
@@ -71,6 +73,7 @@ export function useCredits() {
 
 	return {
 		credits,
+		plan: subscriptionPlan,
 		isLoading,
 		error,
 		refreshCredits,

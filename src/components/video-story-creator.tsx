@@ -46,7 +46,7 @@ import type { Scene as RemotionScene } from "@/remotion/compositions/VideoStoryC
 import {
 	generateVideoStory,
 	type SceneGenerationResult,
-} from "@/views/ai_generate/video_story/components/video-story-generation";
+} from "@/views/ai_generate/video_story/context/video-story-actions";
 
 type SceneInput = {
 	id: string;
@@ -101,7 +101,7 @@ export function VideoStoryCreator() {
 	// Update scene prompt
 	function updateScenePrompt(id: string, prompt: string) {
 		setScenes(
-			scenes.map((scene) => (scene.id === id ? { ...scene, prompt } : scene))
+			scenes.map((scene) => (scene.id === id ? { ...scene, prompt } : scene)),
 		);
 		// Clear field errors when user types
 		if (fieldErrors[`scenes.${scenes.findIndex((s) => s.id === id)}.prompt`]) {
@@ -180,7 +180,7 @@ export function VideoStoryCreator() {
 				setError(
 					error instanceof Error
 						? error.message
-						: "Failed to generate video story"
+						: "Failed to generate video story",
 				);
 				setIsGenerating(false);
 				setProgress(0);
@@ -451,7 +451,7 @@ export function VideoStoryCreator() {
 										({
 											prompt: scene.prompt,
 											duration: 8, // Each scene is 8 seconds
-										} as RemotionScene)
+										}) as RemotionScene,
 								)}
 								compositionWidth={1920}
 								compositionHeight={1080}

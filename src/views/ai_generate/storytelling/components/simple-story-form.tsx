@@ -6,12 +6,17 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Copy, Check } from "lucide-react";
-import { generateSimpleStory } from "@/lib/actions/story-generation";
+import { generateSimpleStory } from "@/views/ai_generate/storytelling/context/storytelling-actions";
 import type { SimpleStoryInput } from "@/lib/validations/story-generation";
 import { LoaderFive } from "@/components/ui/loader";
 import useSimpleReactValidator from "@/hooks/use-simple-react-validatort";
+import { useCreditCheck } from "@/hooks/use-credit-check";
+import { useAuth } from "@clerk/nextjs";
+import { useCredits } from "@/hooks/use-credits";
+import { Plan } from "@/lib/billing-constants";
 
 export function SimpleStoryForm() {
+	const { credits, plan } = useCredits();
 	const [isPending, startTransition] = useTransition();
 	const [error, setError] = useState<string | null>(null);
 	const [story, setStory] = useState<string | null>(null);
@@ -21,15 +26,19 @@ export function SimpleStoryForm() {
 		prompt: "",
 	});
 
-	function handleSubmit(formData: FormData) {
+	const { checkCredits, CreditCheckModal } = useCreditCheck({
+		credits: credits || 0,
+		plan: plan as Plan,
+	});
+
+	function handleSubmit() {
+		// alert("Form is valid and ready to submit!" + form.prompt);
 		if (validator.allValid()) {
 			setError(null);
 			setStory(null);
 			setIsCopied(false);
 
-			const input: SimpleStoryInput = {
-				prompt: formData.get("prompt") as string,
-			};
+			const input: SimpleStoryInput = form;
 
 			startTransition(async () => {
 				try {
@@ -134,7 +143,16 @@ export function SimpleStoryForm() {
 				</div>
 			)}
 			{isPending && <LoaderFive text="Creating story..." />}
-			<form action={handleSubmit} className="w-4xl max-w-full">
+			<form
+				action={() => {
+					checkCredits("storytelling").then((canProceed) => {
+						if (canProceed) {
+							handleSubmit();
+						}
+						// If canProceed is false, don't do anything (user cancelled or insufficient credits)
+					});
+				}}
+				className="w-4xl max-w-full">
 				<div>
 					<Label htmlFor="prompt" className="text-lg font-medium">
 						What kind of story would you like to generate?
@@ -155,7 +173,7 @@ export function SimpleStoryForm() {
 						"required|min:20|max:1000",
 						{
 							className: "text-red-600 text-sm mt-1",
-						}
+						},
 					)}
 					<p className="text-xs text-muted-foreground mt-2">
 						Describe the story you want AI to generate. Be as detailed or simple
@@ -172,6 +190,8 @@ export function SimpleStoryForm() {
 					{isPending ? "Generating..." : "Ask OpenAI"}
 				</Button>
 			</form>
+
+			<CreditCheckModal />
 		</div>
 	);
 }

@@ -200,7 +200,7 @@ export function UpgradePromptCard({
 
 	return (
 		<Card
-			className={`bg-background relative h-full w-full rounded-2xl border ${
+			className={`bg-background relative w-full rounded-2xl border ${
 				className || ""
 			}`}>
 			<GlowingEffect

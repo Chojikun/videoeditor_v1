@@ -134,7 +134,7 @@ const GeneratedImageSchema = new Schema<IGeneratedImage>(
 	{
 		timestamps: true,
 		collection: "generated_images",
-	}
+	},
 );
 
 // Create indexes for better query performance
@@ -159,14 +159,14 @@ GeneratedImageSchema.methods.getDimensions = function (): string {
 // Static methods
 GeneratedImageSchema.statics.findByUserId = function (
 	userId: string,
-	limit = 50
+	limit = 50,
 ) {
 	return this.find({ userId }).sort({ createdAt: -1 }).limit(limit).lean();
 };
 
 GeneratedImageSchema.statics.findByPrompt = function (
 	prompt: string,
-	userId?: string
+	userId?: string,
 ) {
 	const query: any = { $text: { $search: prompt } };
 	if (userId) {
@@ -199,7 +199,7 @@ export const GeneratedImage: IGeneratedImageModel =
 	(mongoose.models.GeneratedImage as IGeneratedImageModel) ||
 	mongoose.model<IGeneratedImage, IGeneratedImageModel>(
 		"GeneratedImage",
-		GeneratedImageSchema
+		GeneratedImageSchema,
 	);
 
 export default GeneratedImage;

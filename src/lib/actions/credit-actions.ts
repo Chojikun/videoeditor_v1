@@ -22,6 +22,7 @@ export interface CreditUsageResult {
 	success: boolean;
 	data?: {
 		canProceed: boolean;
+		subscriptionPlan?: string;
 		remainingCredits: number;
 		usedCredits: number;
 		totalCredits: number;
@@ -38,7 +39,7 @@ export interface CreditUsageResult {
  */
 export async function checkUserCredits(
 	userId: string,
-	requiredCredits: number = 1
+	requiredCredits: number = 1,
 ): Promise<CreditUsageResult> {
 	try {
 		// Validate userId parameter
@@ -84,6 +85,7 @@ export async function checkUserCredits(
 				remainingCredits: subscription.remainingCredits,
 				usedCredits: subscription.usedCredits,
 				totalCredits: subscription.totalCredits,
+				subscriptionPlan: subscription.subscriptionPlan,
 			},
 		};
 	} catch (error) {
@@ -106,7 +108,7 @@ export async function checkUserCredits(
 export async function deductUserCredits(
 	userId: string,
 	creditsToUse: number = 1,
-	feature?: string
+	feature?: string,
 ): Promise<CreditOperationResult> {
 	try {
 		await connectToDatabase();
@@ -132,13 +134,13 @@ export async function deductUserCredits(
 		subscription.usedCredits += creditsToUse;
 		subscription.remainingCredits = Math.max(
 			0,
-			subscription.totalCredits - subscription.usedCredits
+			subscription.totalCredits - subscription.usedCredits,
 		);
 
 		// Update monthly usage tracking
 		const currentMonth = getCurrentMonth();
 		const monthlyUsage = subscription.monthlyUsage.find(
-			(usage) => usage.month === currentMonth
+			(usage) => usage.month === currentMonth,
 		);
 
 		if (monthlyUsage) {
@@ -154,20 +156,20 @@ export async function deductUserCredits(
 			});
 		}
 
-	await subscription.save();
+		await subscription.save();
 
-	console.log("✅ Credits deducted:", {
-		userId,
-		creditsUsed: creditsToUse,
-		remaining: subscription.remainingCredits,
-		feature,
-	});
+		console.log("✅ Credits deducted:", {
+			userId,
+			creditsUsed: creditsToUse,
+			remaining: subscription.remainingCredits,
+			feature,
+		});
 
-	// Revalidate paths to trigger UI updates
-	revalidatePath("/dashboard");
-	revalidatePath("/");
+		// Revalidate paths to trigger UI updates
+		revalidatePath("/dashboard");
+		revalidatePath("/");
 
-	return {
+		return {
 			success: true,
 			data: {
 				remainingCredits: subscription.remainingCredits,
@@ -196,7 +198,7 @@ export async function deductUserCredits(
 export async function addBonusCredits(
 	userId: string,
 	bonusCredits: number,
-	reason?: string
+	reason?: string,
 ): Promise<CreditOperationResult> {
 	try {
 		await connectToDatabase();
@@ -249,7 +251,7 @@ export async function addBonusCredits(
  * @returns Current credit information
  */
 export async function getUserCreditStatus(
-	userId?: string
+	userId?: string,
 ): Promise<CreditOperationResult> {
 	try {
 		await connectToDatabase();
@@ -317,7 +319,7 @@ export async function getUserCreditStatus(
  */
 export async function useCredits(
 	creditsToUse: number = 1,
-	feature?: string
+	feature?: string,
 ): Promise<CreditOperationResult> {
 	// 1. Authenticate user
 	const { userId } = await auth();
@@ -361,7 +363,7 @@ export async function useCredits(
  */
 export async function getMonthlyUsage(
 	userId?: string,
-	monthsBack: number = 6
+	monthsBack: number = 6,
 ): Promise<{
 	success: boolean;
 	data?: {
@@ -407,12 +409,12 @@ export async function getMonthlyUsage(
 		// Get last N months
 		const months = generateLastNMonths(monthsBack);
 		const relevantUsage = subscription.monthlyUsage.filter((usage) =>
-			months.includes(usage.month)
+			months.includes(usage.month),
 		);
 
 		const totalCreditsUsed = relevantUsage.reduce(
 			(total, usage) => total + usage.creditsUsed,
-			0
+			0,
 		);
 
 		return {
@@ -448,7 +450,7 @@ function getCurrentMonth(): string {
  * @returns Result with updated subscription or error
  */
 export async function updateSubscriptionPlan(
-	targetPlan: string
+	targetPlan: string,
 ): Promise<CreditOperationResult & { subscriptionData?: any }> {
 	// 1. Authenticate user
 	const { userId } = await auth();
@@ -533,14 +535,14 @@ export async function updateSubscriptionPlan(
 			subscription.totalCredits = newCreditAllocation;
 			subscription.remainingCredits = Math.min(
 				subscription.remainingCredits + creditDifference,
-				newCreditAllocation
+				newCreditAllocation,
 			);
 		} else {
 			// For downgrades, cap at new limit
 			subscription.totalCredits = newCreditAllocation;
 			subscription.remainingCredits = Math.min(
 				subscription.remainingCredits,
-				newCreditAllocation
+				newCreditAllocation,
 			);
 		}
 
@@ -620,7 +622,7 @@ export async function updateSubscriptionPlan(
  * @returns Subscription data with credit information
  */
 export async function getSubscriptionData(
-	userId?: string
+	userId?: string,
 ): Promise<CreditOperationResult & { subscriptionData?: any }> {
 	try {
 		await connectToDatabase();
@@ -700,7 +702,7 @@ function generateLastNMonths(monthsBack: number): string[] {
 	for (let i = 0; i < monthsBack; i++) {
 		const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
 		months.push(
-			`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`
+			`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`,
 		);
 	}
 
@@ -713,13 +715,12 @@ function generateLastNMonths(monthsBack: number): string[] {
 export async function createOrUpdateUserSubscription(
 	userId: string,
 	planType: string = "FREE",
-	status?: string
+	status?: string,
 ): Promise<CreditOperationResult> {
 	try {
 		// Call subscription service function
-		const { createOrUpdateUserSubscription: serviceFunction } = await import(
-			"@/lib/services/subscription-service"
-		);
+		const { createOrUpdateUserSubscription: serviceFunction } =
+			await import("@/lib/services/subscription-service");
 		const subscription = await serviceFunction(userId, planType, status);
 
 		return {
@@ -742,13 +743,12 @@ export async function createOrUpdateUserSubscription(
  * Get user subscription by userId (for webhook usage)
  */
 export async function getUserSubscriptionById(
-	userId: string
+	userId: string,
 ): Promise<CreditOperationResult & { subscriptionData?: any }> {
 	try {
 		// Call subscription service function
-		const { getUserSubscription } = await import(
-			"@/lib/services/subscription-service"
-		);
+		const { getUserSubscription } =
+			await import("@/lib/services/subscription-service");
 		const subscription = await getUserSubscription(userId);
 
 		if (!subscription) {
