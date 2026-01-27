@@ -1,5 +1,5 @@
 export const APP_ENV = {
-	NAME: "Seamless Video",
+	NAME: process.env.NEXT_PUBLIC_APP_NAME || "Seamless Video",
 
 	// Clerk Keys
 	CLERK_PUBLIC_KEY: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || "",
