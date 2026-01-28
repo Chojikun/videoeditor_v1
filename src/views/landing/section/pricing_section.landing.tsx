@@ -1,11 +1,9 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
 import {
 	Card,
 	CardContent,
 	CardDescription,
-	CardFooter,
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
@@ -113,27 +111,17 @@ export default function PricingSection() {
 								))}
 							</ul>
 						</CardContent>
-
-						<CardFooter>
-							<Button
-								className="w-full"
-								variant={plan.badge ? "default" : "outline"}>
-								Get Started
-							</Button>
-						</CardFooter>
 					</Card>
 				))}
 			</div>
 
-			<div className="text-center space-y-4 max-w-2xl mx-auto">
-				<h3 className="text-2xl font-bold">Still have questions?</h3>
-				<p className="text-muted-foreground">
-					Contact our support team and we'll help you find the perfect plan for
-					your needs.
-				</p>
-				<Button variant="outline" size="lg">
-					Contact Support
-				</Button>
+			<div className="text-center space-y-4 max-w-3xl mx-auto mt-12">
+				<div className="bg-muted/50 border rounded-lg p-6">
+					<h3 className="text-xl font-semibold mb-3">How to Upgrade Your Plan</h3>
+					<p className="text-muted-foreground leading-relaxed">
+						To upgrade your plan, click on the <strong>User Icon</strong> on the top right, then click <strong>Manage Account</strong>. In the Account Dialog, click on <strong>Billing</strong>. On the Billing Subscription tab, click <strong>Switch Plans</strong>.
+					</p>
+				</div>
 			</div>
 		</section>
 	);

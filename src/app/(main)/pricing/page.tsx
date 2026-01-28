@@ -27,7 +27,7 @@ export default async function PricingPage() {
 				</div>
 
 				{/* Pricing Table */}
-				<PricingTable userId={userId} />
+				<PricingTable />
 
 				{/* FAQ Section */}
 				<div className="mt-20 max-w-3xl mx-auto">

@@ -1,20 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Check, Sparkles, Zap, Rocket, Star, Loader2 } from "lucide-react";
+import { Check, Sparkles, Zap, Rocket, Star } from "lucide-react";
 import { PLANS } from "@/lib/billing-constants";
-import Link from "next/link";
-import { updateSubscription } from "@/lib/actions/subscription-actions";
-import { useRouter } from "next/navigation";
-import { triggerSubscriptionRefresh } from "@/hooks/use-credits";
-
-interface PricingTableProps {
-  userId: string | null;
-}
 
 interface PlanFeature {
   text: string;
@@ -32,55 +22,10 @@ interface PlanConfig {
   badge?: string;
   badgeVariant?: "default" | "secondary" | "destructive" | "outline";
   features: PlanFeature[];
-  cta: string;
-  ctaVariant?: "default" | "outline" | "secondary" | "ghost" | "destructive";
   popular?: boolean;
 }
 
-export function PricingTable({ userId }: PricingTableProps) {
-  const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [upgradingPlan, setUpgradingPlan] = useState<string | null>(null);
-  const router = useRouter();
-
-  // Handle subscription upgrade
-  const handleUpgrade = (planId: string) => {
-    if (!userId) {
-      // Redirect to sign-in if not authenticated
-      router.push("/");
-      return;
-    }
-
-    setError(null);
-    setUpgradingPlan(planId);
-
-    startTransition(async () => {
-      try {
-        const result = await updateSubscription({ plan: planId });
-
-        if (result.success) {
-          console.log("✅ Subscription upgraded successfully");
-          
-          // Trigger credit refresh event for all navigation components
-          triggerSubscriptionRefresh();
-          
-          // Small delay to ensure MongoDB has updated
-          await new Promise(resolve => setTimeout(resolve, 500));
-          
-          // Success - redirect to dashboard
-          router.push("/dashboard");
-        } else {
-          setError(result.error || "Failed to update subscription");
-          setUpgradingPlan(null);
-        }
-      } catch (error) {
-        console.error("Upgrade error:", error);
-        setError("An unexpected error occurred. Please try again.");
-        setUpgradingPlan(null);
-      }
-    });
-  };
-  
+export function PricingTable() {
   // const [billingInterval, setBillingInterval] = useState<"monthly" | "yearly">("monthly");
 
   const plans: PlanConfig[] = [
@@ -102,8 +47,6 @@ export function PricingTable({ userId }: PricingTableProps) {
         { text: "Social Media Uploader", included: false },
         { text: "Scheduler for auto upload", included: false },
       ],
-      cta: userId ? "Current Plan" : "Get Started",
-      ctaVariant: "outline",
     },
     {
       id: PLANS.BASIC,
@@ -125,8 +68,6 @@ export function PricingTable({ userId }: PricingTableProps) {
         { text: "Social Media Uploader", included: false },
         { text: "Scheduler for auto upload", included: false },
       ],
-      cta: "Upgrade to Basic",
-      ctaVariant: "default",
       popular: true,
     },
     {
@@ -147,8 +88,6 @@ export function PricingTable({ userId }: PricingTableProps) {
         { text: "Social Media Uploader", included: false },
         { text: "Scheduler for auto upload", included: false },
       ],
-      cta: "Upgrade to Growth",
-      ctaVariant: "default",
     },
     {
       id: PLANS.PRO,
@@ -169,20 +108,11 @@ export function PricingTable({ userId }: PricingTableProps) {
         { text: "Social Media Uploader to YouTube, Instagram and TikTok", included: true, highlight: true },
         { text: "Scheduler to release automatic upload to YouTube, Instagram and TikTok", included: true, highlight: true },
       ],
-      cta: "Upgrade to Pro",
-      ctaVariant: "default",
     },
   ];
 
   return (
     <div className="space-y-8">
-      {/* Error Message */}
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg text-sm">
-          {error}
-        </div>
-      )}
-
       {/* Billing Toggle (Optional - can be removed if not needed) */}
       {/* <div className="flex justify-center mb-8">
         <div className="inline-flex items-center gap-2 p-1 bg-muted rounded-lg">
@@ -274,61 +204,18 @@ export function PricingTable({ userId }: PricingTableProps) {
                 ))}
               </ul>
             </CardContent>
-
-            <CardFooter>
-              {userId ? (
-                // Authenticated user - show upgrade button
-                plan.id === PLANS.FREE ? (
-                  <Link href="/dashboard" className="w-full">
-                    <Button 
-                      variant={plan.ctaVariant} 
-                      className="w-full"
-                      size="lg"
-                    >
-                      {plan.cta}
-                    </Button>
-                  </Link>
-                ) : (
-                  <Button 
-                    variant={plan.ctaVariant} 
-                    className="w-full"
-                    size="lg"
-                    onClick={() => handleUpgrade(plan.id)}
-                    disabled={isPending}
-                  >
-                    {isPending && upgradingPlan === plan.id ? (
-                      <>
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                        Upgrading...
-                      </>
-                    ) : (
-                      plan.cta
-                    )}
-                  </Button>
-                )
-              ) : (
-                // Not authenticated - redirect to sign-in
-                <Link href="/" className="w-full">
-                  <Button 
-                    variant={plan.ctaVariant} 
-                    className="w-full"
-                    size="lg"
-                  >
-                    {plan.cta}
-                  </Button>
-                </Link>
-              )}
-            </CardFooter>
           </Card>
         ))}
       </div>
 
-      {/* Features Comparison Note */}
+      {/* Upgrade Instructions */}
       <div className="text-center mt-12">
-        <p className="text-sm text-muted-foreground">
-          All plans include access to our core video editing features. 
-          Upgrade anytime to unlock additional capabilities.
-        </p>
+        <div className="bg-muted/50 border rounded-lg p-6 max-w-3xl mx-auto">
+          <h3 className="text-xl font-semibold mb-3">How to Upgrade Your Plan</h3>
+          <p className="text-muted-foreground leading-relaxed">
+            To upgrade your plan, click on the <strong>User Icon</strong> on the top right, then click <strong>Manage Account</strong>. In the Account Dialog, click on <strong>Billing</strong>. On the Billing Subscription tab, click <strong>Switch Plans</strong>.
+          </p>
+        </div>
       </div>
     </div>
   );
