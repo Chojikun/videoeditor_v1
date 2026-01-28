@@ -404,7 +404,7 @@ export default async function Settings() {
 			{/* Action Cards */}
 
 			{/* Upgrade Prompt - Show for Free and Basic plans */}
-			<div>
+			{/* <div>
 				{(userPlan === PLANS.FREE || userPlan === PLANS.BASIC) && (
 					<UpgradePromptCard
 						currentPlan={userPlan}
@@ -434,7 +434,7 @@ export default async function Settings() {
 						}
 					/>
 				)}
-			</div>
+			</div> */}
 
 			{/* Quick Actions */}
 			{/* <Card className="bg-gradient-to-r from-violet-50 to-purple-50 border-violet-200">
