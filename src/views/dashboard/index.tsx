@@ -197,8 +197,8 @@ export default async function DashboardPage() {
 							<Button
 								size="lg"
 								className="gap-2 border border-white bg-transparent text-white shadow-lg hover:bg-black hover:text-white hover:border hover:border-white transition-all duration-200 hover:scale-105 relative overflow-hidden group">
-								<BookOpenIcon className="h-4 w-4 animate-pulse" />
-								+ AI Generate Storytelling
+								<BookOpenIcon className="h-4 w-4 animate-pulse" />+ AI Generate
+								Storytelling
 							</Button>
 						</Link>
 					) : (
@@ -217,8 +217,8 @@ export default async function DashboardPage() {
 							<Button
 								size="lg"
 								className="gap-2 border border-white bg-transparent text-white shadow-lg hover:bg-black hover:text-white hover:border hover:border-white transition-all duration-200 hover:scale-105 relative overflow-hidden group">
-								<SparklesIcon className="h-4 w-4 animate-pulse" />
-								+ Text to Image
+								<SparklesIcon className="h-4 w-4 animate-pulse" />+ Text to
+								Image
 							</Button>
 						</Link>
 					) : (
@@ -237,8 +237,8 @@ export default async function DashboardPage() {
 							<Button
 								size="lg"
 								className="gap-2 border border-white bg-transparent text-white shadow-lg hover:bg-black hover:text-white hover:border hover:border-white transition-all duration-200 hover:scale-105 relative overflow-hidden group">
-								<SparklesIcon className="h-4 w-4 animate-pulse" />
-								+ Text to Video
+								<SparklesIcon className="h-4 w-4 animate-pulse" />+ Text to
+								Video
 							</Button>
 						</Link>
 					) : (
@@ -257,8 +257,7 @@ export default async function DashboardPage() {
 							<Button
 								size="lg"
 								className="gap-2 border border-white bg-transparent text-white shadow-lg hover:bg-black hover:text-white hover:border hover:border-white transition-all duration-200 hover:scale-105 relative overflow-hidden group">
-								<ImageIcon className="h-4 w-4 animate-pulse" />
-								+ Image to Video
+								<ImageIcon className="h-4 w-4 animate-pulse" />+ Image to Video
 							</Button>
 						</Link>
 					) : (
@@ -277,8 +276,8 @@ export default async function DashboardPage() {
 							<Button
 								size="lg"
 								className="gap-2 border border-white bg-transparent text-white shadow-lg hover:bg-black hover:text-white hover:border hover:border-white transition-all duration-200 hover:scale-105 relative overflow-hidden group">
-								<FilmIcon className="h-4 w-4 animate-pulse" />
-								+ Create Video Story
+								<FilmIcon className="h-4 w-4 animate-pulse" />+ Create Video
+								Story
 							</Button>
 						</Link>
 					) : (
@@ -387,14 +386,14 @@ export default async function DashboardPage() {
 									"AI Text-to-Video generation",
 									"AI Image-to-Video generation",
 									"Priority support",
-							  ]
+								]
 							: [
 									"800 AI generation credits",
 									"Upload your own videos",
 									"Full video editor access",
 									"Create video stories",
 									"Priority support",
-							  ]
+								]
 					}
 				/>
 			)}

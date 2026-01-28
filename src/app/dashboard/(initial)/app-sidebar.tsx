@@ -153,16 +153,14 @@ export function AppSidebar() {
 					))}
 				</SidebarGroup>
 			</SidebarContent>
-			<SidebarFooter className="p-4 border-t border-border">
-				{/* Upgrade Packages */}
+			{/* <SidebarFooter className="p-4 border-t border-border">
 				<HoverBorderGradient
 					containerClassName="rounded-full w-full"
 					as="button"
 					className="dark:bg-black bg-white text-black dark:text-white flex items-center justify-center w-full py-2">
-					{/* <AceternityLogo /> */}
 					<span className="text-xs">Upgrade Packages</span>
 				</HoverBorderGradient>
-			</SidebarFooter>
+			</SidebarFooter> */}
 		</Sidebar>
 	);
 }
