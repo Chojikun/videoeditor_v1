@@ -3,6 +3,9 @@ import { cn } from "@/lib/utils";
 import { motion, MotionValue } from "motion/react";
 import React from "react";
 import { Button } from "./button";
+import { Dialog, DialogContent, DialogTrigger, DialogTitle } from "./dialog";
+import { SignUp, useUser } from "@clerk/nextjs";
+import Link from "next/link";
 
 const transition = {
 	duration: 0,
@@ -20,6 +23,8 @@ export const GoogleGeminiEffect = ({
 	description?: string;
 	className?: string;
 }) => {
+	const { isSignedIn, isLoaded } = useUser();
+
 	return (
 		<div className={cn("sticky top-80", className)}>
 			<p className="text-lg md:text-7xl font-normal pb-4 text-center bg-clip-text text-transparent bg-gradient-to-b from-neutral-100 to-neutral-300">
@@ -31,9 +36,36 @@ export const GoogleGeminiEffect = ({
         works!`}
 			</p>
 			<div className="w-full h-[890px] -top-60 md:-top-28 flex items-center justify-center bg-red-transparent absolute z-30">
-				<Button className="mt-6 mx-auto block" size="lg">
-					Get Started
-				</Button>
+				{isLoaded && !isSignedIn ? (
+					<Dialog>
+						<DialogTrigger asChild>
+							<Button className="mt-6 mx-auto block" size="lg">
+								Get Started
+							</Button>
+						</DialogTrigger>
+						<DialogContent>
+							<DialogTitle>Sign Up</DialogTitle>
+							<SignUp 
+								appearance={{
+									elements: {
+										formButtonPrimary: "hidden",
+										card: "border-0 shadow-none",
+									}
+								}}
+							/>
+						</DialogContent>
+					</Dialog>
+				) : isLoaded && isSignedIn ? (
+					<Link href="/dashboard">
+						<Button className="mt-6 mx-auto block" size="lg">
+							Go to Dashboard
+						</Button>
+					</Link>
+				) : (
+					<Button className="mt-6 mx-auto block" size="lg" disabled>
+						Loading...
+					</Button>
+				)}
 			</div>
 			<svg
 				width="1440"
