@@ -1,5 +1,11 @@
 This project is open sourced special editor to fal.ai and google veo and all types of
-Video Gen AI!  It has professional quality and has been sold many times 
+Video Gen AI!  It has professional quality and has been used on many other projects.
+
+The editor has special guiding capability to do text to image , text to video ,
+image to video character , camera , etc , very advance features.
+
+It has real special auto-posts video to tik-tok, youtube , instagram , which
+make it very compelling to video creators.
 
 
 ## Getting Started
