@@ -1,4 +1,6 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+This project is open sourced special editor to fal.ai and google veo and all types of
+Video Gen AI!  It has professional quality and has been sold many times 
+
 
 ## Getting Started
 
